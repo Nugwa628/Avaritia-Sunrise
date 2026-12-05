@@ -17,6 +17,8 @@ mod config;
 mod crafting;
 mod dire;
 mod gaping_void;
+pub mod heaven;
+mod immortal;
 mod items;
 mod machines;
 mod screen;
@@ -59,6 +61,7 @@ impl Hooks for Mod {
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
+        r.item_part_tag("avaritia:immortal_items", immortal::Immortal);
 
         // ExtremeCraftingManager's recipes and CompressorManager's: Avaritia's own types, read by this mod.
         r.register_recipe_type(dire::RECIPE_TYPE);
@@ -96,6 +99,12 @@ impl Hooks for Mod {
 
     fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
         gaping_void::filter_collapse(host, event);
+    }
+
+    fn entity_tick_post(&self, side: HostSide<'_>, event: &mut EntityTickPostEvent<'_>) {
+        if let HostSide::Server(host) = side {
+            heaven::tick(host, event);
+        }
     }
 
     fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut RegisterEntityRenderersEvent<'_>) {

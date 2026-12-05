@@ -420,8 +420,9 @@ impl EntityRenderer for Renderer {
             .clamp(0.0, 1.0)
             * 255.0) as u32;
         let up = draw.view().camera_up();
-        let left = draw.view().camera_left();
-        let point = |x: f32, y: f32| std::array::from_fn(|axis| left[axis] * x + up[axis] * y);
+        let horizontal = draw.view().camera_left();
+        let point =
+            |x: f32, y: f32| std::array::from_fn(|axis| horizontal[axis] * x + up[axis] * y);
 
         draw.unlit(true);
         if scale > 0.0 {
@@ -430,10 +431,10 @@ impl EntityRenderer for Renderer {
             draw.quad(
                 "avaritia:entity/voidhalo",
                 [
-                    point(halo, halo),
-                    point(halo, -halo),
-                    point(-halo, -halo),
                     point(-halo, halo),
+                    point(-halo, -halo),
+                    point(halo, -halo),
+                    point(halo, halo),
                 ],
                 [0.0, 0.0, 16.0, 16.0],
                 glow * 0x010101,
@@ -454,7 +455,7 @@ impl EntityRenderer for Renderer {
                 };
                 draw.quad(
                     "avaritia:entity/void",
-                    [core(0.0, 0.0), rim(index + 1), rim(index), rim(index)],
+                    [core(0.0, 0.0), rim(index), rim(index + 1), rim(index + 1)],
                     [0.0, 0.0, 16.0, 16.0],
                     glow * 0x010101,
                 );
