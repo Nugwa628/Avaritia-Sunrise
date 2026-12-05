@@ -166,13 +166,27 @@ pub(crate) fn with_contents(stack: &ItemStack, contents: &Contents) -> Option<It
     Some(out)
 }
 
+/// Whether this touch would pick the item up, as `ItemEntity.playerTouch` decides after the hook: an earlier
+/// listener's `True`/`False` wins, else the delay must be zero and the target unset or this player.
+pub(crate) fn pickup_allowed(answer: TriState, delay: Option<i32>, target: Option<u128>, player: u128) -> bool {
+    match answer {
+        TriState::False => false,
+        TriState::True => true,
+        _ => delay == Some(0) && target.is_none_or(|t| t == player),
+    }
+}
+
 /// `LudicrousEvents.clusterClustererererer` (Forge's `EntityItemPickupEvent`, which fires once the pickup delay is
 /// over): a Matter Cluster picked up first pours what fits into the clusters in the player's main inventory, in slot
-/// order; whatever is left is picked up as usual, and a cluster poured out entirely goes.
+/// order; a cluster poured out entirely goes.
+///
+/// Sunrise inserts the stack it captured before this hook, whatever the hook leaves on the entity, so a merge that
+/// moved anything vetoes this pickup: the remainder stays on the ground (with the merged-out part gone) and is
+/// picked up as usual on a later touch, once no held cluster has room for it.
 pub(crate) fn on_pickup(host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {
     let item = event.item;
     let Some(cluster_key) = crate::opener::CLUSTER.get().copied() else { return };
-    if item.pickup_delay(&*host) != Some(0) {
+    if !pickup_allowed(*event.can_pickup, item.pickup_delay(&*host), item.target(&*host), event.player) {
         return;
     }
     let Some(ground) = item.with_stack(&*host, |s| s.project()).flatten() else { return };
@@ -210,7 +224,7 @@ pub(crate) fn on_pickup(host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent
     }
     let rest = if donor.total <= 0 { None } else { with_contents(&ground, &donor) };
     let uuid = event.player;
-    let _ = host.transaction(|host, tx| {
+    let merged = host.transaction(|host, tx| {
         for (slot, new) in &writes {
             let place = ItemPlace::PlayerSlot { player: uuid, slot: *slot };
             if place.exchange(host, tx, &ItemResource::of(new), 1) != Ok(1) {
@@ -219,6 +233,9 @@ pub(crate) fn on_pickup(host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent
         }
         item.set_stack(host, rest.clone()).map_err(|_| ())
     });
+    if merged.is_ok() {
+        *event.can_pickup = TriState::False;
+    }
 }
 
 #[cfg(test)]
@@ -294,6 +311,18 @@ mod tests {
         assert_eq!(take_first(&mut c, max), Some((item("b"), 3)));
         assert_eq!(c.total, 0);
         assert_eq!(take_first(&mut c, max), None);
+    }
+
+    #[test]
+    fn pickup_follows_the_answer_delay_and_target() {
+        let me = 7u128;
+        assert!(pickup_allowed(TriState::Default, Some(0), None, me));
+        assert!(pickup_allowed(TriState::Default, Some(0), Some(me), me));
+        assert!(!pickup_allowed(TriState::Default, Some(0), Some(8), me));
+        assert!(!pickup_allowed(TriState::Default, Some(5), None, me));
+        assert!(!pickup_allowed(TriState::Default, None, None, me));
+        assert!(!pickup_allowed(TriState::False, Some(0), None, me));
+        assert!(pickup_allowed(TriState::True, Some(5), Some(8), me));
     }
 
     #[test]
