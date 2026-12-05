@@ -3,7 +3,8 @@
 //! section's switches belong to modules this port leaves out.
 //!
 //! alpha.1 reads the recipe options (`endStone`, and the material switches the compressor recipes and the
-//! Infinity Catalyst follow); the others are kept for the alphas that use them.
+//! Infinity Catalyst follow); alpha.2 the compressor's cost balance (`costModifier`, `costMultiplier`); the others
+//! are kept for the alphas that use them.
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -22,6 +23,10 @@ pub(crate) struct Config {
     pub fast: bool,
     pub step_up: bool,
     pub flashy_animations: bool,
+    /// `Cost Modifier` (`balance!`): added to every compressor recipe's count before the multiplier.
+    pub cost_modifier: i32,
+    /// `Cost Multiplier` (`balance!`): added to the compressor's cost multiplier.
+    pub cost_multiplier: i32,
     /// The materials' singularities (`copper` ... `enderium`).
     pub copper: bool,
     pub tin: bool,
@@ -44,6 +49,8 @@ impl Default for Config {
             fast: true,
             step_up: true,
             flashy_animations: true,
+            cost_modifier: 0,
+            cost_multiplier: 0,
             copper: true,
             tin: true,
             silver: true,
@@ -72,12 +79,18 @@ boringFood = false
 endestGriefing = true
 # The Gaping Void breaks blocks with block entities.
 endestTileGriefing = true
-# The Neutron Collector and Compressor run fast.
+# The Infinity Boots' speed boost.
 fast = true
 # The Infinity Boots' step assist.
 stepUp = true
 # Flashy item animations.
 flashyAnimations = true
+
+[balance]
+# Added to each Neutronium Compressor recipe's count (never below 0).
+costModifier = 0
+# Added to the compressor's cost multiplier of 1 (never below 0; a cost of 0 counts as 1).
+costMultiplier = 0
 
 [materials]
 copper = true
@@ -118,12 +131,18 @@ pub(crate) fn material_enabled(cfg: &Config, tag: &str) -> bool {
     tag.strip_prefix("c:storage_blocks/").and_then(|m| cfg.option(m)).unwrap_or(true)
 }
 
-/// `key = true|false` lines; anything else (sections, comments, unknown keys) is left alone.
+/// `key = true|false` and `key = <integer>` lines; anything else (sections, comments, unknown keys) is left alone.
 pub(crate) fn parse(text: &str) -> Config {
     let mut c = Config::default();
     for line in text.lines() {
         let line = line.split('#').next().unwrap_or("").trim();
         let Some((k, v)) = line.split_once('=') else { continue };
+        if let Some(field) = c.number_mut(k.trim()) {
+            if let Ok(n) = v.trim().parse() {
+                *field = n;
+            }
+            continue;
+        }
         let v = match v.trim() {
             "true" => true,
             "false" => false,
@@ -137,6 +156,24 @@ pub(crate) fn parse(text: &str) -> Config {
 }
 
 impl Config {
+    fn number_mut(&mut self, name: &str) -> Option<&mut i32> {
+        Some(match name {
+            "costModifier" => &mut self.cost_modifier,
+            "costMultiplier" => &mut self.cost_multiplier,
+            _ => return None,
+        })
+    }
+
+    /// `Gregorizer.balanceCost`: `(cost + modifier) * multiplier`, with `Gregorizer.balance`'s
+    /// `max(modifier + Config.modifier, 0)` and `max(multiplier + Config.multiplier, 0)`. The multiplier starts at
+    /// SpitefulFox's 1, not GTNH's 0: GTNH zeroed it because its pack never uses these recipes (`isDreamCraftLoaded`
+    /// drops them), and a 0 would make every singularity free. A cost below 1 counts as 1 for the same reason.
+    pub(crate) fn compressor_cost(&self, cost: i32) -> i32 {
+        let modifier = self.cost_modifier.max(0);
+        let multiplier = (1 + self.cost_multiplier).max(0);
+        cost.saturating_add(modifier).saturating_mul(multiplier).max(1)
+    }
+
     /// An option by its Java name.
     pub(crate) fn option(&self, name: &str) -> Option<bool> {
         let mut c = self.clone();
@@ -186,5 +223,19 @@ mod tests {
         assert!(!material_enabled(&c, "c:storage_blocks/copper"));
         assert!(material_enabled(&c, "c:storage_blocks/tin"));
         assert!(material_enabled(&c, "c:ingots/tartarite"));
+    }
+
+    #[test]
+    fn compressor_costs_follow_the_balance_options() {
+        let c = Config::default();
+        assert_eq!(c.compressor_cost(7296), 7296);
+        let c = parse("costModifier = 4\ncostMultiplier = 1\n");
+        assert_eq!((c.cost_modifier, c.cost_multiplier), (4, 1));
+        assert_eq!(c.compressor_cost(608), (608 + 4) * 2);
+        // Negative modifiers are floored at 0, a zero multiplier still costs 1.
+        let c = parse("costModifier = -50\ncostMultiplier = -1\n");
+        assert_eq!(c.compressor_cost(608), 1);
+        let c = parse("costMultiplier = -5\n");
+        assert_eq!(c.compressor_cost(1215), 1);
     }
 }
