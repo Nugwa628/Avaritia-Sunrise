@@ -45,7 +45,7 @@ same(){ if [ "$2" = "$3" ]; then ok "$1"; else no "$1" "got [$2], want [$3]"; fi
 cmd(){ c command "$*" >/dev/null; }
 say(){ c command "$*"; }
 txt(){ c command "$*" | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin).get("chat", [])))'; } # the reply's text
-w(){ c wait "$1" >/dev/null; }
+w(){ c --timeout 900 wait "$1" >/dev/null; } # a sprint can take longer than the usual 90 s
 tick_now(){ c wait 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["ticks"])'; }
 hand(){ cmd "item replace entity @s weapon.mainhand with $1 ${2:-1}"; w 3; c select 1 >/dev/null; }
 tpp(){ cmd "tp @s $*"; w 3; } # /tp: sunrise-ctl's own tp moves only a creative player
