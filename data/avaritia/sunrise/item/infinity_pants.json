@@ -13,6 +13,9 @@
       }
     ],
     "!minecraft:max_damage": {},
-    "!minecraft:damage": {}
+    "!minecraft:damage": {},
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
   }
 }

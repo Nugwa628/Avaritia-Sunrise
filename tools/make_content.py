@@ -172,6 +172,12 @@ ITEMS = [
      "infinity_armor_3", boots()),
 ]
 HANDHELD = {"skull_sword", "infinity_pickaxe", "infinity_sword", "infinity_shovel", "infinity_axe"}
+# Java's createEntity overrides and the two ItemResource variants it protects.
+IMMORTAL_ITEMS = {
+    "infinity_catalyst", "infinity_ingot", "infinity_axe", "infinity_pickaxe",
+    "infinity_shovel", "infinity_sword", "infinity_helm", "infinity_chest",
+    "infinity_pants", "infinity_shoes",
+}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Ingredients. 1.7 items to 26.3 ones; Avaritia's metadata items by their 26.3 ids.
@@ -490,8 +496,17 @@ def write_all(w):
     w.copy("sounds/gapingVoid.ogg", f"assets/{ID}/sounds/gaping_void.ogg")
     w.json(f"assets/{ID}/sounds.json",
            {"gaping_void": {"category": "hostile", "sounds": [f"{ID}:gaping_void"]}})
+    w.json("assets/minecraft/atlases/blocks.json",
+           {"sources": [{"type": "minecraft:single", "resource": a(f"entity/{texture}")}
+                        for texture in ("void", "voidhalo")]})
+    w.json(f"data/{ID}/sunrise/entity_type/endest_pearl.json",
+           {"template": "minecraft:snowball", "item": a("endest_pearl"), "damage": 0.0})
     for old, new in LANGS.items():
-        w.json(f"assets/{ID}/lang/{new}.json", convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang"))))
+        names = convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang")))
+        if new == "en_us":
+            names[f"entity.{ID}.endest_pearl"] = "Endest Pearl"
+            names[f"entity.{ID}.gaping_void"] = "Gaping Void"
+        w.json(f"assets/{ID}/lang/{new}.json", dict(sorted(names.items())))
 
     mineable = {"pickaxe": [], "axe": []}
     needs = {3: [], 2: []}
@@ -559,8 +574,16 @@ def write_all(w):
             model["tints"] = [{"type": "minecraft:constant", "value": t} for t in tints]
         w.json(f"assets/{ID}/items/{iid}.json", {"model": model})
 
+    def item_content(iid, template, rarity, components=None, **props):
+        item = {"template": template, "rarity": RARITY[rarity], **props}
+        if iid in IMMORTAL_ITEMS:
+            components = {**(components or {}), "minecraft:damage_resistant": {"types": "#minecraft:is_fire"}}
+        if components:
+            item["components"] = components
+        w.json(f"data/{ID}/sunrise/item/{iid}.json", item)
+
     for name, rarity, _ in RESOURCES:
-        w.json(f"data/{ID}/sunrise/item/{name}.json", {"template": "minecraft:diamond", "rarity": RARITY[rarity]})
+        item_content(name, "minecraft:diamond", rarity)
         item_files(name, f"resource_{name}")
     for s, fg, bg in SINGULARITIES:
         rarity = "cosmic" if s == "clay" else "uncommon"
@@ -570,12 +593,10 @@ def write_all(w):
         item_files(f"{s}_singularity", None, layers=["singularity2", "singularity"],
                    tints=[argb(bg), argb(fg)])
     for (iid, _, _, template, rarity, stack, texture, comps) in ITEMS:
-        item = {"template": template, "rarity": RARITY[rarity], "max_stack_size": stack}
-        if comps:
-            item["components"] = comps
-        w.json(f"data/{ID}/sunrise/item/{iid}.json", item)
+        item_content(iid, template, rarity, comps, max_stack_size=stack)
         item_files(iid, texture, handheld=iid in HANDHELD)
 
+    w.json(f"data/{ID}/tags/item/immortal_items.json", {"values": [a(i) for i in sorted(IMMORTAL_ITEMS)]})
     w.json(f"data/{ID}/tags/item/singularities.json", {"values": [a(f"{s}_singularity") for s, *_ in SINGULARITIES]})
     for tag, values in C_TAGS.items():
         w.json(f"data/c/tags/item/{tag}.json", {"values": values})
