@@ -10,7 +10,8 @@
 #
 # Phase 1 (default config): every block placed by the player, every item given, the 18 loaded extreme recipes
 # crafted in the open Dire Crafting Table and taken, one crafted by clicks alone, the Infinity Catalyst's optional
-# entries, breaking a table. Phase 2 (relaunch with copper = false and endStone = false): what phase 1 placed and
+# entries, the grid rules (repair, crafting remainders through a test data pack, shift-click on the result and
+# elsewhere, no free craft after a shift-click), breaking a table. Phase 2 (relaunch with copper = false and endStone = false): what phase 1 placed and
 # left in a table is still there, and the config-dependent recipes follow the new config.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -239,6 +240,159 @@ check "the leftovers are back in the inventory" "$(c inventory)" "minecraft:beef
 stash
 c close >/dev/null; w 2
 
+# ---- The grid rules (repair, crafting remainders, shift-click), in table T.
+# The player's slots (sunrise-ctl ids: 0-8 hotbar, 9-35 main inventory) other than the stone filler, as
+# `<slot>:<item>:<count>` words in slot order.
+inv_slots(){
+  c menu | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+print(" ".join(f"{s[\"slot\"]}:{s[\"stack\"][\"item\"]}:{s[\"stack\"][\"count\"]}" for s in d.get("slots", [])
+               if s.get("stack") and s["slot"] < 100000 and s["stack"]["item"] != "minecraft:stone"))'
+}
+# The grid cells' counts as `<cells>x<count>` words, one per distinct count (`-` for an empty grid).
+grid_counts(){ menu_slots | awk '$1 > 0 && $1 != "carried" {n[$3]++} END {for (k in n) printf "%sx%s ", n[k], k}' | xargs -n1 | sort | xargs | sed 's/^$/-/'; }
+# The damage of the stack in table slot N (`carried` for the cursor's), `-` for none.
+damage_of(){
+  c menu | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+want = sys.argv[1]
+st = d.get("carried") if want == "carried" else next((s.get("stack") for s in d.get("slots", []) if s["slot"] == 100000 + int(want)), None)
+print(st["damage"] if st else "-")' "$1"
+}
+# Fill every player slot with 64 stone but the sunrise-ctl slots given.
+fill_inventory_except(){
+  local k
+  cmd "clear @s"
+  for k in $(seq 0 35); do
+    case " $* " in *" $k "*) continue;; esac
+    if [ "$k" -lt 9 ]; then cmd "item replace entity @s hotbar.$k with minecraft:stone 64"; else cmd "item replace entity @s inventory.$((k - 9)) with minecraft:stone 64"; fi
+  done
+  w 3
+}
+skip(){ skips=$((skips + 1)); echo "SKIP $1"; }
+skips=0
+
+echo "== the repair rule (ExtremeCraftingManager.findMatchingRecipe): two of one damageable item alone in the grid"
+# shellcheck disable=SC2086
+open_table $T
+cmd "clear @s"
+MAXD=250   # minecraft:iron_pickaxe's max damage (vanilla 26.3)
+repair_case(){ # DAMAGE_A DAMAGE_B: the result's damage, Java int arithmetic
+  local a=$1 b=$2 want got
+  want=$(( MAXD - ((MAXD - a) + (MAXD - b) + MAXD * 5 / 100) )); [ "$want" -lt 0 ] && want=0
+  cmd "data merge block $T {Items:[{Slot:41b,id:\"minecraft:iron_pickaxe\",count:1,components:{\"minecraft:damage\":$b}}]}"
+  cmd "item replace block $T container.1 with minecraft:iron_pickaxe[damage=$a] 1"; w 3
+  same "repair $a + $b: the result is one iron pickaxe" "$(menu_slots | awk '$1 == 0 {print $2, $3}')" "minecraft:iron_pickaxe 1"
+  same "repair $a + $b: its damage is $MAXD - ((${MAXD}-$a) + (${MAXD}-$b) + $MAXD*5/100) = $want" "$(damage_of 0)" "$want"
+  c click-slot 100000 >/dev/null; w 3
+  same "repair $a + $b: taken, the cursor holds it at damage $want" "$(menu_slots | grep ^carried | awk '{print $2, $3}') $(damage_of carried)" "minecraft:iron_pickaxe 1 $want"
+  same "repair $a + $b: both pickaxes used" "$(grid_counts)" -
+  stash
+}
+repair_case 200 180
+repair_case 10 20
+cmd "data merge block $T {Items:[{Slot:41b,id:\"minecraft:iron_pickaxe\",count:1,components:{\"minecraft:damage\":50}},{Slot:42b,id:\"minecraft:iron_pickaxe\",count:1,components:{\"minecraft:damage\":60}}]}"
+cmd "item replace block $T container.1 with minecraft:iron_pickaxe[damage=70] 1"; w 3
+same "three damaged pickaxes: nothing" "$(result_of)" -
+cmd "data merge block $T {Items:[{Slot:41b,id:\"minecraft:iron_shovel\",count:1,components:{\"minecraft:damage\":50}}]}"
+cmd "item replace block $T container.1 with minecraft:iron_pickaxe[damage=71] 1"; w 3
+same "a pickaxe and a shovel: nothing" "$(result_of)" -
+cmd "data merge block $T {Items:[]}"; cmd "item replace block $T container.1 with minecraft:air"; w 2
+
+echo "== crafting remainders: an emptied container goes to the inventory, or stays in its cell when the inventory is full"
+# None of the 18 extreme recipes takes an item with a remainder (no bucket, bottle or bowl), so a test data pack in
+# the world adds one: avaritia_ingame_test:milk_cake, extreme shapeless, a milk bucket and a diamond block -> a cake.
+PACK=$GAME_DIR/saves/$WORLD/datapacks/avaritia_ingame_test
+mkdir -p "$PACK/data/avaritia_ingame_test/recipe"
+echo '{"pack": {"description": "Avaritia in-game test: an extreme recipe with a bucket", "pack_format": 94, "min_format": 94, "max_format": 999}}' > "$PACK/pack.mcmeta"
+echo '{"type": "avaritia:extreme_shapeless", "ingredients": [{"ingredient": "minecraft:milk_bucket"}, {"ingredient": "minecraft:diamond_block"}], "result": {"id": "minecraft:cake"}}' > "$PACK/data/avaritia_ingame_test/recipe/milk_cake.json"
+c close >/dev/null; cmd "reload"; w 40
+if ! say "datapack list enabled" | grep -q avaritia_ingame_test; then
+  skip "crafting remainders: the test data pack did not load ($(say "datapack list" | head -c 300))"
+else
+  # shellcheck disable=SC2086
+  open_table $T
+  cmd "clear @s"
+  cmd "item replace block $T container.2 with minecraft:diamond_block 2"; cmd "item replace block $T container.1 with minecraft:milk_bucket 1"; w 3
+  same "milk bucket + diamond block: a cake" "$(result_of)" minecraft:cake
+  c click-slot 100000 >/dev/null; w 3
+  check "taken onto the cursor" "$(menu_slots | grep ^carried)" "carried minecraft:cake 1"
+  same "the empty bucket went to the inventory's first slot (hotbar 1)" "$(inv_slots)" "0:minecraft:bucket:1"
+  same "the milk cell is empty, the diamond blocks one fewer" "$(menu_slots | awk '$1 > 0 && $1 != "carried" {print $1, $2, $3}' | xargs)" "2 minecraft:diamond_block 1"
+  stash
+  fill_inventory_except
+  cmd "item replace block $T container.1 with minecraft:milk_bucket 1"; w 3
+  same "full inventory: the cake again" "$(result_of)" minecraft:cake
+  c click-slot 100000 >/dev/null; w 3
+  check "full inventory: taken onto the cursor" "$(menu_slots | grep ^carried)" "carried minecraft:cake 1"
+  same "full inventory: the empty bucket stayed in its emptied cell" "$(menu_slots | awk '$1 > 0 && $1 != "carried" {print $1, $2, $3}' | xargs)" "1 minecraft:bucket 1"
+  same "full inventory: nothing else in the inventory" "$(inv_slots)" ""
+  stash
+  cmd "data merge block $T {Items:[]}"; cmd "item replace block $T container.1 with minecraft:air"; w 2
+fi
+c close >/dev/null; w 2
+
+echo "== shift-click on the result (transferStackInSlot(0), repeated): crafts while the result fits, hotbar from its right end"
+# shellcheck disable=SC2086
+open_table $T
+cmd "clear @s"; w 2
+SHOVEL=$(layout infinity_shovel | tail -n +2); NS=$(echo "$SHOVEL" | wc -l)
+echo "$SHOVEL" | fill "$T" 3
+same "3 of each: the shovel" "$(result_of)" avaritia:infinity_shovel
+c click-slot 100000 shift >/dev/null; w 4
+same "shift-click, empty inventory: three shovels, in hotbar 9, 8 and 7" "$(inv_slots)" "6:avaritia:infinity_shovel:1 7:avaritia:infinity_shovel:1 8:avaritia:infinity_shovel:1"
+same "shift-click: the grid is used up" "$(grid_counts)" -
+same "shift-click: the result slot is empty" "$(result_of)" -
+check "shift-click: nothing on the cursor" "$(menu_slots | grep ^carried)" "carried - 0"
+cmd "clear @s"; w 2
+echo "$SHOVEL" | fill "$T" 2
+c click-slot 100000 >/dev/null; w 3
+check "after a shift-click, a plain take puts the shovel on the cursor" "$(menu_slots | grep ^carried)" "carried avaritia:infinity_shovel 1"
+same "after a shift-click, a plain take uses one of each cell (no free craft)" "$(grid_counts)" "${NS}x1"
+stash
+fill_inventory_except 8 35
+echo "$SHOVEL" | fill "$T" 3
+c click-slot 100000 shift >/dev/null; w 4
+same "two free slots (hotbar 9, main inventory's last): two shovels, hotbar first" "$(inv_slots)" "8:avaritia:infinity_shovel:1 35:avaritia:infinity_shovel:1"
+same "two crafts used two of each cell" "$(grid_counts)" "${NS}x1"
+same "the inventory full, the shovel is still in the result slot" "$(result_of)" avaritia:infinity_shovel
+c click-slot 100000 >/dev/null; w 3
+check "DUPLICATION: then a plain take puts the shovel on the cursor" "$(menu_slots | grep ^carried)" "carried avaritia:infinity_shovel 1"
+same "DUPLICATION: and uses the last of each cell (no free craft)" "$(grid_counts)" -
+same "DUPLICATION: the result slot is empty after it" "$(result_of)" -
+stash
+fill_inventory_except 8 35
+echo "$SHOVEL" | fill "$T" 2
+c click-slot 100000 shift >/dev/null; w 2; c click-slot 100000 shift >/dev/null; w 4
+same "DUPLICATION: shift-clicking twice crafts each grid set once" "$(grid_counts) $(inv_slots)" "- 8:avaritia:infinity_shovel:1 35:avaritia:infinity_shovel:1"
+stash
+MEAT=$(layout cosmic_meatballs | tail -n +2)
+echo "$MEAT" | fill "$T" 3
+c click-slot 100000 shift >/dev/null; w 4
+same "a stacking result (Cosmic Meatballs): three crafts merge into one stack in hotbar 9" "$(inv_slots)" "8:avaritia:cosmic_meatballs:3"
+same "three crafts used the grid up" "$(grid_counts)" -
+stash
+
+echo "== shift-click elsewhere: grid -> inventory, main inventory -> hotbar, hotbar -> main inventory"
+cmd "data merge block $T {Items:[{Slot:5b,id:\"minecraft:diamond\",count:10}]}"
+cmd "item replace entity @s inventory.0 with minecraft:diamond 60"
+cmd "item replace entity @s inventory.4 with minecraft:emerald 7"
+cmd "item replace entity @s hotbar.4 with minecraft:gold_ingot 5"
+cmd "item replace block $T container.6 with minecraft:redstone 3"; w 3
+c click-slot 100005 shift >/dev/null; w 3
+same "grid -> inventory: tops up the main inventory's first stack, the rest in its next empty slot" "$(inv_slots)" "4:minecraft:gold_ingot:5 9:minecraft:diamond:64 10:minecraft:diamond:6 13:minecraft:emerald:7"
+same "grid -> inventory: the cell is empty" "$(menu_slots | awk '$1 == 5')" ""
+c click-slot 100006 shift >/dev/null; w 3
+check "grid -> inventory: a new stack to the first empty main inventory slot" "$(inv_slots)" "11:minecraft:redstone:3"
+c click-slot 13 shift >/dev/null; w 3
+same "main inventory -> hotbar: hotbar 1" "$(inv_slots)" "0:minecraft:emerald:7 4:minecraft:gold_ingot:5 9:minecraft:diamond:64 10:minecraft:diamond:6 11:minecraft:redstone:3"
+c click-slot 4 shift >/dev/null; w 3
+same "hotbar -> main inventory: its first empty slot" "$(inv_slots)" "0:minecraft:emerald:7 9:minecraft:diamond:64 10:minecraft:diamond:6 11:minecraft:redstone:3 12:minecraft:gold_ingot:5"
+same "nothing went into the grid" "$(grid_counts)" -
+cmd "clear @s"; c close >/dev/null; w 2
+
 echo "== breaking the table drops the grid, not the result"
 B="10 100 5"; cmd "setblock $B avaritia:dire_crafting"; w 2
 # shellcheck disable=SC2086
@@ -302,5 +456,5 @@ same "endStone = false: the end-stone pattern makes nothing" "$(result_of)" -
 c close >/dev/null
 shutdown
 
-echo "RESULT pass=$pass fail=$fail"
+echo "RESULT pass=$pass fail=$fail skip=$skips"
 [ "$fail" -eq 0 ]
