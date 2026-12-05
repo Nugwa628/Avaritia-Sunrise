@@ -23,6 +23,7 @@ src/crafting.rs reads them.
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -479,6 +480,16 @@ COMPAT_TEXTURES = {
 }
 
 
+def read_mcmeta(src):
+    """An original `.mcmeta`, rewritten as strict JSON. Several end their `frames` lists with a trailing comma, and
+    `resource_infinity_ingot`'s names its keys without quotes. 1.7.10's lenient Gson took both; 26.3 rejects the
+    file and leaves the sprite out of its atlas (the missing texture in its place)."""
+    with open(os.path.join(ORIG, src), encoding="utf-8") as f:
+        text = f.read()
+    text = re.sub(r"([{,]\s*)([A-Za-z_]\w*)(\s*:)", r'\1"\2"\3', text)  # {index: 0} (unquoted keys)
+    return json.loads(re.sub(r",(\s*[\]}])", r"\1", text))
+
+
 def texture_files():
     """Every original texture: textures/blocks -> block, items -> item, the rest as they are; with .mcmeta."""
     out = []
@@ -508,7 +519,10 @@ def conditioned(recipe, *conds):
 def write_all(w):
     # Textures, generated cosmic overlays, shaders, sound, language.
     for src, rel in texture_files():
-        w.copy(src, rel)
+        if rel.endswith(".mcmeta"):
+            w.json(rel, read_mcmeta(src))
+        else:
+            w.copy(src, rel)
     for rel, data in make_cosmic.generate_files().items():
         w.bytes(rel, data)
     # Entity textures for posed Infinity armour + wings layer (BlockEntityDrawContext::model_part).
@@ -981,6 +995,8 @@ def self_check(root):
         for name in files:
             if name.endswith(".mcmeta") and name[:-7] not in files:
                 errors.append(f"{name}: no png beside it")
+            elif name.endswith(".mcmeta"):
+                errors += mcmeta_errors(os.path.join(dirpath, name))
     # Every lang file parses and its keys are a subset of en_us's.
     for new in LANGS.values():
         with open(os.path.join(root, "assets", ID, "lang", f"{new}.json"), encoding="utf-8") as f:
@@ -989,6 +1005,34 @@ def self_check(root):
         if extra:
             errors.append(f"{new}: keys not in en_us: {sorted(extra)[:5]}")
     return errors
+
+
+def png_size(path):
+    """A PNG's width and height, from its IHDR chunk."""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def mcmeta_errors(path):
+    """The `.mcmeta` is strict JSON and its animation's frames exist in the strip beside it (square frames, as
+    the originals are, unless `width`/`height` say otherwise)."""
+    name = os.path.basename(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            meta = json.load(f)
+    except ValueError as e:
+        return [f"{name}: not strict JSON ({e})"]
+    anim = meta.get("animation")
+    if anim is None:
+        return []
+    w, h = png_size(path[:-7])
+    fw, fh = anim.get("width", min(w, h)), anim.get("height", min(w, h))
+    count = (w // fw) * (h // fh)
+    if w % fw or h % fh:
+        return [f"{name}: {w}x{h} is not a whole number of {fw}x{fh} frames"]
+    bad = [i for i in (x["index"] if isinstance(x, dict) else x for x in anim.get("frames", [])) if not 0 <= i < count]
+    return [f"{name}: frames {bad} past the strip's {count}"] if bad else []
 
 
 def tree(root):
