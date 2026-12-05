@@ -88,10 +88,9 @@ pub(crate) fn living_drops(host: &mut dyn ServerHost, event: &mut LivingDropsEve
     if !event.recently_hit || !SKELETONS.contains(&event.kind) {
         return;
     }
-    let Some(player) = event.player.and_then(|u| host.player(u)) else { return };
-    if host.entity(event.source.causing as u32) != Some(player.entity()) {
-        return;
-    }
+    // The killer is the blow's causing entity: `event.player` is the dying entity's own UUID (a player's death).
+    let Some(killer) = u32::try_from(event.source.causing).ok().filter(|&id| id > 0).and_then(|id| host.entity(id)) else { return };
+    let Some((_, player)) = living_player(&*host, killer) else { return };
     if super::held_item(&*host, player) != Some(k.skull_sword) {
         return;
     }
