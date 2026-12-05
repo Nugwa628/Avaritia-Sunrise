@@ -1,0 +1,19 @@
+{
+  "values": [
+    {
+      "id": "#c:cobblestones",
+      "required": false
+    },
+    {
+      "id": "#c:stones",
+      "required": false
+    },
+    {
+      "id": "#c:netherracks",
+      "required": false
+    },
+    "minecraft:cobblestone",
+    "minecraft:stone",
+    "minecraft:netherrack"
+  ]
+}

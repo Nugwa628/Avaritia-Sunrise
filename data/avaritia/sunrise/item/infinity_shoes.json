@@ -10,6 +10,13 @@
         "amount": 6.0,
         "operation": "add_value",
         "slot": "feet"
+      },
+      {
+        "type": "minecraft:jump_strength",
+        "id": "avaritia:infinity_jump",
+        "amount": 0.8,
+        "operation": "add_value",
+        "slot": "feet"
       }
     ],
     "!minecraft:max_damage": {},

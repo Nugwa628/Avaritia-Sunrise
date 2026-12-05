@@ -1,0 +1,25 @@
+{
+  "values": [
+    "minecraft:dirt",
+    {
+      "id": "#c:sands",
+      "required": false
+    },
+    {
+      "id": "#c:gravels",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones",
+      "required": false
+    },
+    {
+      "id": "#c:netherracks",
+      "required": false
+    },
+    "minecraft:sand",
+    "minecraft:gravel",
+    "minecraft:cobblestone",
+    "minecraft:netherrack"
+  ]
+}
