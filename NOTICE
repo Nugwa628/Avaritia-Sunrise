@@ -6,7 +6,8 @@ It is released under the MIT licence (see LICENSE), as the original is.
 Sunrise port: nugwa. The Rust code is a rewrite on Sunrise's mod API, written against the original's Java
 sources. The textures, the sound and the language files are the original mod's (SpitefulFox and contributors,
 MIT), unchanged apart from format: the language files are converted to 26.3's JSON keys, and animated textures
-keep their .mcmeta files.
+keep their .mcmeta files. The block and item models name Minecraft's own built-in models as parents and the items
+use the game's item templates by id; no Mojang texture, model or sound file is copied into this mod.
 
 The cosmic ("universium") shader is not in this alpha. When it is ported (alpha.4) it derives from GTNHLib
 (https://github.com/GTNewHorizons/GTNHLib, tag 0.11.58, commit a90503090dc93af9d0c5c58cb0d20c611c815a18,
