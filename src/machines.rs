@@ -1,6 +1,6 @@
 //! The machines' blocks (`BlockNeutronCollector`, `BlockCompressor`, `BlockMatterClusterOpener`): their front
-//! faces the player who placed them (the tile entities' `facing`, set in `onBlockPlacedBy`). What they do comes with
-//! alpha.2.
+//! faces the player who placed them (the tile entities' `facing`, set in `onBlockPlacedBy`), and using one opens
+//! its menu (`onBlockActivated`). Their block entities are in `collector.rs`, `compressor.rs` and `opener.rs`.
 
 use mod_api::*;
 

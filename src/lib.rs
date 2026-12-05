@@ -6,18 +6,27 @@
 //! - `crafting.rs`: `ExtremeCraftingManager` and its recipe classes, the 9x9 matching (pure; `cargo test`);
 //! - `dire.rs`: `BlockDireCrafting` / `TileEntityDireCrafting` / `ContainerExtremeCrafting`, the Dire Crafting Table;
 //! - `screen.rs`: `GUIExtremeCrafting`;
-//! - `machines.rs`: the machine blocks' facing (their work comes with alpha.2);
+//! - `machines.rs`: the machine blocks' facing and their menus opening;
+//! - `collector.rs`: `TileEntityNeutron`, the Neutron Collector;
+//! - `compressor.rs`: `TileEntityCompressor` and `CompressorManager`, the Neutronium Compressor;
+//! - `cluster.rs`: `ItemMatterCluster`'s contents and the merge on pickup; `opener.rs`: the cluster opener;
+//! - `machine_screens.rs`: `GUINeutron`, `GUICompressor` and the opener's panel;
 //! - `items.rs`: the resources' tooltips;
 //! - `config.rs`: `Config`, as `config/avaritia.toml`.
 //!
 //! Recipe types: `avaritia:extreme_crafting` (serializers `avaritia:extreme_shaped`, `avaritia:extreme_shapeless`)
-//! and `avaritia:compressor` (serializer `avaritia:compressor`, used by the Neutronium Compressor in alpha.2).
+//! and `avaritia:compressor` (serializer `avaritia:compressor`, used by the Neutronium Compressor).
 
+mod cluster;
+mod collector;
+mod compressor;
 mod config;
 mod crafting;
 mod dire;
 mod items;
+mod machine_screens;
 mod machines;
+mod opener;
 mod screen;
 
 use mod_api::*;
@@ -47,6 +56,11 @@ pub(crate) struct DireTable;
 /// The machines' blocks.
 pub(crate) struct Machine;
 
+/// The machines' block entities.
+pub(crate) struct Collector;
+pub(crate) struct Compressor;
+pub(crate) struct Opener;
+
 #[mod_api::sunrise_mod]
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
@@ -72,6 +86,29 @@ impl Hooks for Mod {
             let key = r.block_key(id);
             r.block_part(key, Machine);
         }
+        let kind = r.block_entity_type("neutron_collector").blocks(&[collector::BLOCK]).build();
+        r.block_entity_part(&kind, Collector).expect("avaritia:neutron_collector is a native block entity type");
+        let kind = r.block_entity_type("neutronium_compressor").blocks(&[compressor::BLOCK]).build();
+        r.block_entity_part(&kind, Compressor).expect("avaritia:neutronium_compressor is a native block entity type");
+        let kind = r.block_entity_type("cluster_opener").blocks(&[opener::BLOCK]).build();
+        r.block_entity_part(&kind, Opener).expect("avaritia:cluster_opener is a native block entity type");
+        for (block, container) in [
+            (collector::BLOCK, collector::container()),
+            (compressor::BLOCK, compressor::container()),
+            (opener::BLOCK, opener::container()),
+        ] {
+            let key = r.block_key(block);
+            r.block_container(&key, container);
+        }
+        r.menu_part(opener::MENU, Opener);
+        for menu in [collector::MENU, compressor::MENU, opener::MENU] {
+            let _ = r.register_menu_screen(menu, Arc::new(machine_screens::create));
+        }
+        let _ = opener::CLUSTER.set(r.item_key(cluster::ITEM));
+    }
+
+    fn item_picked_up(&self, host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {
+        cluster::on_pickup(host, event);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
@@ -126,5 +163,81 @@ impl MenuPart for DireTable {
 impl BlockPart for Machine {
     fn state_for_placement(&self, level: LevelSide<'_>, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         machines::state_for_placement(level, event)
+    }
+
+    /// `onBlockActivated`: the machine's menu opens.
+    fn use_without_item(&self, side: HostSide<'_>, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        match side {
+            HostSide::Server(host) => dire::open(host, event.click),
+            HostSide::Client(_) => Some(InteractionResult::Success),
+        }
+    }
+
+    fn use_item_on(&self, side: HostSide<'_>, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
+        match side {
+            HostSide::Server(host) => dire::open(host, event.click),
+            HostSide::Client(_) => Some(InteractionResult::Success),
+        }
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for Collector {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Collector {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        collector::tick(event);
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for Compressor {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Compressor {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        compressor::tick(event);
+    }
+
+    fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        compressor::update_tag(event)
+    }
+
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        compressor::can_place(event)
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for Opener {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Opener {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        opener::tick(event);
+    }
+
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        opener::can_place(event)
+    }
+}
+
+#[mod_api::sunrise_part]
+impl MenuPart for Opener {
+    fn menu_slot_rules(&self, _host: &dyn Host, event: &mut MenuSlotRulesEvent<'_>) {
+        opener::slot_rules(event);
     }
 }
