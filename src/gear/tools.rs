@@ -288,8 +288,9 @@ pub(crate) fn break_block(host: &mut dyn ServerHost, event: &mut BreakBlockEvent
     }
 }
 
-/// `ItemAxeInfinity.EventHandler.onTickEnd`: each felling of this level breaks its current blocks and queues their
-/// log and leaf neighbours for the next tick.
+/// `ItemAxeInfinity.EventHandler.onTickEnd`: the fellings of this level break their queued blocks in order and queue
+/// those blocks' log and leaf neighbours behind them. At most [`area::FELLING_BLOCKS_PER_TICK`] blocks a tick for the
+/// level; what is left carries over to the next tick.
 pub(crate) fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     let mine: Vec<(u128, Felling)> = {
         let mut all = lock(&FELLINGS);
@@ -302,11 +303,14 @@ pub(crate) fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     };
     let Some(k) = keys() else { return };
     let mut keep = Vec::new();
+    let mut budget = area::FELLING_BLOCKS_PER_TICK;
     *lock(&BUSY) = true;
     for (uuid, mut felling) in mine {
         let Some(player) = host.player(uuid) else { continue };
         let creative = player.is_creative(&*host).unwrap_or(false);
-        for s in std::mem::take(&mut felling.pending) {
+        let now = felling.take(budget);
+        budget -= now.len();
+        for s in now {
             let air = level.block_state(&*host, s.pos).is_none_or(|st| block_air(&*host, st));
             if !s.force && air {
                 continue;
@@ -315,12 +319,11 @@ pub(crate) fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
                 let _ = level.pop_resource(host, s.pos, extra);
             }
             let tags_host: &dyn Host = &*host;
-            let next = area::spread(s, &mut felling.checked, |p| match level.block_state(tags_host, p) {
+            felling.spread_from(s, |p| match level.block_state(tags_host, p) {
                 Some(st) if block_in(tags_host, st.block(), k.logs) => Neighbour::Log,
                 Some(st) if block_in(tags_host, st.block(), k.leaves) => Neighbour::Leaf,
                 _ => Neighbour::Other,
             });
-            felling.pending.extend(next);
         }
         if !felling.is_done() {
             keep.push((level, uuid, felling));

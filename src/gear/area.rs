@@ -83,21 +83,58 @@ pub(crate) struct Swapper {
     pub force: bool,
 }
 
-/// A felling in progress: its swappers for the next tick and the positions it has queued (`posChecked`, shared by
-/// every swapper of one felling; the origin is not in it).
+/// The most blocks the fellings of one level break in one tick; the rest wait, in order, for the next tick. Java
+/// breaks a whole layer each tick, however wide.
+pub(crate) const FELLING_BLOCKS_PER_TICK: usize = 256;
+/// The most positions one felling queues (Java has no cap).
+pub(crate) const FELLING_MAX_VISITS: usize = 4096;
+
+/// A felling in progress: its swappers still to break, in order (Java's layer of the next tick first), and the
+/// positions it has queued (`posChecked`, shared by every swapper of one felling; the origin is not in it).
+///
+/// Java's step rule lets an alternating log-leaf run go on without end (a leaf reached from a log gets 3 steps
+/// back), so a felling also stops at `reach` blocks (taxicab) from its origin and after [`FELLING_MAX_VISITS`]
+/// queued positions. `reach` is the start's steps + 3, the farthest a Java felling of a tree whose logs are not
+/// reached through leaves gets (a log one step from the end, then a leaf's 3 steps): such trees fell as in Java.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Felling {
     pub pending: Vec<Swapper>,
     pub checked: HashSet<[i32; 3]>,
+    pub origin: [i32; 3],
+    pub reach: i32,
 }
 
 impl Felling {
     pub(crate) fn start(origin: [i32; 3], steps: i32) -> Self {
-        Self { pending: vec![Swapper { pos: origin, steps, leaves: false, force: true }], checked: HashSet::new() }
+        Self {
+            pending: vec![Swapper { pos: origin, steps, leaves: false, force: true }],
+            checked: HashSet::new(),
+            origin,
+            reach: steps + 3,
+        }
     }
 
     pub(crate) fn is_done(&self) -> bool {
         self.pending.is_empty()
+    }
+
+    /// The next `budget` swappers to break, in queue order; the rest stay queued.
+    pub(crate) fn take(&mut self, budget: usize) -> Vec<Swapper> {
+        let n = budget.min(self.pending.len());
+        self.pending.drain(..n).collect()
+    }
+
+    /// [`spread`] from `s` (already broken), within this felling's reach and visit cap, queued after what waits.
+    pub(crate) fn spread_from(&mut self, s: Swapper, mut at: impl FnMut([i32; 3]) -> Neighbour) {
+        if self.checked.len() >= FELLING_MAX_VISITS {
+            return;
+        }
+        let (origin, reach) = (self.origin, self.reach);
+        let next = spread(s, &mut self.checked, |p| {
+            let far: i32 = (0..3).map(|i| (p[i] - origin[i]).abs()).sum();
+            if far > reach { Neighbour::Other } else { at(p) }
+        });
+        self.pending.extend(next);
     }
 }
 
@@ -223,13 +260,23 @@ mod tests {
 
     /// Runs a felling over a fixed world, one generation per tick, as the world tick does.
     fn fell(world: &HashMap<[i32; 3], Neighbour>, origin: [i32; 3], steps: i32) -> (Vec<[i32; 3]>, usize) {
+        fell_with_budget(world, origin, steps, usize::MAX)
+    }
+
+    /// The same with at most `budget` blocks a tick.
+    fn fell_with_budget(
+        world: &HashMap<[i32; 3], Neighbour>,
+        origin: [i32; 3],
+        steps: i32,
+        budget: usize,
+    ) -> (Vec<[i32; 3]>, usize) {
         let mut f = Felling::start(origin, steps);
         let mut broken = Vec::new();
         let mut gone: HashSet<[i32; 3]> = HashSet::new();
         let mut ticks = 0;
         while !f.is_done() {
             ticks += 1;
-            let now = std::mem::take(&mut f.pending);
+            let now = if budget == usize::MAX { std::mem::take(&mut f.pending) } else { f.take(budget) };
             for s in now {
                 let air = gone.contains(&s.pos) || !world.contains_key(&s.pos);
                 if !s.force && air {
@@ -239,10 +286,9 @@ mod tests {
                     gone.insert(s.pos);
                     broken.push(s.pos);
                 }
-                let next = spread(s, &mut f.checked, |p| {
+                f.spread_from(s, |p| {
                     if gone.contains(&p) { Neighbour::Other } else { world.get(&p).copied().unwrap_or(Neighbour::Other) }
                 });
-                f.pending.extend(next);
             }
         }
         (broken, ticks)
@@ -280,6 +326,77 @@ mod tests {
         // The origin plus 32 more.
         assert_eq!(broken.len(), 33);
         assert!(broken.contains(&[32, 0, 0]) && !broken.contains(&[33, 0, 0]));
+    }
+
+    /// A big tree: a 2×2 trunk 30 high with a wide leaf canopy and branches.
+    fn big_tree() -> HashMap<[i32; 3], Neighbour> {
+        let mut world = HashMap::new();
+        for y in 0..30 {
+            for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                world.insert([x, y, z], Neighbour::Log);
+            }
+        }
+        for x in -8..10 {
+            for z in -8..10 {
+                for y in 24..34 {
+                    world.entry([x, y, z]).or_insert(if (x + z) % 7 == 0 { Neighbour::Log } else { Neighbour::Leaf });
+                }
+            }
+        }
+        world
+    }
+
+    #[test]
+    fn a_tick_budget_keeps_the_trees_shape() {
+        let world = big_tree();
+        let (all, ticks) = fell(&world, [0, 0, 0], 32);
+        let (budgeted, more_ticks) = fell_with_budget(&world, [0, 0, 0], 32, 64);
+        let sorted = |mut v: Vec<[i32; 3]>| {
+            v.sort();
+            v
+        };
+        assert_eq!(sorted(all.clone()), sorted(budgeted));
+        assert!(more_ticks > ticks);
+        assert!(all.len() > 200);
+    }
+
+    #[test]
+    fn a_log_leaf_checkerboard_stops_at_the_reach() {
+        let mut world = HashMap::new();
+        for x in -60..60 {
+            for y in 0..3 {
+                for z in -60..60 {
+                    let log = (x + y + z) % 2 == 0;
+                    world.insert([x, y, z], if log { Neighbour::Log } else { Neighbour::Leaf });
+                }
+            }
+        }
+        let (broken, _) = fell(&world, [0, 0, 0], 32);
+        assert!(broken.iter().all(|p| p[0].abs() + p[1].abs() + p[2].abs() <= 35));
+        assert!(broken.len() <= FELLING_MAX_VISITS + 1);
+    }
+
+    #[test]
+    fn a_felling_queues_at_most_its_visit_cap() {
+        let mut world = HashMap::new();
+        for x in -40..40 {
+            for y in -40..40 {
+                for z in -40..40 {
+                    world.insert([x, y, z], Neighbour::Log);
+                }
+            }
+        }
+        let mut f = Felling::start([0, 0, 0], 1000);
+        f.reach = 1000;
+        let mut done = 0;
+        while !f.is_done() {
+            for s in f.take(FELLING_BLOCKS_PER_TICK) {
+                done += 1;
+                f.spread_from(s, |p| world.get(&p).copied().unwrap_or(Neighbour::Other));
+            }
+        }
+        assert!(f.checked.len() < FELLING_MAX_VISITS + 6);
+        assert_eq!(done, f.checked.len() + 1);
     }
 
     #[test]
