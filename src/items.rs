@@ -1,5 +1,6 @@
-//! `ItemResource.addInformation` and `ItemSingularity.addInformation`: the resources' grey italic line, the Clay
-//! Singularity's line (rainbow in Java; plain until the rendering alpha).
+//! `ItemResource.addInformation`, `ItemSwordSkulls.addInformation` and `ItemSingularity.addInformation`: the
+//! resources' and the Skullfire Sword's grey italic line, the Clay Singularity's line (rainbow in Java; plain until
+//! the rendering alpha).
 
 use mod_api::*;
 
@@ -18,6 +19,10 @@ pub(crate) const RESOURCE_TOOLTIPS: [(&str, &str); 8] = [
 pub(crate) fn tooltip_key(id: &str) -> Option<&'static str> {
     if id == "avaritia:clay_singularity" {
         return Some("tooltip.claybalance.desc");
+    }
+    // `ItemSwordSkulls.addInformation`, the same grey italic line.
+    if id == "avaritia:skull_sword" {
+        return Some("tooltip.skullfire_sword.desc");
     }
     RESOURCE_TOOLTIPS.iter().find(|(i, _)| *i == id).map(|(_, k)| *k)
 }
@@ -43,5 +48,6 @@ mod tests {
         assert_eq!(super::tooltip_key("avaritia:diamond_lattice"), None);
         assert_eq!(super::tooltip_key("avaritia:neutronium_gear"), None);
         assert_eq!(super::tooltip_key("avaritia:infinity_ingot"), Some("tooltip.infinity_ingot.desc"));
+        assert_eq!(super::tooltip_key("avaritia:skull_sword"), Some("tooltip.skullfire_sword.desc"));
     }
 }

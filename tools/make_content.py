@@ -127,6 +127,16 @@ def armor(points, slot):
 
 TOOL = {"!minecraft:max_damage": {}, "!minecraft:damage": {}}
 
+
+def boots():
+    """The boots: their armour, and InfinityArmorRuntimeHandler.jumpBoost's `motionY += 0.4 + 0.4` on each jump as
+    a jump strength modifier (26.3's jump velocity is the jump strength)."""
+    c = armor(6, "feet")
+    c["minecraft:attribute_modifiers"].append(
+        {"type": "minecraft:jump_strength", "id": f"{ID}:infinity_jump", "amount": 0.8, "operation": "add_value",
+         "slot": "feet"})
+    return c
+
 # The other items (LudicrousItems.grind): (26.3 id, 1.7 registry name, 1.7 unlocalized key, template, rarity,
 # max stack, texture, extra components). Their behaviour (tools, armour, pearl, clusters) comes in later alphas;
 # alpha.1 registers them with their names, textures, rarities and stack sizes.
@@ -159,7 +169,7 @@ ITEMS = [
     ("infinity_pants", "Infinity_Pants", "item.infinity_armor_2.name", "minecraft:netherite_leggings", "cosmic", 1,
      "infinity_armor_2", armor(12, "legs")),
     ("infinity_shoes", "Infinity_Shoes", "item.infinity_armor_3.name", "minecraft:netherite_boots", "cosmic", 1,
-     "infinity_armor_3", armor(6, "feet")),
+     "infinity_armor_3", boots()),
 ]
 HANDHELD = {"skull_sword", "infinity_pickaxe", "infinity_sword", "infinity_shovel", "infinity_axe"}
 
@@ -646,6 +656,76 @@ def write_all(w):
         w.json(f"data/{ID}/advancement/{name}.json", adv)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# alpha.3, the Infinity gear's data (the Rust is in src/gear/).
+
+# DamageSourceInfinitySword ("infinity"): the sword's execution (setHealth(0) + onDeath: through everything) and its
+# 4-damage hit on a player in full Infinity armour (setDamageBypassesArmor). isDifficultyScaled false.
+DAMAGE_TYPES = {
+    "infinity": ["bypasses_invulnerability", "bypasses_armor", "bypasses_shield", "bypasses_effects",
+                 "bypasses_resistance", "bypasses_enchantments", "bypasses_cooldown"],
+    "infinity_hit": ["bypasses_armor", "bypasses_cooldown"],
+}
+
+# Java's Materials as block tags.
+GEAR_BLOCK_TAGS = {
+    # ItemPickaxeInfinity.MATERIALS: rock, iron, ice, glass, piston, anvil, grass, ground, sand, snow, craftedSnow,
+    # clay. Bedrock and end portal frames are rock in 1.7: the hammer breaks them.
+    "hammer_mineable": ["#minecraft:mineable/pickaxe", "#minecraft:mineable/shovel", "#minecraft:ice",
+                        {"id": "#c:glass_blocks", "required": False}, {"id": "#c:glass_panes", "required": False},
+                        "minecraft:glowstone", "minecraft:bedrock", "minecraft:end_portal_frame"],
+    # ToolHelper.materialsAxe: coral (no 1.7 block), leaves, plants, wood, vine.
+    "axe_mineable": ["#minecraft:mineable/axe", "#minecraft:leaves", "#minecraft:flowers", "#minecraft:saplings",
+                     "#minecraft:crops", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern",
+                     "minecraft:large_fern", "minecraft:dead_bush", "minecraft:vine", "minecraft:sugar_cane",
+                     "minecraft:lily_pad", "minecraft:brown_mushroom", "minecraft:red_mushroom",
+                     "minecraft:nether_wart"],
+    # LudicrousEvents.isGarbageBlock: ore names cobblestone, stone, netherrack.
+    "destroyer_harvestable": [{"id": "#c:cobblestones", "required": False}, {"id": "#c:stones", "required": False},
+                              {"id": "#c:netherracks", "required": False}, "minecraft:cobblestone",
+                              "minecraft:stone", "minecraft:netherrack"],
+}
+# LudicrousEvents.trash: ore names dirt, sand, gravel, cobblestone, netherrack.
+GEAR_ITEM_TAGS = {
+    "destroyer_trash": ["minecraft:dirt", {"id": "#c:sands", "required": False},
+                        {"id": "#c:gravels", "required": False}, {"id": "#c:cobblestones", "required": False},
+                        {"id": "#c:netherracks", "required": False}, "minecraft:sand", "minecraft:gravel",
+                        "minecraft:cobblestone", "minecraft:netherrack"],
+}
+
+# getIcon: the hammer and destroyer icons, by the tools' custom model data flag the Rust sets with the mode.
+MODE_MODELS = {"infinity_pickaxe": "infinity_hammer", "infinity_shovel": "infinity_destroyer"}
+
+
+def write_gear(w):
+    for name, tags in DAMAGE_TYPES.items():
+        w.json(f"data/{ID}/damage_type/{name}.json", {"message_id": "infinity", "scaling": "never", "exhaustion": 0.0})
+    by_tag = {}
+    for name, tags in DAMAGE_TYPES.items():
+        for t in tags:
+            by_tag.setdefault(t, []).append(a(name))
+    for t, values in sorted(by_tag.items()):
+        w.json(f"data/minecraft/tags/damage_type/{t}.json", {"values": values})
+    for name, values in GEAR_BLOCK_TAGS.items():
+        w.json(f"data/{ID}/tags/block/{name}.json", {"values": values})
+    for name, values in GEAR_ITEM_TAGS.items():
+        w.json(f"data/{ID}/tags/item/{name}.json", {"values": values})
+    for tool, mode in MODE_MODELS.items():
+        w.json(f"assets/{ID}/models/item/{mode}.json",
+               {"parent": "minecraft:item/handheld", "textures": {"layer0": f"{ID}:item/{mode}"}})
+        w.json(f"assets/{ID}/items/{tool}.json", {"model": {
+            "type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
+            "on_true": {"type": "minecraft:model", "model": f"{ID}:item/{mode}"},
+            "on_false": {"type": "minecraft:model", "model": f"{ID}:item/{tool}"}}})
+    # Achievements.creative_kill (its icon the player head, skull meta 3): given by the sword in Rust.
+    w.json(f"data/{ID}/advancement/creative_kill.json", {
+        "parent": f"{ID}:crystal_matrix",
+        "display": {"icon": {"id": "minecraft:player_head"}, "title": {"translate": f"advancements.{ID}.creative_kill.title"},
+                    "description": {"translate": f"advancements.{ID}.creative_kill.description"},
+                    "frame": "challenge", "hidden": True},
+        "criteria": {"killed_a_creative_player": {"trigger": "minecraft:impossible"}}})
+
+
 def argb(rgb):
     v = 0xFF000000 | rgb
     return v - (1 << 32)  # a signed int, as 26.3 reads it
@@ -797,6 +877,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         w = Writer(tmp)
         write_all(w)
+        write_gear(w)
         mapping = mapping_md()
         errors = self_check(tmp)
         if errors:
