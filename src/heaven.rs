@@ -51,12 +51,7 @@ pub fn fire(host: &mut dyn ServerHost, shooter: LivingRef, shot: Shot) -> Option
             .map(|word| i32::from_be_bytes(word.try_into().unwrap()))
             .collect(),
     );
-    let damage = 60.0
-        + if shot.power == 0 {
-            0.0
-        } else {
-            f64::from(shot.power) + 1.0
-        };
+    let damage = arrow_damage(shot.power);
     let mut nbt = arrow_nbt(velocity, damage, draw == 1.0, 2, Some(owner), PRIMARY);
     if shot.sword_rain
         && let Some(Tag::List(tags)) = nbt.get_mut(&"Tags".into())
@@ -194,7 +189,12 @@ fn nbt_compound<const N: usize>(fields: [(&str, Tag); N]) -> Tag {
     ))
 }
 
-fn draw_strength(ticks: u32) -> Option<f32> {
+/// The arrow's damage: 60, and with Power `+ level + 1` (Avaritia's own sum, not vanilla's half steps).
+pub(crate) fn arrow_damage(power: u8) -> f64 {
+    60.0 + if power == 0 { 0.0 } else { f64::from(power) + 1.0 }
+}
+
+pub(crate) fn draw_strength(ticks: u32) -> Option<f32> {
     let draw = ticks.min(MAX_DRAW_TICKS) as f32 / MAX_DRAW_TICKS as f32;
     let strength = (draw * draw + draw * 2.0) / 3.0;
     (strength >= 0.1).then_some(strength)

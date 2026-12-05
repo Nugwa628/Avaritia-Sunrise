@@ -13,7 +13,10 @@
 //! - `machine_screens.rs`: `GUINeutron`, `GUICompressor` and the opener's panel;
 //! - `items.rs`: the resources' tooltips;
 //! - `config.rs`: `Config`, as `config/avaritia.toml`;
-//! - `gear/`: alpha.3, the Infinity tools and armour (`items/tools`, `ItemArmorInfinity`, `LudicrousEvents`).
+//! - `gear/`: alpha.3, the Infinity tools and armour (`items/tools`, `ItemArmorInfinity`, `LudicrousEvents`);
+//! - `heaven.rs`: `EntityHeavenArrow` / `EntityHeavenSubArrow`, fired by the Longbow of the Heavens (`gear/bow.rs`);
+//! - `gaping_void.rs`: `ItemEndestPearl` / `EntityEndestPearl` / `EntityGapingVoid`;
+//! - `immortal.rs`: `EntityImmortalItem`, the Infinity items' drops that never despawn.
 //!
 //! Recipe types: `avaritia:extreme_crafting` (serializers `avaritia:extreme_shaped`, `avaritia:extreme_shapeless`)
 //! and `avaritia:compressor` (serializer `avaritia:compressor`, used by the Neutronium Compressor).

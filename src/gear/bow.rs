@@ -1,9 +1,8 @@
 //! `ItemBowInfinity` (Longbow of the Heavens) without Draconic Evolution: rapid fire. Drawing it fires an arrow
 //! every 13 ticks for as long as use is held, needing no arrows; letting go fires nothing.
 //!
-//! Java fires an `EntityHeavenArrow` (its sword rain, its own renderer). Those are the entities alpha's; until then
-//! the bow fires a vanilla arrow with the heaven arrow's base numbers (60 damage, creative-only pickup), so the bow
-//! works. The swap to the heaven arrow happens in `spawn_arrow` alone.
+//! Each shot is an `EntityHeavenArrow` (`crate::heaven`): 60 damage, Power, Punch and Flame from the bow, sword
+//! rain on (without Draconic Evolution `isBowSwordRainEnabled` is always true), creative-only pickup.
 
 use mod_api::*;
 
@@ -17,16 +16,18 @@ pub(crate) fn draw_progress(use_remaining: i32) -> i32 {
     (RAPID_FIRE - use_remaining).clamp(0, RAPID_FIRE)
 }
 
-/// `fire`'s power: `f = j / 13; f = (f² + 2f) / 3`, at most 1; below 0.1 nothing is fired.
-pub(crate) fn power(use_remaining: i32) -> Option<f32> {
-    let f = draw_progress(use_remaining) as f32 / RAPID_FIRE as f32;
-    let f = (f * f + f * 2.0) / 3.0;
-    (f >= 0.1).then_some(f.min(1.0))
-}
-
-/// The arrow's damage: 60, and with Power `+ level + 1` (Avaritia's own sum, not vanilla's half steps).
-pub(crate) fn arrow_damage(power_level: i32) -> f64 {
-    if power_level > 0 { 60.0 + f64::from(power_level) + 1.0 } else { 60.0 }
+/// `fire`'s arguments for `heaven::fire`: the draw so far (`getDrawProgress`), sword rain (always on without
+/// Draconic Evolution) and the bow's Power, Punch and Flame levels. Whether it is drawn far enough (`f < 0.1`) and
+/// the damage (`60 + power + 1`) are `heaven::fire`'s.
+pub(crate) fn shot(use_remaining: i32, power: i32, punch: i32, flame: i32) -> crate::heaven::Shot {
+    let level = |l: i32| l.clamp(0, i32::from(u8::MAX)) as u8;
+    crate::heaven::Shot {
+        draw_ticks: draw_progress(use_remaining) as u32,
+        sword_rain: true,
+        power: level(power),
+        punch: level(punch),
+        flame: flame > 0,
+    }
 }
 
 #[mod_api::sunrise_part]
@@ -70,53 +71,11 @@ pub(crate) fn use_item_stop(event: &mut LivingEntityUseItemStopEvent<'_>) -> Flo
     }
 }
 
-/// `fire`.
+/// `fire`: one heaven arrow (which plays the bow sound itself).
 fn fire(host: &mut dyn ServerHost, shooter: EntityRef, stack: &ItemStack, use_remaining: i32) {
-    let Some(f) = power(use_remaining) else { return };
-    let damage = arrow_damage(super::enchantment_level(stack, "minecraft:power"));
-    let flame = super::enchantment_level(stack, "minecraft:flame") > 0;
-    spawn_arrow(host, shooter, f * 2.0, damage, f >= 1.0, flame);
-    let Some(level) = shooter.level(&*host) else { return };
-    let r = level.with_random(&mut *host, |rng| rng.next_float()).unwrap_or(0.5);
-    let pitch = 1.0 / (r * 0.4 + 1.2) + f * 0.5;
-    let _ = shooter.play_sound(host, "minecraft:entity.arrow.shoot", 1.0, pitch);
-}
-
-/// `new EntityArrow(world, player, speed)`: from the eyes, 0.16 to the side, along the look at `speed * 1.5`.
-fn spawn_arrow(host: &mut dyn ServerHost, shooter: EntityRef, speed: f32, damage: f64, crit: bool, flame: bool) {
-    let Some(level) = shooter.level(&*host) else { return };
-    let (Some(eye), Some(rot)) = (shooter.eye_position(&*host), shooter.rotation(&*host)) else { return };
-    let (yaw, pitch) = (rot[0].to_radians(), rot[1].to_radians());
-    let pos = [
-        eye[0] - f64::from(yaw.cos() * 0.16),
-        eye[1] - 0.1,
-        eye[2] - f64::from(yaw.sin() * 0.16),
-    ];
-    let dir = [
-        f64::from(-yaw.sin() * pitch.cos()),
-        f64::from(-pitch.sin()),
-        f64::from(yaw.cos() * pitch.cos()),
-    ];
-    let v = f64::from(speed * 1.5);
-    let jitter = level
-        .with_random(&mut *host, |rng| [0; 3].map(|_| rng.next_gaussian() * 0.0075))
-        .unwrap_or([0.0; 3]);
-    let motion: Vec<Tag> = (0..3).map(|i| Tag::Double(((dir[i] + jitter[i]) * v).to_bits())).collect();
-    let mut nbt = Compound::new();
-    nbt.insert(super::java("Motion"), Tag::List(motion));
-    nbt.insert(super::java("damage"), Tag::Double(damage.to_bits()));
-    nbt.insert(super::java("crit"), Tag::Byte(i8::from(crit)));
-    // `canBePickedUp = 2`: creative players only.
-    nbt.insert(super::java("pickup"), Tag::Byte(2));
-    if flame {
-        // `setFire(100)`: 100 seconds.
-        nbt.insert(super::java("Fire"), Tag::Short(2000));
-    }
-    if let Some(uuid) = shooter.uuid(host) {
-        let ints = [(uuid >> 96) as i32, (uuid >> 64) as i32, (uuid >> 32) as i32, uuid as i32];
-        nbt.insert(super::java("Owner"), Tag::IntArray(ints.to_vec()));
-    }
-    let _ = level.summon(host, "minecraft:arrow", pos, nbt);
+    let level = |id| super::enchantment_level(stack, id);
+    let shot = shot(use_remaining, level("minecraft:power"), level("minecraft:punch"), level("minecraft:flame"));
+    let _ = crate::heaven::fire(host, LivingRef::new(shooter), shot);
 }
 
 #[cfg(test)]
@@ -124,18 +83,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rapid_fire_never_reaches_full_power() {
-        // Fired at `count == 1`: 12 of 13 drawn.
-        let f = power(1).unwrap();
+    fn rapid_fire_shot_maps_the_bow_onto_heaven_arrows() {
+        // Fired at `count == 1`: 12 of 13 drawn, never a full (critical) draw.
+        let s = shot(1, 0, 0, 0);
+        assert_eq!(s.draw_ticks, 12);
+        assert!(s.sword_rain);
+        assert_eq!((s.power, s.punch, s.flame), (0, 0, false));
+        let f = crate::heaven::draw_strength(s.draw_ticks).unwrap();
         assert!((f - 0.8994).abs() < 1e-3, "{f}");
-        assert!(f < 1.0, "no critical arrows in rapid fire");
-        assert_eq!(power(13), None, "not drawn");
-        assert_eq!(power(0), Some(1.0));
+        assert_eq!(shot(13, 0, 0, 0).draw_ticks, 0, "not drawn");
+        assert_eq!(crate::heaven::draw_strength(shot(13, 0, 0, 0).draw_ticks), None);
+        assert_eq!(shot(0, 0, 0, 0).draw_ticks, 13);
     }
 
     #[test]
-    fn damage_with_power() {
-        assert_eq!(arrow_damage(0), 60.0);
-        assert_eq!(arrow_damage(5), 66.0);
+    fn enchantments_carry_over() {
+        let s = shot(1, 5, 2, 1);
+        assert_eq!((s.power, s.punch, s.flame), (5, 2, true));
+        assert_eq!(crate::heaven::arrow_damage(s.power), 66.0);
+        assert_eq!(crate::heaven::arrow_damage(0), 60.0);
+        let s = shot(1, 1000, -3, 0);
+        assert_eq!((s.power, s.punch, s.flame), (255, 0, false));
     }
 }
