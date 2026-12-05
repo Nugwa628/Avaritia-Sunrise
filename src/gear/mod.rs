@@ -17,7 +17,36 @@ pub(crate) mod sword;
 pub(crate) mod tools;
 
 use mod_api::*;
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+/// Ticks a held use may go without a click before it counts as let go: a client repeats the use click every 4 ticks
+/// while the button is down (`Minecraft.rightClickDelay`) and not using.
+pub(crate) const HELD_USE_SILENCE: u32 = 8;
+
+/// Each entity's ticks since its last use click of an item that starts its use on the server only
+/// (`LivingRef::start_using_item`). The client is never told of that use, so it sends no release when the button
+/// comes up; it goes on clicking while the button is down instead, and those clicks are the only sign of it.
+static USE_SILENCE: Mutex<Option<HashMap<u32, u32>>> = Mutex::new(None);
+
+/// A use click by `entity` (the server's `use_item`).
+pub(crate) fn note_use_click(entity: u32) {
+    let mut m = USE_SILENCE.lock().unwrap_or_else(|e| e.into_inner());
+    m.get_or_insert_with(HashMap::new).insert(entity, 0);
+}
+
+/// One tick of `entity`'s use (`on_use_tick` on the server): false once it has gone [`HELD_USE_SILENCE`] ticks
+/// without a click, when the button was let go.
+pub(crate) fn use_still_held(entity: u32) -> bool {
+    let mut m = USE_SILENCE.lock().unwrap_or_else(|e| e.into_inner());
+    let n = m.get_or_insert_with(HashMap::new).entry(entity).or_insert(0);
+    *n += 1;
+    held_after(*n)
+}
+
+pub(crate) fn held_after(silent_ticks: u32) -> bool {
+    silent_ticks <= HELD_USE_SILENCE
+}
 
 pub(crate) const PICKAXE: &str = "avaritia:infinity_pickaxe";
 pub(crate) const SHOVEL: &str = "avaritia:infinity_shovel";

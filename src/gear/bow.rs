@@ -37,6 +37,7 @@ impl ItemPart for InfinityBow {
         if let HostSide::Server(h) = host
             && let Some(e) = h.entity(event.player_entity_id as u32)
         {
+            super::note_use_click(event.player_entity_id as u32);
             let _ = LivingRef::new(e).start_using_item(h, event.hand);
         }
         Some(InteractionResult::Consume)
@@ -53,10 +54,17 @@ impl ItemPart for InfinityBow {
     /// `onUsingTick`: on the last tick of a draw, fire and draw again.
     fn on_use_tick(&self, host: HostSide, event: &mut OnUseTickEvent<'_>) {
         let HostSide::Server(h) = host else { return };
+        let Some(id) = event.entity else { return };
+        let Some(e) = h.entity(id as u32) else { return };
+        // The client doesn't know of this use (only the server starts it), so it never sends the release: the use
+        // ends here once its clicks stop. Without this the bow fired on until the hotbar slot changed.
+        if !super::use_still_held(id as u32) {
+            let _ = LivingRef::new(e).release_using_item(h);
+            return;
+        }
         if event.remaining != 1 {
             return;
         }
-        let Some(e) = event.entity.and_then(|id| h.entity(id as u32)) else { return };
         fire(h, e, event.stack, event.remaining);
         let _ = LivingRef::new(e).set_item_use_remaining(h, RAPID_FIRE);
     }
@@ -94,6 +102,14 @@ mod tests {
         assert_eq!(shot(13, 0, 0, 0).draw_ticks, 0, "not drawn");
         assert_eq!(crate::heaven::draw_strength(shot(13, 0, 0, 0).draw_ticks), None);
         assert_eq!(shot(0, 0, 0, 0).draw_ticks, 13);
+    }
+
+    #[test]
+    fn a_use_counts_as_let_go_after_eight_silent_ticks() {
+        // Clicks come every 4 ticks while the button is down.
+        assert!(super::super::held_after(4));
+        assert!(super::super::held_after(super::super::HELD_USE_SILENCE));
+        assert!(!super::super::held_after(super::super::HELD_USE_SILENCE + 1));
     }
 
     #[test]
