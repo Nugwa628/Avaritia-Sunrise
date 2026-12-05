@@ -64,9 +64,22 @@ impl ItemPart for InfinitySword {
         if let HostSide::Server(h) = host
             && let Some(e) = h.entity(event.player_entity_id as u32)
         {
+            super::note_use_click(event.player_entity_id as u32);
             let _ = LivingRef::new(e).start_using_item(h, event.hand);
         }
         Some(InteractionResult::Consume)
+    }
+
+    /// The block ends when the use button is let go: the client, never told of the server's use, sends no release
+    /// (`super::use_still_held`). Without this one right click blocked every hit until the hotbar slot changed.
+    fn on_use_tick(&self, host: HostSide, event: &mut OnUseTickEvent<'_>) {
+        let HostSide::Server(h) = host else { return };
+        let Some(id) = event.entity else { return };
+        if !super::use_still_held(id as u32)
+            && let Some(e) = h.entity(id as u32)
+        {
+            let _ = LivingRef::new(e).release_using_item(h);
+        }
     }
 
     fn use_animation(&self, _host: &dyn Host, event: &mut UseAnimationEvent<'_>) {
