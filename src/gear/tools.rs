@@ -55,6 +55,24 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// `CommonHooks.fireBlockBreak` asked for `player` at `pos` without breaking anything
+/// (`PlayerRef::break_canceled`): the player's own break checks and every `break_block` veto (protection mods).
+/// This mod's own `break_block` stays quiet meanwhile. True when the break would be refused, or the game can't say.
+/// Sunrise has no spawn-protection ask for a connected player (`ServerLevel.mayInteract` is only checked on a fake
+/// player's actions), so spawn protection is not part of it.
+pub(crate) fn break_refused(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> bool {
+    break_canceled(host, player, pos) != Some(false)
+}
+
+/// [`break_refused`]'s raw answer: None when the game can't say (the player isn't here, an unloaded block, too
+/// deeply nested).
+pub(crate) fn break_canceled(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> Option<bool> {
+    let was = std::mem::replace(&mut *lock(&BUSY), true);
+    let canceled = player.break_canceled(host, pos);
+    *lock(&BUSY) = was;
+    canceled
+}
+
 fn sneaking(host: &dyn Host, entity: EntityRef) -> bool {
     entity.is_shift_key_down(host).unwrap_or(false)
 }
@@ -194,7 +212,11 @@ fn remove_block(
         return None;
     }
     // The axe turns grass into dirt where it passes (and goes no further with it: grass isn't wood).
+    // The conversion is a block change of the player's own: it asks the same vetoes a break does.
     if tool == Tool::Axe && block == k.grass_block {
+        if break_refused(host, player, pos) {
+            return None;
+        }
         if let Some(dirt) = host.block_state_default(k.dirt) {
             let _ = level.set_block(host, pos, dirt, BlockUpdateFlags::default());
         }

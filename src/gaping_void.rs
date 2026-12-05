@@ -198,6 +198,14 @@ fn pull_entities(
     }
 }
 
+/// The player who threw the pearl (the Void's owner, as `impact` spawned it), if they are here in the Void's level.
+fn thrower(host: &dyn Host, void: EntityRef) -> Option<PlayerRef> {
+    host.living(void.owner(host)?)?.player(host)
+}
+
+/// The Void's destruction asks the thrower's break checks and the server's `break_block` vetoes (protection) for
+/// each block, as the thrower breaking it would. Java breaks without asking; a Void with no thrower here (gone,
+/// in another level, or none) breaks nothing.
 fn break_blocks(
     host: &mut dyn ServerHost,
     level: LevelRef,
@@ -206,6 +214,9 @@ fn break_blocks(
     reach: f64,
     tile_griefing: bool,
 ) {
+    let Some(thrower) = thrower(&*host, void) else {
+        return;
+    };
     let origin = center.map(|p| p.floor() as i32);
     let range = reach.round() as i32;
     for y in -range..=range {
@@ -236,6 +247,9 @@ fn break_blocks(
                 {
                     continue;
                 }
+                if crate::gear::tools::break_refused(host, thrower, pos) {
+                    continue;
+                }
                 let drop = level
                     .with_random(host, |rng| rng.next_float() < 0.9)
                     .unwrap_or(false);
@@ -262,6 +276,7 @@ struct Collapse {
     level: LevelRef,
     center: [f64; 3],
     tile_griefing: bool,
+    thrower: Option<PlayerRef>,
 }
 
 thread_local! {
@@ -286,6 +301,7 @@ fn collapse(
         level,
         center,
         tile_griefing: cfg.endest_tile_griefing,
+        thrower: thrower(&*host, void),
     })));
     let interaction = if cfg.endest_griefing {
         ExplosionInteraction::Block
@@ -311,12 +327,20 @@ pub(crate) fn filter_collapse(host: &mut dyn ServerHost, event: &mut ExplosionDe
         COLLAPSE_BLAST.set(Some(blast));
         return;
     }
-    // Keep the air cells the explosion uses to place fire.
+    // Keep the air cells the explosion uses to place fire. A thrower here has their break vetoes asked, as for the
+    // Void's own destruction (a veto drops the block; no answer leaves the explosion's own rules); without a thrower
+    // it is an ordinary explosion under the server's explosion rules.
     event.blocks.retain(|&pos| {
-        blast.level.block_state(host, pos).is_some_and(|state| {
-            host.block_states().is_air(state) == Some(true)
-                || block_can_break(host, blast.level, pos, state, blast.tile_griefing)
-        })
+        let Some(state) = blast.level.block_state(host, pos) else {
+            return false;
+        };
+        if host.block_states().is_air(state) == Some(true) {
+            return true;
+        }
+        block_can_break(host, blast.level, pos, state, blast.tile_griefing)
+            && blast
+                .thrower
+                .is_none_or(|p| crate::gear::tools::break_canceled(host, p, pos) != Some(true))
     });
 }
 
