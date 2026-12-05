@@ -1,16 +1,18 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/quartz_singularity",
-    "tints": [
-      {
-        "type": "minecraft:constant",
-        "value": -7043459
-      },
-      {
-        "type": "minecraft:constant",
-        "value": -1119258
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "avaritia:item/quartz_singularity",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/quartz_singularity",
+      "halo_sprite": "avaritia:item/halo",
+      "halo_size": 4,
+      "halo_color": 4278190080,
+      "pulse": false,
+      "tints": [
+        4287923837,
+        4293848038
+      ]
+    }
   }
 }

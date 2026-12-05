@@ -1,6 +1,14 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/neutronium_gear"
+    "type": "minecraft:special",
+    "base": "avaritia:item/neutronium_gear",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/neutronium_gear",
+      "halo_sprite": "avaritia:item/halonoise",
+      "halo_size": 8,
+      "halo_color": 2583691263,
+      "pulse": false
+    }
   }
 }

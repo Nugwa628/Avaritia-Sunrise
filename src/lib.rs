@@ -1,8 +1,5 @@
 //! Avaritia (SpitefulFox; GT: New Horizons' 1.7.10 fork, 1.100, MIT) for Sunrise's mod API.
 //!
-//! alpha.1: the content and the crafting core. Every block and item is data (`tools/make_content.py` writes
-//! `data/` and `assets/` from `orig/`); the Rust here is what the Java classes did beyond that:
-//!
 //! - `crafting.rs`: `ExtremeCraftingManager` and its recipe classes, the 9x9 matching (pure; `cargo test`);
 //! - `dire.rs`: `BlockDireCrafting` / `TileEntityDireCrafting` / `ContainerExtremeCrafting`, the Dire Crafting Table;
 //! - `screen.rs`: `GUIExtremeCrafting`;
@@ -11,11 +8,14 @@
 //! - `compressor.rs`: `TileEntityCompressor` and `CompressorManager`, the Neutronium Compressor;
 //! - `cluster.rs`: `ItemMatterCluster`'s contents and the merge on pickup; `opener.rs`: the cluster opener;
 //! - `machine_screens.rs`: `GUINeutron`, `GUICompressor` and the opener's panel;
-//! - `items.rs`: the resources' tooltips;
+//! - `items.rs`: resource, Skullfire Sword, Clay Singularity, and Infinity Boots tooltips;
+//! - `text.rs`: `LudicrousText` (animated rainbow / SANIC text) and COSMIC red item names;
+//! - `render/`: alpha.4 rendering (`universium` world pipeline, halo + pulse special item renderer,
+//!   posed Infinity armour + wings entity layer);
 //! - `config.rs`: `Config`, as `config/avaritia.toml`;
 //! - `gear/`: alpha.3, the Infinity tools and armour (`items/tools`, `ItemArmorInfinity`, `LudicrousEvents`);
 //! - `heaven.rs`: `EntityHeavenArrow` / `EntityHeavenSubArrow`, fired by the Longbow of the Heavens (`gear/bow.rs`);
-//! - `gaping_void.rs`: `ItemEndestPearl` / `EntityEndestPearl` / `EntityGapingVoid`;
+//! - `gaping_void.rs`: `ItemEndestPearl` / `EntityEndestPearl` / `EntityGapingVoid` (and its renderer);
 //! - `immortal.rs`: `EntityImmortalItem`, the Infinity items' drops that never despawn.
 //!
 //! Recipe types: `avaritia:extreme_crafting` (serializers `avaritia:extreme_shaped`, `avaritia:extreme_shapeless`)
@@ -35,16 +35,21 @@ mod items;
 mod machine_screens;
 mod machines;
 mod opener;
+mod render;
 mod screen;
+mod text;
 
 use mod_api::*;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
 struct Mod {
     void_renderer: Mutex<Option<AttachmentKey<i32>>>,
     portal: Mutex<Option<ParticleOptions>>,
+    universium: render::universium::UniversiumState,
+    fast_boots: AtomicBool,
 }
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
@@ -76,7 +81,9 @@ pub(crate) struct Opener;
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         let dir = cx.instance_dir().and_then(|d| d.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-        let _ = config::load_at(&dir);
+        let cfg = config::load_at(&dir);
+        render::halo::set_flashy_animations(cfg.flashy_animations);
+        self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
@@ -121,6 +128,12 @@ impl Hooks for Mod {
         let _ = opener::CLUSTER.set(r.item_key(cluster::ITEM));
 
         gear::register(r);
+
+        // COSMIC rarity items get EnumChatFormatting.RED names (LudicrousItems.cosmic).
+        for &(id, lang_key) in &text::COSMIC_ITEMS {
+            let key = r.item_key(id);
+            r.item_part(key, text::CosmicItemName(lang_key));
+        }
     }
 
     fn item_picked_up(&self, host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {
@@ -128,7 +141,39 @@ impl Hooks for Mod {
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
-        items::tooltip(host, event);
+        items::tooltip(host, event, self.fast_boots.load(Ordering::Relaxed));
+    }
+
+    fn register_render_pipelines(&self, _cx: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
+        self.universium.register_pipeline(event);
+    }
+
+    fn register_special_model_renderer(&self, _cx: &RegistrationContext, event: &mut RegisterSpecialModelRendererEvent<'_>) {
+        render::halo::register(event);
+    }
+
+    fn register_layer_definitions(&self, _cx: &RegistrationContext, event: &mut RegisterLayerDefinitionsEvent<'_>) {
+        render::armor::register_layer_definitions(event);
+    }
+
+    fn register_render_state_modifiers(&self, _cx: &RegistrationContext, event: &mut RegisterRenderStateModifiersEvent<'_>) {
+        render::armor::register_state_modifiers(event);
+    }
+
+    fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
+        render::armor::register_entity_layers(event);
+    }
+
+    fn client_setup(&self, context: &mut dyn ClientSetupContext, _event: &mut ClientSetupEvent) {
+        self.universium.resolve(context.render_assets());
+    }
+
+    fn client_resources_reloaded(&self, context: &dyn ClientReloadHost, _event: &mut ClientResourcesReloadedEvent) {
+        self.universium.resolve(context.render_assets());
+    }
+
+    fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        self.universium.submit_world_drops(host, event);
     }
 
     // ---- alpha.3: the Infinity gear (`gear/`)

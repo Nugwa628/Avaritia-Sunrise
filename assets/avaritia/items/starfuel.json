@@ -1,6 +1,14 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/starfuel"
+    "type": "minecraft:special",
+    "base": "avaritia:item/starfuel",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/starfuel",
+      "halo_sprite": "avaritia:item/halo",
+      "halo_size": 8,
+      "halo_color": 4278190080,
+      "pulse": false
+    }
   }
 }

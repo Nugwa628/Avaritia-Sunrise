@@ -1,16 +1,18 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/copper_singularity",
-    "tints": [
-      {
-        "type": "minecraft:constant",
-        "value": -7778022
-      },
-      {
-        "type": "minecraft:constant",
-        "value": -1805824
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "avaritia:item/copper_singularity",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/copper_singularity",
+      "halo_sprite": "avaritia:item/halo",
+      "halo_size": 4,
+      "halo_color": 4278190080,
+      "pulse": false,
+      "tints": [
+        4287189274,
+        4293161472
+      ]
+    }
   }
 }

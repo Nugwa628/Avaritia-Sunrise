@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "avaritia:item/infinity_armor_2"
+    "layer0": "avaritia:item/infinity_armor_2",
+    "layer1": "avaritia:item/cosmic_infinity_armor_2"
   }
 }
