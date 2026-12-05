@@ -267,7 +267,8 @@ pub(crate) fn tick(event: &mut BlockEntityTickEvent<'_>) {
     };
     let host = event.subject.host();
     let table = table(&*host);
-    let held = |s: &ItemStack| Held { item: s.item(), count: s.count(), max: host.max_stack_size(s.item()).unwrap_or(64) };
+    // The live stack's own limit (its `max_stack_size` component), as Java's `getMaxStackSize` on the stack.
+    let held = |s: &ItemStack| Held { item: s.item(), count: s.count(), max: crate::cluster::stack_limit(&*host, s) };
     // `readCustomNBT`: the target is the price of what's in progress; with no recipe left for it, it's dropped.
     let processing_key = processing.as_deref().and_then(|id| key_of(&*host, id));
     let recipe_of_processing = processing_key.and_then(|k| table.for_result(k));
@@ -291,35 +292,50 @@ pub(crate) fn tick(event: &mut BlockEntityTickEvent<'_>) {
         (None, Some(_)) => ingredient,
     };
     let processing_id = work.processing.and_then(|k| k.id(&*host)).map(str::to_owned);
-    let made = step.made.and_then(|(item, n)| match &output {
-        Some(o) => {
-            let mut o = o.clone();
-            o.grow(n).ok().map(|_| o)
+    let made = match step.made {
+        None => None,
+        Some((item, n)) => {
+            let stack = match &output {
+                Some(o) => {
+                    let mut o = o.clone();
+                    o.grow(n).ok().map(|_| o)
+                }
+                None => recipe_of_processing.or(recipe).map(|r| r.result.clone()).or_else(|| ItemStack::new(item, n)),
+            };
+            // A result that can't be made leaves the tick undone: no progress is spent on it.
+            let Some(stack) = stack else { return };
+            Some(stack)
         }
-        None => recipe_of_processing.or(recipe).map(|r| r.result.clone()).or_else(|| ItemStack::new(item, n)),
-    });
+    };
     let used = input.filter(|_| step.used > 0).map(|i| i.shrink(step.used));
     let slots = data(work.progress, work.target);
-    let synced = event.subject.with_view(|mut view| {
-        let old = (get_string(view.nbt(), PROCESSING), get_string(view.nbt(), INGREDIENT));
-        if let Some(rest) = used {
-            let _ = view.set_item_slot(INPUT as u32, rest);
-        }
-        if let Some(made) = made {
-            let _ = view.set_item_slot(OUTPUT as u32, Some(made));
-        }
-        let string = |s: &Option<String>| s.as_ref().map(|s| Tag::String(s.as_str().into()));
-        view.set_nbt(PROCESSING.into(), string(&processing_id));
-        view.set_nbt(PROGRESS.into(), work.processing.map(|_| Tag::Int(work.progress)));
-        view.set_nbt(INGREDIENT.into(), work.processing.and(string(&ingredient)));
-        view.set_data_slots(&slots);
-        old != (processing_id.clone(), work.processing.and(ingredient.clone()))
+    // The slots and the saved progress change together or not at all (Java's fields can't refuse a stack; 26.3
+    // slots can).
+    let synced = event.subject.transaction(|scope, _| -> Result<bool, ()> {
+        scope
+            .with_view(|mut view| -> Result<bool, ()> {
+                let old = (get_string(view.nbt(), PROCESSING), get_string(view.nbt(), INGREDIENT));
+                if let Some(rest) = used {
+                    view.set_item_slot(INPUT as u32, rest).map_err(|_| ())?;
+                }
+                if let Some(made) = made {
+                    view.set_item_slot(OUTPUT as u32, Some(made)).map_err(|_| ())?;
+                }
+                let string = |s: &Option<String>| s.as_ref().map(|s| Tag::String(s.as_str().into()));
+                view.set_nbt(PROCESSING.into(), string(&processing_id));
+                view.set_nbt(PROGRESS.into(), work.processing.map(|_| Tag::Int(work.progress)));
+                view.set_nbt(INGREDIENT.into(), work.processing.and(string(&ingredient)));
+                view.set_data_slots(&slots);
+                Ok(old != (processing_id.clone(), work.processing.and(ingredient.clone())))
+            })
+            .ok_or(())?
     });
+    let Ok(synced) = synced else { return };
     if step.changed || dropped {
         let host = event.subject.host();
         let _ = handle.set_changed(host);
         // `VanillaPacketDispatcher.dispatchTEToNearbyPlayers`: the screen's ingredient name.
-        if synced == Some(true) {
+        if synced {
             let _ = handle.sync(host);
         }
     }
@@ -419,6 +435,17 @@ mod tests {
         let t = step(&mut w, None, Some(Held { item: SING, count: 63, max: 64 }), None, 1);
         assert_eq!(t.made, Some((SING, 1)));
         assert!(done(&w));
+    }
+
+    #[test]
+    fn the_output_stacks_own_limit_decides_the_room() {
+        // An output stack whose component caps it at 16 (not the item's 64) is full at 16.
+        let mut w = Work { processing: Some(SING), progress: 10, target: 10 };
+        let t = step(&mut w, None, Some(Held { item: SING, count: 16, max: 16 }), None, 1);
+        assert_eq!(t.made, None);
+        assert_eq!(w.progress, 10);
+        let t = step(&mut w, None, Some(Held { item: SING, count: 15, max: 16 }), None, 1);
+        assert_eq!(t.made, Some((SING, 1)));
     }
 
     #[test]
