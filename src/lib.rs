@@ -105,6 +105,10 @@ impl BlockEntityPart for DireTable {
     fn pre_remove_side_effects(&self, _level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
         dire::before_removal(event);
     }
+
+    fn menu_quick_move(&self, event: &mut MenuQuickMoveEvent<'_>) -> Flow {
+        dire::quick_move(event)
+    }
 }
 
 #[mod_api::sunrise_part]
