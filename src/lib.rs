@@ -1,13 +1,13 @@
 //! Avaritia (SpitefulFox; GT: New Horizons' 1.7.10 fork, 1.100, MIT) for Sunrise's mod API.
 //!
-//! alpha.1: the content and the crafting core. Every block and item is data (`tools/make_content.py` writes
-//! `data/` and `assets/` from `orig/`); the Rust here is what the Java classes did beyond that:
-//!
 //! - `crafting.rs`: `ExtremeCraftingManager` and its recipe classes, the 9x9 matching (pure; `cargo test`);
 //! - `dire.rs`: `BlockDireCrafting` / `TileEntityDireCrafting` / `ContainerExtremeCrafting`, the Dire Crafting Table;
 //! - `screen.rs`: `GUIExtremeCrafting`;
 //! - `machines.rs`: the machine blocks' facing (their work comes with alpha.2);
-//! - `items.rs`: the resources' tooltips;
+//! - `items.rs`: resource, Clay Singularity, and Infinity Boots tooltips;
+//! - `text.rs`: `LudicrousText` (animated rainbow / SANIC text) and COSMIC red item names;
+//! - `render/`: alpha.4 rendering (`universium` world pipeline, halo + pulse special item renderer,
+//!   posed Infinity armour + wings entity layer);
 //! - `config.rs`: `Config`, as `config/avaritia.toml`.
 //!
 //! Recipe types: `avaritia:extreme_crafting` (serializers `avaritia:extreme_shaped`, `avaritia:extreme_shapeless`)
@@ -18,14 +18,20 @@ mod crafting;
 mod dire;
 mod items;
 mod machines;
+mod render;
 mod screen;
+mod text;
 
 use mod_api::*;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 #[derive(Default)]
-struct Mod;
+struct Mod {
+    universium: render::universium::UniversiumState,
+    fast_boots: AtomicBool,
+}
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
 /// that value (the Java mod registered the recipe, or its other form, from `Config`).
@@ -51,7 +57,9 @@ pub(crate) struct Machine;
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         let dir = cx.instance_dir().and_then(|d| d.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-        let _ = config::load_at(&dir);
+        let cfg = config::load_at(&dir);
+        render::halo::set_flashy_animations(cfg.flashy_animations);
+        self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
 
         // ExtremeCraftingManager's recipes and CompressorManager's: Avaritia's own types, read by this mod.
@@ -72,10 +80,48 @@ impl Hooks for Mod {
             let key = r.block_key(id);
             r.block_part(key, Machine);
         }
+
+        // COSMIC rarity items get EnumChatFormatting.RED names (LudicrousItems.cosmic).
+        for &(id, lang_key) in &text::COSMIC_ITEMS {
+            let key = r.item_key(id);
+            r.item_part(key, text::CosmicItemName(lang_key));
+        }
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
-        items::tooltip(host, event);
+        items::tooltip(host, event, self.fast_boots.load(Ordering::Relaxed));
+    }
+
+    fn register_render_pipelines(&self, _cx: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
+        self.universium.register_pipeline(event);
+    }
+
+    fn register_special_model_renderer(&self, _cx: &RegistrationContext, event: &mut RegisterSpecialModelRendererEvent<'_>) {
+        render::halo::register(event);
+    }
+
+    fn register_layer_definitions(&self, _cx: &RegistrationContext, event: &mut RegisterLayerDefinitionsEvent<'_>) {
+        render::armor::register_layer_definitions(event);
+    }
+
+    fn register_render_state_modifiers(&self, _cx: &RegistrationContext, event: &mut RegisterRenderStateModifiersEvent<'_>) {
+        render::armor::register_state_modifiers(event);
+    }
+
+    fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
+        render::armor::register_entity_layers(event);
+    }
+
+    fn client_setup(&self, context: &mut dyn ClientSetupContext, _event: &mut ClientSetupEvent) {
+        self.universium.resolve(context.render_assets());
+    }
+
+    fn client_resources_reloaded(&self, context: &dyn ClientReloadHost, _event: &mut ClientResourcesReloadedEvent) {
+        self.universium.resolve(context.render_assets());
+    }
+
+    fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        self.universium.submit_world_drops(host, event);
     }
 }
 
