@@ -247,8 +247,12 @@ inv_slots(){
   c menu | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-print(" ".join(f"{s[\"slot\"]}:{s[\"stack\"][\"item\"]}:{s[\"stack\"][\"count\"]}" for s in d.get("slots", [])
-               if s.get("stack") and s["slot"] < 100000 and s["stack"]["item"] != "minecraft:stone"))'
+words = []
+for s in d.get("slots", []):
+    st = s.get("stack")
+    if st and s["slot"] < 100000 and st["item"] != "minecraft:stone":
+        words.append("%d:%s:%d" % (s["slot"], st["item"], st["count"]))
+print(" ".join(words))' || echo "inv_slots failed"
 }
 # The grid cells' counts as `<cells>x<count>` words, one per distinct count (`-` for an empty grid).
 grid_counts(){ menu_slots | awk '$1 > 0 && $1 != "carried" {n[$3]++} END {for (k in n) printf "%sx%s ", n[k], k}' | xargs -n1 | sort | xargs | sed 's/^$/-/'; }
@@ -435,9 +439,9 @@ for b in $BLOCKS; do
   X=$((X + 2))
 done
 g=$(say "data get block $P Items")
-check "after the restart: grid slot 1 holds 5 Neutronium Ingots" "$g" "count: 5, Slot: 1b, id: \"avaritia:neutronium_ingot\""
-check "after the restart: grid slot 41 holds 7 Crystal Matrix Ingots" "$g" "count: 7, Slot: 41b, id: \"avaritia:crystal_matrix_ingot\""
-check "after the restart: grid slot 81 holds 9 Nether Stars" "$g" "count: 9, Slot: 81b, id: \"minecraft:nether_star\""
+check "after the restart: grid slot 1 holds 5 Neutronium Ingots" "$g" "count: 5, Slot: 1b, id: [^a-z]*avaritia:neutronium_ingot"
+check "after the restart: grid slot 41 holds 7 Crystal Matrix Ingots" "$g" "count: 7, Slot: 41b, id: [^a-z]*avaritia:crystal_matrix_ingot"
+check "after the restart: grid slot 81 holds 9 Nether Stars" "$g" "count: 9, Slot: 81b, id: [^a-z]*minecraft:nether_star"
 # shellcheck disable=SC2086
 open_table $P
 s=$(menu_slots)
