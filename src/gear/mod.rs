@@ -6,7 +6,7 @@
 //! - `cluster.rs`: the area breaks' drops packed into Matter Clusters;
 //! - `tools.rs`: pickaxe (hammer), shovel (destroyer), axe (clearing, felling), the World Breaker on bedrock;
 //! - `sword.rs`: the Sword of the Cosmos and the Skullfire Sword;
-//! - `bow.rs`: the Longbow of the Heavens' draw and fire (its arrow is a vanilla one until the entities alpha);
+//! - `bow.rs`: the Longbow of the Heavens' draw and fire (each shot a heaven arrow, `crate::heaven`);
 //! - `armor.rs`: the armour's per-piece effects, full-set immunity, flight and the boots.
 
 pub(crate) mod area;
