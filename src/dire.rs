@@ -42,7 +42,7 @@ struct Compiled {
 }
 
 struct Table {
-    /// The recipe list these were compiled from (`recipes_of_type` hands out a new list on each load or `/reload`).
+    /// The recipe list these were compiled from (compared by content: see [`same_recipes`]).
     source: Arc<[Recipe]>,
     recipes: Vec<Compiled>,
 }
@@ -72,6 +72,13 @@ fn compile(host: &dyn Host, recipe: &Recipe) -> Option<Compiled> {
     Some(Compiled { shape: data.shape, ingredients, result })
 }
 
+/// Whether two listings hold the same recipes. `recipes_of_type` hands out a new `Arc` on every call, so the
+/// pointer alone would recompile the table (and re-resolve every ingredient) on each slot change.
+fn same_recipes(a: &Arc<[Recipe]>, b: &Arc<[Recipe]>) -> bool {
+    Arc::ptr_eq(a, b)
+        || (a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| a.id == b.id && (Arc::ptr_eq(&a.json, &b.json) || a.json == b.json)))
+}
+
 /// `ExtremeCraftingManager.findMatchingRecipe` for the grid's stacks.
 pub(crate) fn find(host: &dyn Host, grid: &[Option<ItemStack>]) -> Option<ItemStack> {
     if grid.iter().all(Option::is_none) {
@@ -80,7 +87,7 @@ pub(crate) fn find(host: &dyn Host, grid: &[Option<ItemStack>]) -> Option<ItemSt
     let source = host.recipes_of_type(RECIPE_TYPE);
     TABLE.with(|t| {
         let mut t = t.borrow_mut();
-        if t.as_ref().is_none_or(|t| !Arc::ptr_eq(&t.source, &source)) {
+        if t.as_ref().is_none_or(|t| !same_recipes(&t.source, &source)) {
             let recipes = source.iter().filter_map(|r| compile(host, r)).collect();
             *t = Some(Table { source: source.clone(), recipes });
         }
