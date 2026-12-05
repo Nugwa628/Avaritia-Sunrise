@@ -75,7 +75,16 @@ print(sum(int(m) for m in re.findall(r"total: (\d+)", json.load(sys.stdin)["chat
   echo "$g $i"
 }
 flying(){ c state | python3 -c 'import json, sys; print(json.load(sys.stdin)["player"]["flying"])'; }
-double_jump(){ printf 'key space down\nsleep 0.08\nkey space up\nsleep 0.08\nkey space down\nsleep 0.08\nkey space up\n' | cs >/dev/null; w 10; }
+# A double tap of space, one key command at a time (a `script` of the same taps left the player on the ground);
+# tried up to three times while the player is not yet flying.
+double_jump(){
+  local i
+  for i in 1 2 3; do
+    c key space down >/dev/null; sleep 0.1; c key space up >/dev/null; sleep 0.1
+    c key space down >/dev/null; sleep 0.1; c key space up >/dev/null; w 10
+    [ "$(flying)" = True ] && return
+  done
+}
 health(){ c state | python3 -c 'import json, sys; print(json.load(sys.stdin)["player"]["health"])'; }
 wear_set(){ local s; for s in head:helm chest:chest legs:pants feet:shoes; do cmd "item replace entity @s armor.${s%%:*} with avaritia:infinity_${s#*:}"; done; w 3; }
 shot(){ c screenshot "$SHOTS/$1.png" >/dev/null && echo "  screenshot tests/results/screens/$1.png"; }
