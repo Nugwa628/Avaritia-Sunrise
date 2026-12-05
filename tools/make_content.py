@@ -580,6 +580,12 @@ def write_all(w):
 
     # The menu of the Dire (Extreme) Crafting Table: slot 0 the result, 1..81 the grid (TileEntityDireCrafting).
     w.json(f"data/{ID}/sunrise/menu/dire_crafting.json", {"slots": 82, "data_slots": 0, "results": [0]})
+    # The machines' menus: ContainerNeutron (slot 0 the neutrons), ContainerCompressor (0 the input, 1 the output;
+    # progress and target as two 15-bit halves each) and the cluster opener's panel (0 the cluster, 1 the output).
+    w.json(f"data/{ID}/sunrise/menu/neutron_collector.json", {"slots": 1, "data_slots": 0, "results": [0]})
+    w.json(f"data/{ID}/sunrise/menu/neutronium_compressor.json",
+           {"slots": 2, "data_slots": 4, "results": [1], "inputs": [0]})
+    w.json(f"data/{ID}/sunrise/menu/cluster_opener.json", {"slots": 2, "data_slots": 0, "results": [1], "inputs": [0]})
 
     # Recipes.
     for name, result, count, pattern, key in GRID:
