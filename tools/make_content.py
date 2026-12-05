@@ -1,0 +1,814 @@
+"""Writes Avaritia's content (data/ and assets/) from the GTNH 1.7.10 mod's resources in orig/.
+
+Run from anywhere: python3 tools/make_content.py          (writes)
+                   python3 tools/make_content.py --check  (writes nothing; fails if the committed files differ or a
+                                                           self-check fails)
+
+What it mirrors from the Java mod (GTNH Avaritia 1.100, commit 8e87ad1e):
+- LudicrousBlocks / LudicrousItems: every block and item the mod registers outside its compat modules, one 26.3 id
+  per 1.7 id:meta (see MAPPING.md, written from the same tables);
+- BlockResource, BlockDireCrafting, BlockDoubleCraft, BlockTripleCraft, BlockCrystalMatrix, BlockNeutronCollector,
+  BlockCompressor, BlockMatterClusterOpener: material, hardness, resistance, sound, harvest level, faces;
+- ItemResource / ItemSingularity: names, rarities, the singularities' two tint colours (colors2 under, colors over);
+- Grinder.artsAndCrafts: the vanilla-grid recipes, the 9x9 extreme recipes and the compressor recipes;
+- Mincer.countThoseCalories: the Ultimate Stew and Cosmic Meatballs, worked out for the crops and meats a plain
+  install has (see FOOD below);
+- Achievements: the ones about Avaritia's own items, as advancements;
+- the four language files, converted to 26.3's JSON keys.
+
+The extreme recipes are `avaritia:extreme_shaped` / `avaritia:extreme_shapeless` files (recipe type
+`avaritia:extreme_crafting`), the compressor ones `avaritia:compressor` (type `avaritia:compressor`); the Rust in
+src/crafting.rs reads them.
+"""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+ID = "avaritia"
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# orig/avaritia: the original mod's src/main/resources/assets/avaritia (not shipped).
+ORIG = os.path.join(HERE, "orig", "avaritia")
+OUT_DIRS = ["assets", "data"]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Blocks: (26.3 id, 1.7 registry name, meta, 1.7 unlocalized name, template, sounds, hardness, resistance (the
+# 1.7 setResistance value), tool, harvest level, faces, extra tags)
+# faces: "all" texture | ("bottom_top", top, side, bottom) | ("machine", top, side, front)
+# 1.7's getExplosionResistance is resistance / 5 (setHardness alone leaves it at hardness * 5 / 5 = hardness).
+BLOCKS = [
+    ("double_craft", "Double_Craft", 0, "compressed_workbench", "minecraft:crafting_table", "minecraft:wood", 4.0, None,
+     "axe", 0, "double_craft", []),
+    ("triple_craft", "Triple_Craft", 0, "very_compressed_workbench", "minecraft:crafting_table", "minecraft:wood", 8.0,
+     None, "axe", 0, "triple_craft", []),
+    ("dire_crafting", "Dire_Crafting", 0, "dire_crafting", "minecraft:iron_block", "minecraft:glass", 50.0, 2000.0,
+     "pickaxe", 3, ("bottom_top", "dire_crafting_top", "dire_crafting_side", "block_crystal_matrix"), []),
+    ("crystal_matrix", "Crystal_Matrix", 0, "block_crystal_matrix", "minecraft:iron_block", "minecraft:glass", 50.0,
+     2000.0, "pickaxe", 3, "block_crystal_matrix", ["beacon", "immune"]),
+    ("neutronium_block", "Resource_Block", 0, "block_neutronium", "minecraft:iron_block", "minecraft:metal", 50.0,
+     2000.0, "pickaxe", 3, "block_neutronium", ["beacon", "immune"]),
+    ("infinity_block", "Resource_Block", 1, "block_infinity", "minecraft:iron_block", "minecraft:metal", 50.0, 2000.0,
+     "pickaxe", 3, "block_infinity", ["beacon", "immune"]),
+    ("neutron_collector", "Neutron_Collector", 0, "neutron_collector", "minecraft:iron_block", "minecraft:metal", 20.0,
+     None, "pickaxe", 3, ("machine", "collector_top", "collector_side", "collector_front"), []),
+    ("neutronium_compressor", "Neutronium_Compressor", 0, "neutronium_compressor", "minecraft:iron_block",
+     "minecraft:metal", 20.0, None, "pickaxe", 3, ("machine", "compressor_top", "compressor_side", "compressor_front"),
+     []),
+    ("cluster_opener", "cluster_opener", 0, "cluster_opener", "minecraft:iron_block", "minecraft:metal", 20.0, None,
+     "pickaxe", 3, ("machine", "cluster_opener/top", "cluster_opener/side", "cluster_opener/front"), []),
+]
+BLOCK_IDS = [b[0] for b in BLOCKS]
+# Blocks whose Rust gives them a front facing the placer (the machines' TileEntity facing).
+FACING_BLOCKS = [b[0] for b in BLOCKS if isinstance(b[10], tuple) and b[10][0] == "machine"]
+
+# ItemResource.types, in meta order: (26.3 id, rarity, tooltip key or None)
+RESOURCES = [
+    ("diamond_lattice", "uncommon", None),
+    ("crystal_matrix_ingot", "rare", "tooltip.crystal_matrix_ingot.desc"),
+    ("neutron_pile", "uncommon", "tooltip.neutron_pile.desc"),
+    ("neutron_nugget", "uncommon", "tooltip.neutron_nugget.desc"),
+    ("neutronium_ingot", "rare", "tooltip.neutronium_ingot.desc"),
+    ("infinity_catalyst", "epic", "tooltip.infinity_catalyst.desc"),
+    ("infinity_ingot", "cosmic", "tooltip.infinity_ingot.desc"),
+    ("record_fragment", "common", "tooltip.record_fragment.desc"),
+    ("starfuel", "rare", "tooltip.starfuel.desc"),
+    ("neutronium_gear", "rare", None),
+]
+
+# ItemSingularity.types / colors / colors2, in meta order. Copper to enderium are made from c: storage-block tags
+# (Grinder's addOreRecipe), only when the tag has members; clay has no compressor recipe in Avaritia itself.
+SINGULARITIES = [
+    ("iron", 0xBFBFBF, 0x7F7F7F),
+    ("gold", 0xE8EF23, 0xDBA213),
+    ("lapis", 0x5A82E2, 0x224BAF),
+    ("redstone", 0xDF0000, 0x900000),
+    ("quartz", 0xEEEBE6, 0x94867D),
+    ("copper", 0xE47200, 0x89511A),
+    ("tin", 0xA5C7DE, 0x9BA9B2),
+    ("lead", 0x444072, 0x3E3D4E),
+    ("silver", 0xF9F9F9, 0xD5D5D5),
+    ("nickel", 0xDEE187, 0xC4C698),
+    ("enderium", 0x47736D, 0x1A3732),
+    ("clay", 0x8890AD, 0x666B7F),
+]
+
+# 1.7 rarity -> 26.3 rarity component. COSMIC (red name) has no 26.3 rarity: it is epic until the rainbow/cosmic
+# names come with the rendering alpha.
+RARITY = {"common": "common", "uncommon": "uncommon", "rare": "rare", "epic": "epic", "cosmic": "epic"}
+
+
+def food(nutrition, sat_mod, effect):
+    """ItemFood(heal, saturationModifier, false).setPotionEffect(id, seconds, amplifier, 1.0): 1.7 saturation is
+    heal * modifier * 2."""
+    eid, seconds, amp = effect
+    return {
+        "minecraft:food": {"nutrition": nutrition, "saturation": nutrition * sat_mod * 2.0},
+        "minecraft:consumable": {
+            "consume_seconds": 1.6,
+            "on_consume_effects": [
+                {"type": "minecraft:apply_effects", "effects": [{"id": eid, "duration": seconds * 20, "amplifier": amp}]}
+            ],
+        },
+    }
+
+
+def armor(points, slot):
+    return {
+        "minecraft:attribute_modifiers": [
+            {"type": "minecraft:armor", "id": f"avaritia:armor.{slot}", "amount": float(points),
+             "operation": "add_value", "slot": slot}
+        ],
+        "minecraft:unbreakable": {},
+        "!minecraft:max_damage": {},
+        "!minecraft:damage": {},
+    }
+
+
+TOOL = {"minecraft:unbreakable": {}, "!minecraft:max_damage": {}, "!minecraft:damage": {}}
+
+# The other items (LudicrousItems.grind): (26.3 id, 1.7 registry name, 1.7 unlocalized key, template, rarity,
+# max stack, texture, extra components). Their behaviour (tools, armour, pearl, clusters) comes in later alphas;
+# alpha.1 registers them with their names, textures, rarities and stack sizes.
+ITEMS = [
+    ("ultimate_stew", "Ultimate_Stew", "item.avaritia_stew.name", "minecraft:bread", "common", 64, "stew",
+     food(20, 20.0, ("minecraft:regeneration", 15, 1))),
+    ("cosmic_meatballs", "Cosmic_Meatballs", "item.avaritia_meatballs.name", "minecraft:bread", "common", 64,
+     "meatballs", food(20, 20.0, ("minecraft:strength", 15, 1))),
+    ("endest_pearl", "Endest_Pearl", "item.avaritia_endest_pearl.name", "minecraft:diamond", "rare", 16, "endestpearl",
+     {}),
+    ("matter_cluster", "Matter_Cluster", "item.avaritia_mattercluster.name", "minecraft:diamond", "cosmic", 1,
+     "mattercluster", {}),
+    ("skull_sword", "Skull_Sword", "item.skullfire_sword.name", "minecraft:diamond_sword", "epic", 1, "skull_sword",
+     {}),
+    ("infinity_pickaxe", "Infinity_Pickaxe", "item.infinity_pickaxe.name", "minecraft:netherite_pickaxe", "cosmic", 1,
+     "infinity_pickaxe", TOOL),
+    ("infinity_sword", "Infinity_Sword", "item.infinity_sword.name", "minecraft:netherite_sword", "cosmic", 1,
+     "infinity_sword", TOOL),
+    ("infinity_shovel", "Infinity_Shovel", "item.infinity_shovel.name", "minecraft:netherite_shovel", "cosmic", 1,
+     "infinity_shovel", TOOL),
+    ("infinity_axe", "Infinity_Axe", "item.infinity_axe.name", "minecraft:netherite_axe", "cosmic", 1, "infinity_axe",
+     TOOL),
+    ("infinity_bow", "Infinity_Bow", "item.infinity_bow.name", "minecraft:bow", "cosmic", 1, "infinity_bow_standby",
+     TOOL),
+    # ItemArmorInfinity: ArmorMaterial "infinity" (9999, {6, 16, 12, 6}, 1000).
+    ("infinity_helm", "Infinity_Helm", "item.infinity_armor_0.name", "minecraft:netherite_helmet", "cosmic", 1,
+     "infinity_armor_0", armor(6, "head")),
+    ("infinity_chest", "Infinity_Chest", "item.infinity_armor_1.name", "minecraft:netherite_chestplate", "cosmic", 1,
+     "infinity_armor_1", armor(16, "chest")),
+    ("infinity_pants", "Infinity_Pants", "item.infinity_armor_2.name", "minecraft:netherite_leggings", "cosmic", 1,
+     "infinity_armor_2", armor(12, "legs")),
+    ("infinity_shoes", "Infinity_Shoes", "item.infinity_armor_3.name", "minecraft:netherite_boots", "cosmic", 1,
+     "infinity_armor_3", armor(6, "feet")),
+]
+HANDHELD = {"skull_sword", "infinity_pickaxe", "infinity_sword", "infinity_shovel", "infinity_axe"}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Ingredients. 1.7 items to 26.3 ones; Avaritia's metadata items by their 26.3 ids.
+V = {
+    "diamond": "minecraft:diamond", "nether_star": "minecraft:nether_star", "crafting_table": "minecraft:crafting_table",
+    "iron_block": "minecraft:iron_block", "quartz_block": "minecraft:quartz_block",
+    "redstone_block": "minecraft:redstone_block", "emerald_block": "minecraft:emerald_block", "stick": "minecraft:stick",
+    "white_wool": "minecraft:white_wool", "ender_pearl": "minecraft:ender_pearl", "end_stone": "minecraft:end_stone",
+    "blaze_powder": "minecraft:blaze_powder", "bone": "minecraft:bone", "hopper": "minecraft:hopper",
+    "iron_ingot": "minecraft:iron_ingot", "gold_block": "minecraft:gold_block", "lapis_block": "minecraft:lapis_block",
+    # Forge's logWood: every log.
+    "logWood": "#minecraft:logs",
+}
+
+
+def a(name):
+    return f"{ID}:{name}"
+
+
+# c: tags the port ships, with their vanilla members (Forge's ore dictionary had them; 26.3 has no c: tags of its
+# own). Avaritia's own OreDictionary.registerOre entries are here too.
+C_TAGS = {
+    "storage_blocks/copper": ["minecraft:copper_block"],
+    "storage_blocks/tin": [], "storage_blocks/lead": [], "storage_blocks/silver": [], "storage_blocks/nickel": [],
+    "storage_blocks/enderium": [], "storage_blocks/steel": [], "storage_blocks/dark_steel": [],
+    "storage_blocks/compressed_iron": [], "ingots/tartarite": [],
+    "storage_blocks/crystal_matrix": [a("crystal_matrix")],
+    "storage_blocks/cosmic_neutronium": [a("neutronium_block")],
+    "storage_blocks/infinity": [a("infinity_block")],
+    "ingots/crystal_matrix": [a("crystal_matrix_ingot")],
+    "ingots/cosmic_neutronium": [a("neutronium_ingot")],
+    "ingots/infinity": [a("infinity_ingot")],
+    # Mincer's sacred crops with vanilla items (cropCactus and the mushrooms are Avaritia's own registrations).
+    "crops/wheat": ["minecraft:wheat"], "crops/carrot": ["minecraft:carrot"], "crops/potato": ["minecraft:potato"],
+    "crops/apple": ["minecraft:apple"], "crops/melon": ["minecraft:melon_slice"], "crops/pumpkin": ["minecraft:pumpkin"],
+    "crops/cactus": ["minecraft:cactus"], "crops/red_mushroom": ["minecraft:red_mushroom"],
+    "crops/brown_mushroom": ["minecraft:brown_mushroom"],
+}
+
+# Grinder: the vanilla crafting-grid recipes. (name, result, count, pattern, key)
+GRID = [
+    ("diamond_lattice", a("diamond_lattice"), 1, ["X X", " X ", "X X"], {"X": V["diamond"]}),
+    ("crystal_matrix_ingot", a("crystal_matrix_ingot"), 1, ["DSD", "DSD"],
+     {"D": a("diamond_lattice"), "S": V["nether_star"]}),
+    ("double_craft", a("double_craft"), 1, ["CCC", "CCC", "CCC"], {"C": V["crafting_table"]}),
+    ("triple_craft", a("triple_craft"), 1, ["CCC", "CCC", "CCC"], {"C": a("double_craft")}),
+    ("crafting_table_from_double_craft", V["crafting_table"], 9, ["C"], {"C": a("double_craft")}),
+    ("double_craft_from_triple_craft", a("double_craft"), 9, ["C"], {"C": a("triple_craft")}),
+    ("dire_crafting", a("dire_crafting"), 1, ["CCC", "CXC", "CCC"],
+     {"C": a("crystal_matrix_ingot"), "X": a("triple_craft")}),
+    ("crystal_matrix", a("crystal_matrix"), 1, ["CCC", "CCC", "CCC"], {"C": a("crystal_matrix_ingot")}),
+    ("crystal_matrix_ingot_from_block", a("crystal_matrix_ingot"), 9, ["C"], {"C": a("crystal_matrix")}),
+    ("neutron_nugget", a("neutron_nugget"), 1, ["CCC", "CCC", "CCC"], {"C": a("neutron_pile")}),
+    ("neutronium_ingot", a("neutronium_ingot"), 1, ["CCC", "CCC", "CCC"], {"C": a("neutron_nugget")}),
+    ("neutron_nugget_from_ingot", a("neutron_nugget"), 9, ["C"], {"C": a("neutronium_ingot")}),
+    ("neutron_pile_from_nugget", a("neutron_pile"), 9, ["C"], {"C": a("neutron_nugget")}),
+    ("neutronium_block", a("neutronium_block"), 1, ["CCC", "CCC", "CCC"], {"C": a("neutronium_ingot")}),
+    ("neutronium_ingot_from_block", a("neutronium_ingot"), 9, ["C"], {"C": a("neutronium_block")}),
+    ("infinity_block", a("infinity_block"), 1, ["CCC", "CCC", "CCC"], {"C": a("infinity_ingot")}),
+    ("infinity_ingot_from_block", a("infinity_ingot"), 9, ["C"], {"C": a("infinity_block")}),
+    ("neutronium_gear", a("neutronium_gear"), 1, [" I ", "ISI", " I "],
+     {"I": a("neutronium_ingot"), "S": V["stick"]}),
+]
+
+# Grinder / Mincer: the 9x9 extreme recipes. Shaped: (name, result, pattern, key, components); every row of a
+# pattern keeps its width, as the Java recipe's does (a 5-wide axe stays 5 wide).
+EXTREME_SHAPED = [
+    ("neutron_collector", a("neutron_collector"),
+     ["IIQQQQQII", "I QQQQQ I", "I  RRR  I", "X RRRRR X", "I RRXRR I", "X RRRRR X", "I  RRR  I", "I       I",
+      "IIIXIXIII"],
+     {"X": a("crystal_matrix_ingot"), "I": V["iron_block"], "Q": V["quartz_block"], "R": V["redstone_block"]}, None),
+    ("infinity_ingot", a("infinity_ingot"),
+     ["NNNNNNNNN", "NCXXCXXCN", "NXCCXCCXN", "NCXXCXXCN", "NNNNNNNNN"],
+     {"C": a("crystal_matrix_ingot"), "N": a("neutronium_ingot"), "X": a("infinity_catalyst")}, None),
+    ("infinity_pickaxe", a("infinity_pickaxe"),
+     [" IIIIIII ", "IIIICIIII", "II  N  II", "    N    ", "    N    ", "    N    ", "    N    ", "    N    ",
+      "    N    "],
+     {"I": a("infinity_ingot"), "C": a("crystal_matrix"), "N": a("neutronium_ingot")},
+     # result.addEnchantment(Enchantment.fortune, 10)
+     {"minecraft:enchantments": {"minecraft:fortune": 10}}),
+    ("infinity_sword", a("infinity_sword"),
+     ["       II", "      III", "     III ", "    III  ", " C III   ", "  CII    ", "  NC     ", " N  C    ",
+      "X        "],
+     {"I": a("infinity_ingot"), "X": a("infinity_catalyst"), "C": a("crystal_matrix_ingot"),
+      "N": a("neutronium_ingot")}, None),
+    ("infinity_shovel", a("infinity_shovel"),
+     ["      III", "     IIXI", "      III", "     N I ", "    N    ", "   N     ", "  N      ", " N       ",
+      "N        "],
+     {"I": a("infinity_ingot"), "X": a("infinity_block"), "N": a("neutronium_ingot")}, None),
+    ("infinity_axe", a("infinity_axe"),
+     [" I   ", "IIIII", "IIII ", " IN  ", "  N  ", "  N  ", "  N  ", "  N  ", "  N  "],
+     {"I": a("infinity_ingot"), "N": a("neutronium_ingot")}, None),
+    ("infinity_bow", a("infinity_bow"),
+     ["   II", "  I W", " I  W", "I   W", "X   W", "I   W", " I  W", "  I W", "   II"],
+     {"I": a("infinity_ingot"), "X": a("crystal_matrix"), "W": V["white_wool"]}, None),
+    ("infinity_chest", a("infinity_chest"),
+     [" NN   NN ", "NNN   NNN", "NNN   NNN", " NIIIIIN ", " NIIXIIN ", " NIIIIIN ", " NIIIIIN ", " NIIIIIN ",
+      "  NNNNN  "],
+     {"I": a("infinity_ingot"), "X": a("crystal_matrix"), "N": a("neutronium_ingot")}, None),
+    ("infinity_helm", a("infinity_helm"),
+     ["  NNNNN  ", " NIIIIIN ", " N XIX N ", " NIIIIIN ", " NIIIIIN ", " NI I IN "],
+     {"I": a("infinity_ingot"), "X": a("infinity_catalyst"), "N": a("neutronium_ingot")}, None),
+    ("infinity_pants", a("infinity_pants"),
+     ["NNNNNNNNN", "NIIIXIIIN", "NINNXNNIN", "NIN   NIN", "NCN   NCN", "NIN   NIN", "NIN   NIN", "NIN   NIN",
+      "NNN   NNN"],
+     {"I": a("infinity_ingot"), "X": a("infinity_catalyst"), "C": a("crystal_matrix"), "N": a("neutronium_ingot")},
+     None),
+    ("infinity_shoes", a("infinity_shoes"),
+     [" NNN NNN ", " NIN NIN ", " NIN NIN ", "NNIN NINN", "NIIN NIIN", "NNNN NNNN"],
+     {"I": a("infinity_ingot"), "N": a("neutronium_ingot")}, None),
+    ("skull_sword", a("skull_sword"),
+     ["       IX", "      IXI", "     IXI ", "    IXI  ", " B IXI   ", "  BXI    ", "  WB     ", " W  B    ",
+      "D        "],
+     {"I": a("crystal_matrix_ingot"), "X": V["blaze_powder"], "B": V["bone"], "D": V["nether_star"],
+      "W": V["logWood"]}, None),
+    # Config.endStone (default on); with it off the E cells are empty (see the endstone condition).
+    ("endest_pearl", a("endest_pearl"),
+     ["   EEE   ", " EEPPPEE ", " EPPPPPE ", "EPPPNPPPE", "EPPNSNPPE", "EPPPNPPPE", " EPPPPPE ", " EEPPPEE ",
+      "   EEE   "],
+     {"E": V["end_stone"], "P": V["ender_pearl"], "S": V["nether_star"], "N": a("neutronium_ingot")}, None),
+    ("neutronium_compressor", a("neutronium_compressor"),
+     ["IIIHHHIII", "X N   N X", "I N   N I", "X N   N X", "RNN O NNR", "X N   N X", "I N   N I", "X N   N X",
+      "IIIXIXIII"],
+     {"X": a("crystal_matrix_ingot"), "N": a("neutronium_ingot"), "I": V["iron_block"], "H": V["hopper"],
+      "R": V["redstone_block"], "O": a("neutronium_block")}, None),
+    ("cluster_opener", a("cluster_opener"),
+     ["BBBIBIBBB", "I       I", "E   X   E", "IIIIXIIII", "E   X   E", "I       I", "E IXXXI E", "I I   I I",
+      "BBBHHHBBB"],
+     {"X": a("crystal_matrix_ingot"), "B": V["iron_block"], "I": V["iron_ingot"], "H": V["hopper"],
+      "E": V["emerald_block"]}, None),
+]
+
+# The Infinity Catalyst (Grinder's `catalyst`, a ShapelessOreRecipe): its fixed inputs, then the singularities whose
+# compressor recipe exists (Config on and the ore name has members) and the other mods' blocks the Java recipe adds
+# when their ore names have members. Optional entries are kept only while their tag has members.
+CATALYST_FIXED = ["minecraft:emerald_block"] + [a(f"{s}_singularity") for s in
+                                                ["iron", "gold", "lapis", "redstone", "quartz"]] + [
+    a("ultimate_stew"), a("cosmic_meatballs"), a("endest_pearl")]
+CATALYST_OPTIONAL = [(a(f"{s}_singularity"), f"c:storage_blocks/{s}") for s in
+                     ["copper", "tin", "lead", "silver", "nickel", "enderium"]] + [
+    ("#c:storage_blocks/steel", "c:storage_blocks/steel"),
+    ("#c:ingots/tartarite", "c:ingots/tartarite"),
+    ("#c:storage_blocks/compressed_iron", "c:storage_blocks/compressed_iron"),
+    ("#c:storage_blocks/dark_steel", "c:storage_blocks/dark_steel"),
+]
+
+# Mincer.countThoseCalories with Config.boringFood off (the default). The Java recipe is built from the ore
+# dictionary: every `crop*` name (the ten sacred ones first), the meats it knows plus `ingotMeatRaw`/`dustMeat`/
+# `rawMutton`. A plain install has the sacred crops below (cropCherry has no 26.3 item) and the four known meats;
+# with N kinds the recipe repeats each until there are at least 8 inputs and makes round(N * repeat / 9) of the
+# food, plus one Pile of Neutrons.
+FOOD = {
+    "ultimate_stew": [f"#c:crops/{c}" for c in
+                      ["wheat", "carrot", "potato", "apple", "melon", "pumpkin", "cactus", "red_mushroom",
+                       "brown_mushroom"]],
+    "cosmic_meatballs": ["minecraft:beef", "minecraft:chicken", "minecraft:porkchop", "minecraft:cod"],
+}
+
+
+def food_recipe(kinds):
+    repeat = 1
+    while len(kinds) * repeat < 8:
+        repeat += 1
+    makes = int((len(kinds) * repeat / 9.0) + 0.5)  # Math.round
+    inputs = [a("neutron_pile")]
+    for k in kinds:
+        inputs += [k] * repeat
+    return makes, inputs
+
+
+# CompressorManager.addRecipe / addOreRecipe in Grinder: (singularity, cost, input, config option)
+COMPRESSOR = [
+    ("iron", 7296, "minecraft:iron_block", None),
+    ("gold", 1215, "minecraft:gold_block", None),
+    ("lapis", 1215, "minecraft:lapis_block", None),
+    ("redstone", 7296, "minecraft:redstone_block", None),
+    ("quartz", 1215, "minecraft:quartz_block", None),
+    ("copper", 3648, "#c:storage_blocks/copper", "copper"),
+    ("tin", 3648, "#c:storage_blocks/tin", "tin"),
+    ("lead", 3648, "#c:storage_blocks/lead", "lead"),
+    ("silver", 7296, "#c:storage_blocks/silver", "silver"),
+    ("nickel", 3648, "#c:storage_blocks/nickel", "nickel"),
+    ("enderium", 608, "#c:storage_blocks/enderium", "enderium"),
+]
+
+# Achievements (the ones about Avaritia's own content); 26.3 grants them when the item is obtained.
+ADVANCEMENTS = [
+    # (name, icon item, parent, trigger items)
+    ("crystal_matrix", a("crystal_matrix_ingot"), None, [a("crystal_matrix_ingot")]),
+    ("dire_crafting", a("dire_crafting"), "crystal_matrix", [a("dire_crafting")]),
+    ("collector", a("neutron_collector"), "dire_crafting", [a("neutron_collector")]),
+    ("neutronium", a("neutronium_ingot"), "collector", [a("neutronium_ingot")]),
+    ("singularity", a("iron_singularity"), "dire_crafting", "#avaritia:singularities"),
+    ("catalyst", a("infinity_catalyst"), "singularity", [a("infinity_catalyst")]),
+    ("infinity", a("infinity_ingot"), "catalyst", [a("infinity_ingot")]),
+]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Language: 1.7 key -> 26.3 key. Keys not listed (other mods' compat, bees, research, Botania) are left out.
+LANGS = {"en_US": "en_us", "de_DE": "de_de", "ru_RU": "ru_ru", "zh_CN": "zh_cn"}
+
+
+def lang_map():
+    m = {"itemGroup.avaritia": "itemGroup.avaritia"}
+    for name, *_ in RESOURCES:
+        m[f"item.avaritia_resource.{name}.name"] = f"item.{ID}.{name}"
+    for s, *_ in SINGULARITIES:
+        m[f"item.singularity_{s}.name"] = f"item.{ID}.{s}_singularity"
+    for i in ITEMS:
+        m[i[2]] = f"item.{ID}.{i[0]}"
+    m["item.avaritia_mattercluster.full.name"] = f"item.{ID}.matter_cluster.full"
+    m["item.avaritia_mattercluster.veryfull.name"] = f"item.{ID}.matter_cluster.veryfull"
+    for b in BLOCKS:
+        m[f"tile.{b[3]}.name"] = f"block.{ID}.{b[0]}"
+    for name, *_ in ADVANCEMENTS + [("dire_uncrafting",), ("creative_kill",)]:
+        m[f"achievement.avaritia:{name}"] = f"advancements.{ID}.{name}.title"
+        m[f"achievement.avaritia:{name}.desc"] = f"advancements.{ID}.{name}.description"
+    return m
+
+
+# Keys that keep their 1.7 spelling (the Rust looks them up as they are).
+KEEP_PREFIXES = ("tooltip.", "container.", "crafting.extreme", "death.attack.infinity", "tip.infinity")
+DROP_TOOLTIPS = ("tooltip.armok", "tooltip.morvinabox")
+
+
+def read_lang(path):
+    out = {}
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.rstrip("\n").rstrip("\r")
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            out[k.strip()] = v
+    return out
+
+
+def convert_lang(src):
+    m = lang_map()
+    out = {}
+    for k, v in src.items():
+        if k in m:
+            out[m[k]] = v
+        elif k.startswith(KEEP_PREFIXES) and not k.startswith(DROP_TOOLTIPS):
+            out[k] = v.replace("%,d", "%s")
+    return dict(sorted(out.items()))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Writing.
+class Writer:
+    def __init__(self, root):
+        self.root = root
+        self.written = set()
+
+    def json(self, rel, obj):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(obj, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        self.written.add(rel)
+
+    def copy(self, src, rel):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.copyfile(os.path.join(ORIG, src), path)
+        self.written.add(rel)
+
+
+def ingredient(x):
+    return x
+
+
+# Textures of the compat modules this port leaves out (Tinkers', Thaumcraft, Blood Magic, Botania, the costumes of
+# the Infinity armour's Thaumcraft-era model); `ticoninfinitymeta.png.mcmeta` has no texture of its own.
+COMPAT_TEXTURES = {
+    "ticoninfinity.png", "ticoninfinitymeta.png.mcmeta", "wand_cap_crystal.png", "wand_rod_neutronium.png",
+    "akashic_record.png", "orb_armok.png", "orb_armok.png.mcmeta", "orb_armok_clean.png", "big_pearl.png",
+    "big_pearl.png.mcmeta", "asgardandelion.png", "soarleander.png", "infinitato.png", "block_gaia.png",
+    "block_gaia.png.mcmeta", "block_gaia_clean.png", "lexiconCraftingOverlay.png", "determined.png",
+    "costume_armstrong.png", "costume_egbert.png", "costume_francis.png", "costume_moon.png",
+}
+
+
+def texture_files():
+    """Every original texture: textures/blocks -> block, items -> item, the rest as they are; with .mcmeta."""
+    out = []
+    base = os.path.join(ORIG, "textures")
+    for dirpath, _, files in os.walk(base):
+        for name in sorted(files):
+            if name in COMPAT_TEXTURES:
+                continue
+            src = os.path.relpath(os.path.join(dirpath, name), ORIG)
+            parts = src.split(os.sep)
+            sub = {"blocks": "block", "items": "item"}.get(parts[1], parts[1])
+            out.append((src, "/".join(["assets", ID, "textures", sub] + parts[2:])))
+    return sorted(out)
+
+
+def write_all(w):
+    # Textures, sound, language.
+    for src, rel in texture_files():
+        w.copy(src, rel)
+    w.copy("sounds/gapingVoid.ogg", f"assets/{ID}/sounds/gaping_void.ogg")
+    w.json(f"assets/{ID}/sounds.json",
+           {"gaping_void": {"category": "hostile", "sounds": [f"{ID}:gaping_void"]}})
+    for old, new in LANGS.items():
+        w.json(f"assets/{ID}/lang/{new}.json", convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang"))))
+
+    mineable = {"pickaxe": [], "axe": []}
+    needs = {3: [], 2: []}
+    beacon, immune = [], []
+    for (bid, _, _, _, template, sounds, hardness, resistance, tool, level, faces, tags) in BLOCKS:
+        res = hardness if resistance is None else resistance / 5.0
+        props = {"hardness": hardness, "explosion_resistance": res, "sounds": sounds,
+                 "requires_tool": template != "minecraft:crafting_table"}
+        block = {"template": template, "properties": props}
+        if bid in FACING_BLOCKS:
+            block["state_properties"] = {"facing": {"type": "enum", "values": ["north", "south", "west", "east"]}}
+            block["default_state"] = {"facing": "north"}
+        w.json(f"data/{ID}/sunrise/block/{bid}.json", block)
+        w.json(f"data/{ID}/loot_table/blocks/{bid}.json", {
+            "type": "minecraft:block",
+            "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": a(bid)}],
+                       "conditions": [{"condition": "minecraft:survives_explosion"}]}],
+            "random_sequence": f"{ID}:blocks/{bid}"})
+        mineable[tool].append(a(bid))
+        if level >= 3:
+            needs[3].append(a(bid))
+        if "beacon" in tags:
+            beacon.append(a(bid))
+        if "immune" in tags:
+            immune.append(a(bid))
+        # Models.
+        if isinstance(faces, str):
+            model = {"parent": "minecraft:block/cube_all", "textures": {"all": f"{ID}:block/{faces}"}}
+        elif faces[0] == "bottom_top":
+            _, top, side, bottom = faces
+            model = {"parent": "minecraft:block/cube_bottom_top",
+                     "textures": {"top": f"{ID}:block/{top}", "side": f"{ID}:block/{side}",
+                                  "bottom": f"{ID}:block/{bottom}"}}
+        else:
+            # The machines: front, sides, top; 1.7 drew the side texture on the bottom too.
+            _, top, side, front = faces
+            model = {"parent": "minecraft:block/orientable_with_bottom",
+                     "textures": {"top": f"{ID}:block/{top}", "side": f"{ID}:block/{side}",
+                                  "front": f"{ID}:block/{front}", "bottom": f"{ID}:block/{side}"}}
+        w.json(f"assets/{ID}/models/block/{bid}.json", model)
+        if bid in FACING_BLOCKS:
+            rot = {"north": 0, "east": 90, "south": 180, "west": 270}
+            variants = {f"facing={f}": ({"model": f"{ID}:block/{bid}", "y": r} if r else
+                                        {"model": f"{ID}:block/{bid}"}) for f, r in rot.items()}
+        else:
+            variants = {"": {"model": f"{ID}:block/{bid}"}}
+        w.json(f"assets/{ID}/blockstates/{bid}.json", {"variants": variants})
+        w.json(f"assets/{ID}/items/{bid}.json", {"model": {"type": "minecraft:model", "model": f"{ID}:block/{bid}"}})
+
+    w.json("data/minecraft/tags/block/mineable/pickaxe.json", {"values": mineable["pickaxe"]})
+    w.json("data/minecraft/tags/block/mineable/axe.json", {"values": mineable["axe"]})
+    w.json("data/minecraft/tags/block/needs_diamond_tool.json", {"values": needs[3]})
+    w.json("data/minecraft/tags/block/beacon_base_blocks.json", {"values": beacon})
+    # canEntityDestroy false: the wither and the dragon leave them.
+    w.json("data/minecraft/tags/block/wither_immune.json", {"values": immune})
+    w.json("data/minecraft/tags/block/dragon_immune.json", {"values": immune})
+
+    # Items.
+    def item_files(iid, texture, handheld=False, tints=None, layers=None):
+        parent = "minecraft:item/handheld" if handheld else "minecraft:item/generated"
+        textures = {f"layer{i}": f"{ID}:item/{t}" for i, t in enumerate(layers or [texture])}
+        w.json(f"assets/{ID}/models/item/{iid}.json", {"parent": parent, "textures": textures})
+        model = {"type": "minecraft:model", "model": f"{ID}:item/{iid}"}
+        if tints:
+            model["tints"] = [{"type": "minecraft:constant", "value": t} for t in tints]
+        w.json(f"assets/{ID}/items/{iid}.json", {"model": model})
+
+    for name, rarity, _ in RESOURCES:
+        w.json(f"data/{ID}/sunrise/item/{name}.json", {"template": "minecraft:diamond", "rarity": RARITY[rarity]})
+        item_files(name, f"resource_{name}")
+    for s, fg, bg in SINGULARITIES:
+        rarity = "cosmic" if s == "clay" else "uncommon"
+        w.json(f"data/{ID}/sunrise/item/{s}_singularity.json",
+               {"template": "minecraft:diamond", "rarity": RARITY[rarity]})
+        # Pass 0 is singularity2 in colors2, pass 1 singularity in colors (ItemSingularity.getColorFromItemStack).
+        item_files(f"{s}_singularity", None, layers=["singularity2", "singularity"],
+                   tints=[argb(bg), argb(fg)])
+    for (iid, _, _, template, rarity, stack, texture, comps) in ITEMS:
+        item = {"template": template, "rarity": RARITY[rarity], "max_stack_size": stack}
+        if comps:
+            item["components"] = comps
+        w.json(f"data/{ID}/sunrise/item/{iid}.json", item)
+        item_files(iid, texture, handheld=iid in HANDHELD)
+
+    w.json(f"data/{ID}/tags/item/singularities.json", {"values": [a(f"{s}_singularity") for s, *_ in SINGULARITIES]})
+    for tag, values in C_TAGS.items():
+        w.json(f"data/c/tags/item/{tag}.json", {"values": values})
+
+    # The creative tab (Avaritia.tab, its icon the Resource item: the Diamond Lattice), in registration order.
+    tab = ([a(b) for b in ["double_craft", "triple_craft", "dire_crafting"]] + [a(r[0]) for r in RESOURCES] +
+           [a(b) for b in ["crystal_matrix", "neutronium_block", "infinity_block", "neutron_collector",
+                           "neutronium_compressor", "cluster_opener"]] +
+           [a(f"{s}_singularity") for s, *_ in SINGULARITIES] + [a(i[0]) for i in ITEMS])
+    w.json(f"data/{ID}/sunrise/creative_tab/avaritia.json",
+           {"title": "itemGroup.avaritia", "icon": a("diamond_lattice"), "items": tab})
+
+    # The menu of the Dire (Extreme) Crafting Table: slot 0 the result, 1..81 the grid (TileEntityDireCrafting).
+    w.json(f"data/{ID}/sunrise/menu/dire_crafting.json", {"slots": 82, "data_slots": 0, "results": [0]})
+
+    # Recipes.
+    for name, result, count, pattern, key in GRID:
+        r = {"type": "minecraft:crafting_shaped", "category": "misc", "pattern": pattern,
+             "key": {k: ingredient(v) for k, v in key.items()}, "result": {"id": result}}
+        if count != 1:
+            r["result"]["count"] = count
+        w.json(f"data/{ID}/recipe/{name}.json", r)
+    for name, result, pattern, key, comps in EXTREME_SHAPED:
+        res = {"id": result}
+        if comps:
+            res["components"] = comps
+        r = {"type": f"{ID}:extreme_shaped", "pattern": pattern, "key": key, "result": res}
+        if name == "endest_pearl":
+            # Config.endStone off: the same pattern without its end stone.
+            r = {"neoforge:conditions": [{"type": f"{ID}:config", "option": "endStone", "value": True}], **r}
+            w.json(f"data/{ID}/recipe/extreme/{name}.json", r)
+            alt = dict(r)
+            alt["neoforge:conditions"] = [{"type": f"{ID}:config", "option": "endStone", "value": False}]
+            alt["key"] = {k: v for k, v in key.items() if k != "E"}
+            alt["pattern"] = [row.replace("E", " ") for row in pattern]
+            w.json(f"data/{ID}/recipe/extreme/{name}_without_end_stone.json", alt)
+            continue
+        w.json(f"data/{ID}/recipe/extreme/{name}.json", r)
+    catalyst = [{"ingredient": x} for x in CATALYST_FIXED] + [
+        {"ingredient": x, "only_if_tag_has_members": t} for x, t in CATALYST_OPTIONAL]
+    w.json(f"data/{ID}/recipe/extreme/infinity_catalyst.json",
+           {"type": f"{ID}:extreme_shapeless", "ingredients": catalyst, "result": {"id": a("infinity_catalyst")}})
+    for food_id, kinds in FOOD.items():
+        makes, inputs = food_recipe(kinds)
+        res = {"id": a(food_id)}
+        if makes != 1:
+            res["count"] = makes
+        w.json(f"data/{ID}/recipe/extreme/{food_id}.json",
+               {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in inputs],
+                "result": res})
+    for s, cost, inp, option in COMPRESSOR:
+        r = {"type": f"{ID}:compressor", "ingredient": inp, "cost": cost, "result": {"id": a(f"{s}_singularity")}}
+        if option:
+            r = {"neoforge:conditions": [{"type": f"{ID}:config", "option": option, "value": True}], **r}
+        w.json(f"data/{ID}/recipe/compressor/{s}_singularity.json", r)
+
+    # Advancements.
+    for name, icon, parent, trigger in ADVANCEMENTS:
+        items = trigger if isinstance(trigger, str) else trigger
+        crit = {"items": [{"items": items if isinstance(items, str) else (items[0] if len(items) == 1 else items)}]}
+        adv = {"display": {"icon": {"id": icon}, "title": {"translate": f"advancements.{ID}.{name}.title"},
+                           "description": {"translate": f"advancements.{ID}.{name}.description"}},
+               "criteria": {"has": {"trigger": "minecraft:inventory_changed", "conditions": crit}}}
+        if parent:
+            adv["parent"] = f"{ID}:{parent}"
+        else:
+            adv["display"]["background"] = "minecraft:block/obsidian"
+            adv["display"]["announce_to_chat"] = True
+        w.json(f"data/{ID}/advancement/{name}.json", adv)
+
+
+def argb(rgb):
+    v = 0xFF000000 | rgb
+    return v - (1 << 32)  # a signed int, as 26.3 reads it
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# MAPPING.md: 1.7 id:meta -> 26.3 id.
+def mapping_md():
+    rows = []
+    for b in BLOCKS:
+        rows.append((f"Avaritia:{b[1]}", b[2], a(b[0]), b[3]))
+    for meta, (name, *_ ) in enumerate(RESOURCES):
+        rows.append(("Avaritia:Resource", meta, a(name), name))
+    for meta, (s, *_ ) in enumerate(SINGULARITIES):
+        rows.append(("Avaritia:Singularity", meta, a(f"{s}_singularity"), f"{s} singularity"))
+    for i in ITEMS:
+        rows.append((f"Avaritia:{i[1]}", 0, a(i[0]), i[0]))
+    en = convert_lang(read_lang(os.path.join(ORIG, "lang", "en_US.lang")))
+    out = [
+        "# 1.7.10 ids to 26.3 ids",
+        "",
+        "Avaritia 1.7.10 registered some ids with metadata variants; 26.3 has no metadata, so each variant is its own",
+        "id. There is no world conversion (old worlds are not brought over): this table is for players, guides and",
+        "recipe authors. Written by `tools/make_content.py`.",
+        "",
+        "| 1.7.10 id | meta | 26.3 id | Name (en_us) |",
+        "|---|---:|---|---|",
+    ]
+    for old, meta, new, _ in rows:
+        path = new.split(":")[1]
+        name = en.get(f"block.{ID}.{path}") or en.get(f"item.{ID}.{path}") or ""
+        out.append(f"| `{old}` | {meta} | `{new}` | {name} |")
+    out += [
+        "",
+        "Not registered by this port: `Avaritia:Fractured_Ore` (off by default, `Config.fractured`; it needs other",
+        "mods' ores), `Avaritia:Akashic_Record`, `Avaritia:Orb_Armok`, the combs and `beesource`, `Avaritia:big_pearl`,",
+        "`Avaritia:Infinitato` and the Botania flowers: they belong to the Thaumcraft, Blood Magic, Forestry and Botania",
+        "compat modules, which wait until those mods exist on Sunrise.",
+        "",
+    ]
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Self-checks.
+def self_check(root):
+    errors = []
+    known_items = set()
+    known_items |= {a(b) for b in BLOCK_IDS}
+    known_items |= {a(r[0]) for r in RESOURCES}
+    known_items |= {a(f"{s}_singularity") for s, *_ in SINGULARITIES}
+    known_items |= {a(i[0]) for i in ITEMS}
+
+    def check_ing(where, ing):
+        if ing.startswith("#"):
+            tag = ing[1:]
+            if tag.startswith("c:") and tag[2:] not in C_TAGS:
+                errors.append(f"{where}: c: tag {tag} is not shipped")
+        elif ing.startswith(f"{ID}:") and ing not in known_items:
+            errors.append(f"{where}: unknown item {ing}")
+        elif ":" not in ing:
+            errors.append(f"{where}: ingredient {ing} has no namespace")
+
+    for name, result, count, pattern, key in GRID:
+        if len({len(r) for r in pattern}) != 1 or len(pattern) > 3 or len(pattern[0]) > 3:
+            errors.append(f"grid {name}: pattern is not a rectangle of at most 3x3")
+        for k, v in key.items():
+            check_ing(f"grid {name}", v)
+        used = set("".join(pattern)) - {" "}
+        if used != set(key):
+            errors.append(f"grid {name}: keys {sorted(key)} != pattern symbols {sorted(used)}")
+    for name, result, pattern, key, _ in EXTREME_SHAPED:
+        if len({len(r) for r in pattern}) != 1 or len(pattern) > 9 or len(pattern[0]) > 9:
+            errors.append(f"extreme {name}: pattern is not a rectangle of at most 9x9")
+        used = set("".join(pattern)) - {" "}
+        if used != set(key):
+            errors.append(f"extreme {name}: keys {sorted(key)} != pattern symbols {sorted(used)}")
+        for v in key.values():
+            check_ing(f"extreme {name}", v)
+        if result not in known_items:
+            errors.append(f"extreme {name}: unknown result {result}")
+    for x in CATALYST_FIXED + [x for x, _ in CATALYST_OPTIONAL]:
+        check_ing("catalyst", x)
+    if len(CATALYST_FIXED) + len(CATALYST_OPTIONAL) > 81:
+        errors.append("catalyst: more inputs than the 81 cells")
+    for food_id, kinds in FOOD.items():
+        makes, inputs = food_recipe(kinds)
+        if len(inputs) > 81:
+            errors.append(f"{food_id}: {len(inputs)} inputs do not fit the 81 cells")
+        for x in inputs:
+            check_ing(food_id, x)
+    # Mincer's arithmetic, against the Java for known cases.
+    if food_recipe(["x"] * 9)[0] != 1 or food_recipe(["x"] * 4) != (1, [a("neutron_pile")] + ["x"] * 8):
+        errors.append("food_recipe does not follow Mincer")
+    if food_recipe(["x"] * 3)[0] != 1 or food_recipe(["x"] * 80)[0] != 9:
+        errors.append("food_recipe rounding does not follow Math.round")
+
+    # Every model's textures exist.
+    for dirpath, _, files in os.walk(os.path.join(root, "assets", ID, "models")):
+        for name in files:
+            with open(os.path.join(dirpath, name), encoding="utf-8") as f:
+                model = json.load(f)
+            for t in model.get("textures", {}).values():
+                ns, path = t.split(":")
+                png = os.path.join(root, "assets", ns, "textures", path + ".png")
+                if ns == ID and not os.path.exists(png):
+                    errors.append(f"model {name}: texture {t} missing")
+    # Every item and block has an en_us name, a model and an items/ file.
+    with open(os.path.join(root, "assets", ID, "lang", "en_us.json"), encoding="utf-8") as f:
+        en = json.load(f)
+    for iid in sorted(known_items):
+        path = iid.split(":")[1]
+        key = f"block.{ID}.{path}" if path in BLOCK_IDS else f"item.{ID}.{path}"
+        if key not in en:
+            errors.append(f"{iid}: no en_us name ({key})")
+        if not os.path.exists(os.path.join(root, "assets", ID, "items", f"{path}.json")):
+            errors.append(f"{iid}: no items/{path}.json")
+    for r in RESOURCES:
+        if r[2] and r[2] not in en:
+            errors.append(f"{r[0]}: tooltip {r[2]} missing from en_us")
+    # Every texture with an .mcmeta has its .png beside it.
+    for dirpath, _, files in os.walk(os.path.join(root, "assets", ID, "textures")):
+        for name in files:
+            if name.endswith(".mcmeta") and name[:-7] not in files:
+                errors.append(f"{name}: no png beside it")
+    # Every lang file parses and its keys are a subset of en_us's.
+    for new in LANGS.values():
+        with open(os.path.join(root, "assets", ID, "lang", f"{new}.json"), encoding="utf-8") as f:
+            other = json.load(f)
+        extra = set(other) - set(en)
+        if extra:
+            errors.append(f"{new}: keys not in en_us: {sorted(extra)[:5]}")
+    return errors
+
+
+def tree(root):
+    out = {}
+    for d in OUT_DIRS:
+        for dirpath, _, files in os.walk(os.path.join(root, d)):
+            for name in files:
+                p = os.path.join(dirpath, name)
+                with open(p, "rb") as f:
+                    out[os.path.relpath(p, root)] = f.read()
+    return out
+
+
+def main():
+    check = "--check" in sys.argv[1:]
+    with tempfile.TemporaryDirectory() as tmp:
+        w = Writer(tmp)
+        write_all(w)
+        mapping = mapping_md()
+        errors = self_check(tmp)
+        if errors:
+            for e in errors:
+                print("self-check:", e)
+            sys.exit(1)
+        new = tree(tmp)
+        if check:
+            old = tree(HERE)
+            changed = sorted(k for k in set(new) | set(old) if new.get(k) != old.get(k))
+            with open(os.path.join(HERE, "MAPPING.md"), encoding="utf-8") as f:
+                if f.read() != mapping:
+                    changed.append("MAPPING.md")
+            if changed:
+                print(f"{len(changed)} generated files differ from tools/make_content.py's output, e.g.:")
+                for c in changed[:10]:
+                    print("  ", c)
+                sys.exit(1)
+            print(f"make_content --check: {len(new)} generated files match; self-checks passed.")
+            return
+        for d in OUT_DIRS:
+            shutil.rmtree(os.path.join(HERE, d), ignore_errors=True)
+        for rel, data in new.items():
+            path = os.path.join(HERE, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(data)
+        with open(os.path.join(HERE, "MAPPING.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(mapping)
+        print(f"make_content: wrote {len(new)} files and MAPPING.md; self-checks passed.")
+
+
+if __name__ == "__main__":
+    main()

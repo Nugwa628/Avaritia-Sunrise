@@ -1,0 +1,22 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "      III",
+    "     IIXI",
+    "      III",
+    "     N I ",
+    "    N    ",
+    "   N     ",
+    "  N      ",
+    " N       ",
+    "N        "
+  ],
+  "key": {
+    "I": "avaritia:infinity_ingot",
+    "X": "avaritia:infinity_block",
+    "N": "avaritia:neutronium_ingot"
+  },
+  "result": {
+    "id": "avaritia:infinity_shovel"
+  }
+}

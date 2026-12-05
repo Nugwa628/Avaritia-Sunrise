@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "silver",
+      "value": true
+    }
+  ],
+  "type": "avaritia:compressor",
+  "ingredient": "#c:storage_blocks/silver",
+  "cost": 7296,
+  "result": {
+    "id": "avaritia:silver_singularity"
+  }
+}

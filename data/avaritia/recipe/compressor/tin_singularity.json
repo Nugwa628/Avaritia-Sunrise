@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "tin",
+      "value": true
+    }
+  ],
+  "type": "avaritia:compressor",
+  "ingredient": "#c:storage_blocks/tin",
+  "cost": 3648,
+  "result": {
+    "id": "avaritia:tin_singularity"
+  }
+}

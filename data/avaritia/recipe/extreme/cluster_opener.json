@@ -1,0 +1,24 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "BBBIBIBBB",
+    "I       I",
+    "E   X   E",
+    "IIIIXIIII",
+    "E   X   E",
+    "I       I",
+    "E IXXXI E",
+    "I I   I I",
+    "BBBHHHBBB"
+  ],
+  "key": {
+    "X": "avaritia:crystal_matrix_ingot",
+    "B": "minecraft:iron_block",
+    "I": "minecraft:iron_ingot",
+    "H": "minecraft:hopper",
+    "E": "minecraft:emerald_block"
+  },
+  "result": {
+    "id": "avaritia:cluster_opener"
+  }
+}

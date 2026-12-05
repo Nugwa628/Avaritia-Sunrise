@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "avaritia:dire_crafting"
+    },
+    "title": {
+      "translate": "advancements.avaritia.dire_crafting.title"
+    },
+    "description": {
+      "translate": "advancements.avaritia.dire_crafting.description"
+    }
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "avaritia:dire_crafting"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "avaritia:crystal_matrix"
+}

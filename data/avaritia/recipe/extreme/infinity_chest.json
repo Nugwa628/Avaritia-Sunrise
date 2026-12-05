@@ -1,0 +1,22 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    " NN   NN ",
+    "NNN   NNN",
+    "NNN   NNN",
+    " NIIIIIN ",
+    " NIIXIIN ",
+    " NIIIIIN ",
+    " NIIIIIN ",
+    " NIIIIIN ",
+    "  NNNNN  "
+  ],
+  "key": {
+    "I": "avaritia:infinity_ingot",
+    "X": "avaritia:crystal_matrix",
+    "N": "avaritia:neutronium_ingot"
+  },
+  "result": {
+    "id": "avaritia:infinity_chest"
+  }
+}

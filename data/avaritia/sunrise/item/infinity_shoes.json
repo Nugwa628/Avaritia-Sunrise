@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:netherite_boots",
+  "rarity": "epic",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "avaritia:armor.feet",
+        "amount": 6.0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:unbreakable": {},
+    "!minecraft:max_damage": {},
+    "!minecraft:damage": {}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:netherite_pickaxe",
+  "rarity": "epic",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:unbreakable": {},
+    "!minecraft:max_damage": {},
+    "!minecraft:damage": {}
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "       II",
+    "      III",
+    "     III ",
+    "    III  ",
+    " C III   ",
+    "  CII    ",
+    "  NC     ",
+    " N  C    ",
+    "X        "
+  ],
+  "key": {
+    "I": "avaritia:infinity_ingot",
+    "X": "avaritia:infinity_catalyst",
+    "C": "avaritia:crystal_matrix_ingot",
+    "N": "avaritia:neutronium_ingot"
+  },
+  "result": {
+    "id": "avaritia:infinity_sword"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "avaritia:block/collector_top",
+    "side": "avaritia:block/collector_side",
+    "front": "avaritia:block/collector_front",
+    "bottom": "avaritia:block/collector_side"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C"
+  ],
+  "key": {
+    "C": "avaritia:infinity_block"
+  },
+  "result": {
+    "id": "avaritia:infinity_ingot",
+    "count": 9
+  }
+}

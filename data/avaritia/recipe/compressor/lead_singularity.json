@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "lead",
+      "value": true
+    }
+  ],
+  "type": "avaritia:compressor",
+  "ingredient": "#c:storage_blocks/lead",
+  "cost": 3648,
+  "result": {
+    "id": "avaritia:lead_singularity"
+  }
+}

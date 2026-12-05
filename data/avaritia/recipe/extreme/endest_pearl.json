@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "endStone",
+      "value": true
+    }
+  ],
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "   EEE   ",
+    " EEPPPEE ",
+    " EPPPPPE ",
+    "EPPPNPPPE",
+    "EPPNSNPPE",
+    "EPPPNPPPE",
+    " EPPPPPE ",
+    " EEPPPEE ",
+    "   EEE   "
+  ],
+  "key": {
+    "E": "minecraft:end_stone",
+    "P": "minecraft:ender_pearl",
+    "S": "minecraft:nether_star",
+    "N": "avaritia:neutronium_ingot"
+  },
+  "result": {
+    "id": "avaritia:endest_pearl"
+  }
+}

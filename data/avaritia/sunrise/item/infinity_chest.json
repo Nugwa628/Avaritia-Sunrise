@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "rarity": "epic",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "avaritia:armor.chest",
+        "amount": 16.0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:unbreakable": {},
+    "!minecraft:max_damage": {},
+    "!minecraft:damage": {}
+  }
+}

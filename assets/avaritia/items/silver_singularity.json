@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "avaritia:item/silver_singularity",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -2763307
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -394759
+      }
+    ]
+  }
+}

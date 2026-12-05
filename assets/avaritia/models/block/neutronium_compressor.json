@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "avaritia:block/compressor_top",
+    "side": "avaritia:block/compressor_side",
+    "front": "avaritia:block/compressor_front",
+    "bottom": "avaritia:block/compressor_side"
+  }
+}

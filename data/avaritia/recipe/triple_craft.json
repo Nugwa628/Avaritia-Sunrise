@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CCC",
+    "CCC"
+  ],
+  "key": {
+    "C": "avaritia:double_craft"
+  },
+  "result": {
+    "id": "avaritia:triple_craft"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "avaritia:block/dire_crafting_top",
+    "side": "avaritia:block/dire_crafting_side",
+    "bottom": "avaritia:block/block_crystal_matrix"
+  }
+}

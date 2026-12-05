@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "avaritia:infinity_catalyst"
+    },
+    "title": {
+      "translate": "advancements.avaritia.catalyst.title"
+    },
+    "description": {
+      "translate": "advancements.avaritia.catalyst.description"
+    }
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "avaritia:infinity_catalyst"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "avaritia:singularity"
+}

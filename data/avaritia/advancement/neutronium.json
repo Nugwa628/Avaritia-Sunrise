@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "avaritia:neutronium_ingot"
+    },
+    "title": {
+      "translate": "advancements.avaritia.neutronium.title"
+    },
+    "description": {
+      "translate": "advancements.avaritia.neutronium.description"
+    }
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "avaritia:neutronium_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "avaritia:collector"
+}

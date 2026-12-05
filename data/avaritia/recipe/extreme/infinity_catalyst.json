@@ -1,0 +1,75 @@
+{
+  "type": "avaritia:extreme_shapeless",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:emerald_block"
+    },
+    {
+      "ingredient": "avaritia:iron_singularity"
+    },
+    {
+      "ingredient": "avaritia:gold_singularity"
+    },
+    {
+      "ingredient": "avaritia:lapis_singularity"
+    },
+    {
+      "ingredient": "avaritia:redstone_singularity"
+    },
+    {
+      "ingredient": "avaritia:quartz_singularity"
+    },
+    {
+      "ingredient": "avaritia:ultimate_stew"
+    },
+    {
+      "ingredient": "avaritia:cosmic_meatballs"
+    },
+    {
+      "ingredient": "avaritia:endest_pearl"
+    },
+    {
+      "ingredient": "avaritia:copper_singularity",
+      "only_if_tag_has_members": "c:storage_blocks/copper"
+    },
+    {
+      "ingredient": "avaritia:tin_singularity",
+      "only_if_tag_has_members": "c:storage_blocks/tin"
+    },
+    {
+      "ingredient": "avaritia:lead_singularity",
+      "only_if_tag_has_members": "c:storage_blocks/lead"
+    },
+    {
+      "ingredient": "avaritia:silver_singularity",
+      "only_if_tag_has_members": "c:storage_blocks/silver"
+    },
+    {
+      "ingredient": "avaritia:nickel_singularity",
+      "only_if_tag_has_members": "c:storage_blocks/nickel"
+    },
+    {
+      "ingredient": "avaritia:enderium_singularity",
+      "only_if_tag_has_members": "c:storage_blocks/enderium"
+    },
+    {
+      "ingredient": "#c:storage_blocks/steel",
+      "only_if_tag_has_members": "c:storage_blocks/steel"
+    },
+    {
+      "ingredient": "#c:ingots/tartarite",
+      "only_if_tag_has_members": "c:ingots/tartarite"
+    },
+    {
+      "ingredient": "#c:storage_blocks/compressed_iron",
+      "only_if_tag_has_members": "c:storage_blocks/compressed_iron"
+    },
+    {
+      "ingredient": "#c:storage_blocks/dark_steel",
+      "only_if_tag_has_members": "c:storage_blocks/dark_steel"
+    }
+  ],
+  "result": {
+    "id": "avaritia:infinity_catalyst"
+  }
+}

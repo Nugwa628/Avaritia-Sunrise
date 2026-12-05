@@ -1,0 +1,18 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "NNNNNNNNN",
+    "NCXXCXXCN",
+    "NXCCXCCXN",
+    "NCXXCXXCN",
+    "NNNNNNNNN"
+  ],
+  "key": {
+    "C": "avaritia:crystal_matrix_ingot",
+    "N": "avaritia:neutronium_ingot",
+    "X": "avaritia:infinity_catalyst"
+  },
+  "result": {
+    "id": "avaritia:infinity_ingot"
+  }
+}

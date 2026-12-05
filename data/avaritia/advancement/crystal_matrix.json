@@ -1,0 +1,27 @@
+{
+  "display": {
+    "icon": {
+      "id": "avaritia:crystal_matrix_ingot"
+    },
+    "title": {
+      "translate": "advancements.avaritia.crystal_matrix.title"
+    },
+    "description": {
+      "translate": "advancements.avaritia.crystal_matrix.description"
+    },
+    "background": "minecraft:block/obsidian",
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "avaritia:crystal_matrix_ingot"
+          }
+        ]
+      }
+    }
+  }
+}

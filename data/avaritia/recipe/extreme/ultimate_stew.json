@@ -1,0 +1,38 @@
+{
+  "type": "avaritia:extreme_shapeless",
+  "ingredients": [
+    {
+      "ingredient": "avaritia:neutron_pile"
+    },
+    {
+      "ingredient": "#c:crops/wheat"
+    },
+    {
+      "ingredient": "#c:crops/carrot"
+    },
+    {
+      "ingredient": "#c:crops/potato"
+    },
+    {
+      "ingredient": "#c:crops/apple"
+    },
+    {
+      "ingredient": "#c:crops/melon"
+    },
+    {
+      "ingredient": "#c:crops/pumpkin"
+    },
+    {
+      "ingredient": "#c:crops/cactus"
+    },
+    {
+      "ingredient": "#c:crops/red_mushroom"
+    },
+    {
+      "ingredient": "#c:crops/brown_mushroom"
+    }
+  ],
+  "result": {
+    "id": "avaritia:ultimate_stew"
+  }
+}

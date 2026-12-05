@@ -1,0 +1,24 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "       IX",
+    "      IXI",
+    "     IXI ",
+    "    IXI  ",
+    " B IXI   ",
+    "  BXI    ",
+    "  WB     ",
+    " W  B    ",
+    "D        "
+  ],
+  "key": {
+    "I": "avaritia:crystal_matrix_ingot",
+    "X": "minecraft:blaze_powder",
+    "B": "minecraft:bone",
+    "D": "minecraft:nether_star",
+    "W": "#minecraft:logs"
+  },
+  "result": {
+    "id": "avaritia:skull_sword"
+  }
+}

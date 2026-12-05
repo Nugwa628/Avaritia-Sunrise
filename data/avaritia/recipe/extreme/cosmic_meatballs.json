@@ -1,0 +1,35 @@
+{
+  "type": "avaritia:extreme_shapeless",
+  "ingredients": [
+    {
+      "ingredient": "avaritia:neutron_pile"
+    },
+    {
+      "ingredient": "minecraft:beef"
+    },
+    {
+      "ingredient": "minecraft:beef"
+    },
+    {
+      "ingredient": "minecraft:chicken"
+    },
+    {
+      "ingredient": "minecraft:chicken"
+    },
+    {
+      "ingredient": "minecraft:porkchop"
+    },
+    {
+      "ingredient": "minecraft:porkchop"
+    },
+    {
+      "ingredient": "minecraft:cod"
+    },
+    {
+      "ingredient": "minecraft:cod"
+    }
+  ],
+  "result": {
+    "id": "avaritia:cosmic_meatballs"
+  }
+}

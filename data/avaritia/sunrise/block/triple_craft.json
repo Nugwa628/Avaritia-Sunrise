@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:crafting_table",
+  "properties": {
+    "hardness": 8.0,
+    "explosion_resistance": 8.0,
+    "sounds": "minecraft:wood",
+    "requires_tool": false
+  }
+}

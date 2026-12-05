@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "avaritia:block/cluster_opener/top",
+    "side": "avaritia:block/cluster_opener/side",
+    "front": "avaritia:block/cluster_opener/front",
+    "bottom": "avaritia:block/cluster_opener/side"
+  }
+}

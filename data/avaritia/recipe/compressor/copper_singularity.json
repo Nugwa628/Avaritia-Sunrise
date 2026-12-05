@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "copper",
+      "value": true
+    }
+  ],
+  "type": "avaritia:compressor",
+  "ingredient": "#c:storage_blocks/copper",
+  "cost": 3648,
+  "result": {
+    "id": "avaritia:copper_singularity"
+  }
+}

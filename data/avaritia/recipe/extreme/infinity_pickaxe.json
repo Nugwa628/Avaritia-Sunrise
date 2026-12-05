@@ -1,0 +1,27 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    " IIIIIII ",
+    "IIIICIIII",
+    "II  N  II",
+    "    N    ",
+    "    N    ",
+    "    N    ",
+    "    N    ",
+    "    N    ",
+    "    N    "
+  ],
+  "key": {
+    "I": "avaritia:infinity_ingot",
+    "C": "avaritia:crystal_matrix",
+    "N": "avaritia:neutronium_ingot"
+  },
+  "result": {
+    "id": "avaritia:infinity_pickaxe",
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:fortune": 10
+      }
+    }
+  }
+}

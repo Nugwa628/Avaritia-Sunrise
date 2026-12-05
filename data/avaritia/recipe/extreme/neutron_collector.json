@@ -1,0 +1,23 @@
+{
+  "type": "avaritia:extreme_shaped",
+  "pattern": [
+    "IIQQQQQII",
+    "I QQQQQ I",
+    "I  RRR  I",
+    "X RRRRR X",
+    "I RRXRR I",
+    "X RRRRR X",
+    "I  RRR  I",
+    "I       I",
+    "IIIXIXIII"
+  ],
+  "key": {
+    "X": "avaritia:crystal_matrix_ingot",
+    "I": "minecraft:iron_block",
+    "Q": "minecraft:quartz_block",
+    "R": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "avaritia:neutron_collector"
+  }
+}

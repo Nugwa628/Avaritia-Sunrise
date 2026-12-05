@@ -1,0 +1,8 @@
+{
+  "gaping_void": {
+    "category": "hostile",
+    "sounds": [
+      "avaritia:gaping_void"
+    ]
+  }
+}

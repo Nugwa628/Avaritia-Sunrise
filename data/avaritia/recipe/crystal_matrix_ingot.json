@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DSD",
+    "DSD"
+  ],
+  "key": {
+    "D": "avaritia:diamond_lattice",
+    "S": "minecraft:nether_star"
+  },
+  "result": {
+    "id": "avaritia:crystal_matrix_ingot"
+  }
+}

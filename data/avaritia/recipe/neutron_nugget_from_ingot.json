@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C"
+  ],
+  "key": {
+    "C": "avaritia:neutronium_ingot"
+  },
+  "result": {
+    "id": "avaritia:neutron_nugget",
+    "count": 9
+  }
+}

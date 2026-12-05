@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "avaritia:iron_singularity"
+    },
+    "title": {
+      "translate": "advancements.avaritia.singularity.title"
+    },
+    "description": {
+      "translate": "advancements.avaritia.singularity.description"
+    }
+  },
+  "criteria": {
+    "has": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#avaritia:singularities"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "avaritia:dire_crafting"
+}

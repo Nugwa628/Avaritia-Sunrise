@@ -1,0 +1,8 @@
+{
+  "type": "avaritia:compressor",
+  "ingredient": "minecraft:quartz_block",
+  "cost": 1215,
+  "result": {
+    "id": "avaritia:quartz_singularity"
+  }
+}

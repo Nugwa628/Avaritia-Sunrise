@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "avaritia:block/cluster_opener"
+    },
+    "facing=east": {
+      "model": "avaritia:block/cluster_opener",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "avaritia:block/cluster_opener",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "avaritia:block/cluster_opener",
+      "y": 270
+    }
+  }
+}

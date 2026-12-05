@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "nickel",
+      "value": true
+    }
+  ],
+  "type": "avaritia:compressor",
+  "ingredient": "#c:storage_blocks/nickel",
+  "cost": 3648,
+  "result": {
+    "id": "avaritia:nickel_singularity"
+  }
+}

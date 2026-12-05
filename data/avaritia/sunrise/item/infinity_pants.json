@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:netherite_leggings",
+  "rarity": "epic",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "avaritia:armor.legs",
+        "amount": 12.0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:unbreakable": {},
+    "!minecraft:max_damage": {},
+    "!minecraft:damage": {}
+  }
+}

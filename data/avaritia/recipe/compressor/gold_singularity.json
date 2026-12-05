@@ -1,0 +1,8 @@
+{
+  "type": "avaritia:compressor",
+  "ingredient": "minecraft:gold_block",
+  "cost": 1215,
+  "result": {
+    "id": "avaritia:gold_singularity"
+  }
+}

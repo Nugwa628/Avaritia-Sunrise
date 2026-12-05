@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:bread",
+  "rarity": "common",
+  "max_stack_size": 64,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 20,
+      "saturation": 800.0
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:strength",
+              "duration": 300,
+              "amplifier": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
