@@ -3,14 +3,16 @@
 //!
 //! - Its slots are the block entity's own (`block_container`), as in Java: slot 0 the result, 1 to 81 the 9x9 grid
 //!   (row-major). They are saved with the block; hoppers reach none of them (`getAccessibleSlotsFromSide` is empty).
-//! - The menu (`avaritia:dire_crafting`) shows them; `menu_slot_changed` sets the result from the grid
-//!   (`onCraftMatrixChanged`), `menu_slot_take` uses one of each grid stack per craft taken (`SlotCrafting`).
+//! - The menu (`avaritia:dire_crafting`) shows them, then the player's 27 main slots (82 to 108) and hotbar (109 to
+//!   117), as `ContainerExtremeCrafting` adds them. `menu_slot_changed` sets the result from the grid
+//!   (`onCraftMatrixChanged`, the repair rule included); `menu_slot_take` uses one of each grid stack per craft taken
+//!   and hands out their containers (`SlotCrafting.onPickupFromSlot`); `menu_quick_move` is `transferStackInSlot`.
 //! - Breaking it drops the grid but not the result (`breakBlock` drops slots 1 to 81).
 
 use crate::crafting::{self, CELLS, RecipeData, Shape};
 use mod_api::serde_json::Value;
 use mod_api::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 pub(crate) const BLOCK: &str = "avaritia:dire_crafting";
@@ -19,6 +21,12 @@ pub(crate) const MENU: &str = "avaritia:dire_crafting";
 pub(crate) const RECIPE_TYPE: &str = "avaritia:extreme_crafting";
 pub(crate) const RESULT: usize = 0;
 pub(crate) const SLOTS: usize = 1 + CELLS;
+/// The menu's player slots: the main inventory's 27 (Inventory slots 9 to 35), then the hotbar's 9 (0 to 8).
+pub(crate) const PLAYER_MAIN: usize = SLOTS;
+pub(crate) const HOTBAR: usize = PLAYER_MAIN + 27;
+pub(crate) const MENU_END: usize = HOTBAR + 9;
+/// The player's main inventory, by `Inventory` numbers (0 to 8 the hotbar).
+const INVENTORY: usize = 36;
 
 /// `TileEntityDireCrafting`'s inventory: 82 slots, none reachable from a side.
 pub(crate) fn container() -> ModContainer {
@@ -72,10 +80,18 @@ fn compile(host: &dyn Host, recipe: &Recipe) -> Option<Compiled> {
     Some(Compiled { shape: data.shape, ingredients, result })
 }
 
-/// `ExtremeCraftingManager.findMatchingRecipe` for the grid's stacks.
+/// `ExtremeCraftingManager.findMatchingRecipe` for the grid's stacks: the repair rule, then the recipes.
 pub(crate) fn find(host: &dyn Host, grid: &[Option<ItemStack>]) -> Option<ItemStack> {
     if grid.iter().all(Option::is_none) {
         return None;
+    }
+    if let Some((stack, damage)) = crafting::repair(grid, |s| host.max_damage(s.item()).unwrap_or(0)) {
+        // `new ItemStack(item, 1, damage)`: the item alone, its components left behind.
+        let mut repaired = ItemStack::of(stack.item());
+        if damage > 0 {
+            repaired.set_damage(damage);
+        }
+        return Some(repaired);
     }
     let source = host.recipes_of_type(RECIPE_TYPE);
     TABLE.with(|t| {
@@ -106,19 +122,176 @@ pub(crate) fn slots_changed(host: &mut dyn ServerHost, event: &mut MenuSlotChang
     }
 }
 
-/// `SlotCrafting.onPickupFromSlot` with `InventoryDireCrafting.decrStackSize`: each craft taken uses one of every
-/// grid stack.
+// ---- Taking the result and shift-clicking.
+
+/// The Inventory slot of player menu slot `slot` (82 and on).
+pub(crate) fn inventory_slot(slot: usize) -> usize {
+    if slot < HOTBAR { slot - PLAYER_MAIN + 9 } else { slot - HOTBAR }
+}
+
+/// `transferStackInSlot` (ContainerExtremeCrafting.java:90-130): where a shift-click on menu slot `slot` sends its
+/// stack, as Inventory slots in `mergeItemStack`'s order, or `None` for a slot the Java menu does not have.
+/// - the result (0): slots 82 to 117, backwards (`mergeItemStack(itemstack1, 82, 118, true)`): the hotbar from its
+///   right end, then the main inventory from its bottom right;
+/// - the main inventory (82 to 108): the hotbar (109 to 117);
+/// - the hotbar (109 to 117): the main inventory (82 to 108);
+/// - the grid (1 to 81): slots 82 to 117, forwards.
+pub(crate) fn quick_move_order(slot: usize) -> Option<Vec<usize>> {
+    let (range, backwards) = match slot {
+        RESULT => (PLAYER_MAIN..MENU_END, true),
+        s if s < PLAYER_MAIN => (PLAYER_MAIN..MENU_END, false),
+        s if s < HOTBAR => (HOTBAR..MENU_END, false),
+        s if s < MENU_END => (PLAYER_MAIN..HOTBAR, false),
+        _ => return None,
+    };
+    let order: Vec<usize> = range.map(inventory_slot).collect();
+    Some(if backwards { order.into_iter().rev().collect() } else { order })
+}
+
+fn max_stack(host: &dyn Host, stack: &ItemStack) -> u32 {
+    host.max_stack_size(stack.item()).unwrap_or(64)
+}
+
+/// The grid, cells 0 to 80 (block entity slots 1 to 81).
+fn read_grid(scope: &mut BlockEntityScope<'_>) -> Option<Vec<Option<ItemStack>>> {
+    scope.with_view(|entity| (1..SLOTS as u32).map(|slot| entity.item_slot(slot).and_then(|s| s.to_owned())).collect())
+}
+
+fn write_grid(scope: &mut BlockEntityScope<'_>, before: &[Option<ItemStack>], after: &[Option<ItemStack>]) -> Result<(), ()> {
+    scope
+        .with_view(|mut entity| {
+            for (cell, (old, new)) in before.iter().zip(after).enumerate() {
+                if old != new {
+                    entity.set_item_slot(cell as u32 + 1, new.clone()).map_err(|_| ())?;
+                }
+            }
+            Ok(())
+        })
+        .unwrap_or(Err(()))
+}
+
+/// The player's main inventory, and which of its slots hold a stack the API cannot carry (left alone).
+fn read_inventory(host: &dyn Host, player: PlayerRef) -> Option<(Vec<Option<ItemStack>>, Vec<bool>)> {
+    player.with_inventory(host, |view| {
+        (0..INVENTORY as u32)
+            .map(|slot| match view.get(slot) {
+                None => (None, false),
+                Some(stack) => match stack.project() {
+                    Some(stack) => (Some(stack), false),
+                    None => (None, true),
+                },
+            })
+            .unzip()
+    })
+}
+
+fn write_inventory(host: &mut dyn ServerHost, player: PlayerRef, before: &[Option<ItemStack>], after: &[Option<ItemStack>]) -> Result<(), ()> {
+    for (slot, (old, new)) in before.iter().zip(after).enumerate() {
+        if old != new {
+            player.set_inventory_slot(host, slot as u32, new.clone()).map_err(|_| ())?;
+        }
+    }
+    Ok(())
+}
+
+/// `dropPlayerItemWithRandomChoice(container, false)`.
+fn drop_all(host: &mut dyn ServerHost, player: PlayerRef, drops: Vec<ItemStack>) {
+    for stack in drops {
+        let _ = player.drop_stack(host, stack, false);
+    }
+}
+
+thread_local! {
+    /// The player whose shift-click on the result already used the grid: the `menu_slot_take` that follows it
+    /// must not use it again.
+    static CRAFTED_BY_QUICK_MOVE: Cell<Option<u128>> = const { Cell::new(None) };
+}
+
+/// `SlotCrafting.onPickupFromSlot` (with `InventoryDireCrafting.decrStackSize`): each craft taken uses one of every
+/// grid stack, and their containers go to the player (see [`crafting::use_grid`]).
 pub(crate) fn result_taken(event: &mut MenuSlotTakeEvent<'_>) {
     if event.menu != MENU || event.slot != RESULT {
         return;
     }
-    let _ = event.subject.with_view(|mut entity| {
-        for slot in 1..SLOTS as u32 {
-            if let Some(stack) = entity.item_slot(slot).and_then(|s| s.to_owned()) {
-                let _ = entity.set_item_slot(slot, stack.shrink(1));
-            }
-        }
+    if CRAFTED_BY_QUICK_MOVE.take() == Some(event.player) {
+        return;
+    }
+    let uuid = event.player;
+    let _ = event.subject.transaction(|scope, _| -> Result<(), ()> {
+        let before = read_grid(scope).ok_or(())?;
+        let host = scope.host();
+        let player = host.player(uuid).ok_or(())?;
+        let (inventory, blocked) = read_inventory(&*host, player).ok_or(())?;
+        let order: Vec<usize> = (0..INVENTORY).filter(|&s| !blocked[s]).collect();
+        let (mut grid, mut after) = (before.clone(), inventory.clone());
+        let drops = {
+            let h: &dyn Host = &*host;
+            crafting::use_grid(&mut grid, &mut after, &order, &|s| h.item_crafting_remainder(s), &|s| max_stack(h, s))
+        };
+        write_inventory(host, player, &inventory, &after)?;
+        drop_all(host, player, drops);
+        write_grid(scope, &before, &grid)
     });
+}
+
+/// `ContainerExtremeCrafting.transferStackInSlot`, as `slotClick` repeats it. Every destination is the player's
+/// inventory; a shift-click on the result crafts again and again while the result is the same item and fits
+/// ([`crafting::craft_all`]).
+pub(crate) fn quick_move(event: &mut MenuQuickMoveEvent<'_>) -> Flow {
+    CRAFTED_BY_QUICK_MOVE.set(None);
+    if event.container_slots != SLOTS {
+        return Flow::Continue;
+    }
+    let (Some(stack), Some(order)) = (event.stack.clone(), quick_move_order(event.slot)) else { return Flow::Continue };
+    let Some(player) = event.subject.host().players().acting_player() else { return Flow::Continue };
+    let slot = event.slot;
+    let moved = event.subject.transaction(|scope, _| -> Result<Option<Option<ItemStack>>, ()> {
+        let grid_before = if slot == RESULT { read_grid(scope).ok_or(())? } else { Vec::new() };
+        let host = scope.host();
+        let (inventory, blocked) = read_inventory(&*host, player).ok_or(())?;
+        let order: Vec<usize> = order.into_iter().filter(|&s| !blocked[s]).collect();
+        let mut after = inventory.clone();
+        if slot != RESULT {
+            let left = crafting::merge(&mut after, &order, &stack, stack.count(), max_stack(&*host, &stack));
+            if left == stack.count() {
+                return Ok(None);
+            }
+            write_inventory(host, player, &inventory, &after)?;
+            return Ok(Some((left > 0).then(|| crafting::Stack::with_count(&stack, left))));
+        }
+        let add_order: Vec<usize> = (0..INVENTORY).filter(|&s| !blocked[s]).collect();
+        let mut grid = grid_before.clone();
+        let done = {
+            let h: &dyn Host = &*host;
+            crafting::craft_all(
+                &stack,
+                &mut grid,
+                &mut after,
+                &order,
+                &add_order,
+                &|g| find(h, g),
+                &|s| h.item_crafting_remainder(s),
+                &|s| max_stack(h, s),
+            )
+        };
+        if done.crafts == 0 {
+            return Ok(None);
+        }
+        write_inventory(host, player, &inventory, &after)?;
+        drop_all(host, player, done.drops);
+        write_grid(scope, &grid_before, &grid)?;
+        // The result slot empties; the grid's change sets the next result (`menu_slot_changed`).
+        Ok(Some(None))
+    });
+    // Otherwise nothing fitted (Java's `return null`), or a write was refused and rolled back: the slot keeps its
+    // stack.
+    if let Ok(Some(left)) = moved {
+        *event.stack = left;
+        if slot == RESULT {
+            CRAFTED_BY_QUICK_MOVE.set(Some(player.uuid()));
+        }
+    }
+    Flow::Cancel
 }
 
 /// `onBlockActivated`: the table's menu opens.
@@ -135,5 +308,39 @@ pub(crate) fn before_removal(event: &mut PreRemoveSideEffectsEvent<'_>) {
     event.effects.set_keep_contents(true);
     for slot in 1..SLOTS as u32 {
         let _ = event.effects.drop_slot(event.entity.copy_item_slot(slot));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_menu_has_java_s_slot_ranges() {
+        assert_eq!((PLAYER_MAIN, HOTBAR, MENU_END), (82, 109, 118));
+        assert_eq!(inventory_slot(82), 9);
+        assert_eq!(inventory_slot(108), 35);
+        assert_eq!(inventory_slot(109), 0);
+        assert_eq!(inventory_slot(117), 8);
+    }
+
+    #[test]
+    fn shift_click_destinations_follow_transfer_stack_in_slot() {
+        // The result: 117 down to 82, so the hotbar right to left, then the main inventory from its end.
+        let result = quick_move_order(RESULT).unwrap();
+        let want: Vec<usize> = (0..9).rev().chain((9..36).rev()).collect();
+        assert_eq!(result, want);
+        // A grid cell: 82 up to 117, so the main inventory, then the hotbar.
+        let grid: Vec<usize> = (9..36).chain(0..9).collect();
+        for cell in [1, 41, 81] {
+            assert_eq!(quick_move_order(cell).unwrap(), grid);
+        }
+        // Main inventory -> hotbar, hotbar -> main inventory.
+        assert_eq!(quick_move_order(82).unwrap(), (0..9).collect::<Vec<_>>());
+        assert_eq!(quick_move_order(108).unwrap(), (0..9).collect::<Vec<_>>());
+        assert_eq!(quick_move_order(109).unwrap(), (9..36).collect::<Vec<_>>());
+        assert_eq!(quick_move_order(117).unwrap(), (9..36).collect::<Vec<_>>());
+        // Past the Java menu.
+        assert_eq!(quick_move_order(118), None);
     }
 }

@@ -194,6 +194,218 @@ pub fn find<'r, R, S>(recipes: &'r [R], grid: &[Option<S>], shape: impl Fn(&R) -
     recipes.iter().find(|r| matches(shape(r), grid, &|i, s| test(r, i, s)))
 }
 
+// ---- What a stack must answer for the rules below, so they run on `ItemStack` in the game and on plain values
+// in the tests.
+
+/// A nonempty stack.
+pub trait Stack: Clone {
+    fn count(&self) -> u32;
+    /// The same stack with `count` items (`count` is never 0).
+    fn with_count(&self, count: u32) -> Self;
+    /// `getItem() ==`: the same item, whatever its components.
+    fn same_item(&self, other: &Self) -> bool;
+    /// Whether the two merge into one slot: the same item and components (`areItemStackTagsEqual`).
+    fn stacks_with(&self, other: &Self) -> bool;
+    /// `getItemDamageForDisplay`.
+    fn damage(&self) -> u32;
+}
+
+impl Stack for mod_api::ItemStack {
+    fn count(&self) -> u32 {
+        mod_api::ItemStack::count(self)
+    }
+    fn with_count(&self, count: u32) -> Self {
+        let mut s = self.clone();
+        let _ = s.set_count(count);
+        s
+    }
+    fn same_item(&self, other: &Self) -> bool {
+        mod_api::ItemStack::same_item(self, other)
+    }
+    fn stacks_with(&self, other: &Self) -> bool {
+        self.is_stackable_with(other)
+    }
+    fn damage(&self) -> u32 {
+        mod_api::ItemStack::damage(self)
+    }
+}
+
+// ---- `ExtremeCraftingManager.findMatchingRecipe`'s first half: the 1.7 repair rule.
+
+/// `findMatchingRecipe` (ExtremeCraftingManager.java:165-200): when the grid holds exactly two stacks, of the same
+/// item, one item each, and the item `isRepairable` (it has durability: `max_damage > 0`), the result is one of
+/// that item, without its components, at the damage this returns. It is checked before any recipe, and it does
+/// not ask that either stack be damaged. `max_damage(stack)` answers 0 for an item without durability.
+pub fn repair<S: Stack>(grid: &[Option<S>], max_damage: impl Fn(&S) -> u32) -> Option<(&S, u32)> {
+    let mut stacks = grid.iter().flatten();
+    let (a, b) = (stacks.next()?, stacks.next()?);
+    if stacks.next().is_some() || !a.same_item(b) || a.count() != 1 || b.count() != 1 {
+        return None;
+    }
+    let max = max_damage(a);
+    (max > 0).then(|| (a, repaired_damage(max, a.damage(), b.damage())))
+}
+
+/// ExtremeCraftingManager.java:191-199, in Java's `int` arithmetic: the durability left in each plus 5% of the
+/// whole (rounded down), taken from the whole, never below 0.
+pub fn repaired_damage(max: u32, a: u32, b: u32) -> u32 {
+    let max = i64::from(max);
+    let left = (max - i64::from(a)) + (max - i64::from(b)) + max * 5 / 100;
+    (max - left).max(0) as u32
+}
+
+// ---- Moving stacks: `Container.mergeItemStack` and `InventoryPlayer.addItemStackToInventory`.
+
+/// `Container.mergeItemStack(stack, ...)` over `slots`, visiting them in `order`: first it tops up the stacks it
+/// merges with (only when the stack stacks at all, `max > 1`), then the whole rest goes into the first empty slot.
+/// `count` of `stack` moves; the answer is how many did not fit.
+pub fn merge<S: Stack>(slots: &mut [Option<S>], order: &[usize], stack: &S, count: u32, max: u32) -> u32 {
+    let mut left = count;
+    if max > 1 {
+        for &k in order {
+            if left == 0 {
+                break;
+            }
+            if let Some(s) = &mut slots[k]
+                && s.stacks_with(stack)
+            {
+                let sum = s.count() + left;
+                if sum <= max {
+                    *s = s.with_count(sum);
+                    left = 0;
+                } else if s.count() < max {
+                    left -= max - s.count();
+                    *s = s.with_count(max);
+                }
+            }
+        }
+    }
+    if left > 0
+        && let Some(&k) = order.iter().find(|&&k| slots[k].is_none())
+    {
+        slots[k] = Some(stack.with_count(left));
+        left = 0;
+    }
+    left
+}
+
+/// `InventoryPlayer.addItemStackToInventory` (`storePartialItemStack`): the first slot in `order` (the main
+/// inventory, 0 to 35) whose stack it tops up, again and again, then the first empty ones. Returns how many did
+/// not fit.
+pub fn add_to_inventory<S: Stack>(inventory: &mut [Option<S>], order: &[usize], stack: &S, max: u32) -> u32 {
+    let mut left = stack.count();
+    if max > 1 {
+        for &k in order {
+            if left == 0 {
+                return 0;
+            }
+            if let Some(s) = &mut inventory[k]
+                && s.stacks_with(stack)
+                && s.count() < max
+            {
+                let n = left.min(max - s.count());
+                *s = s.with_count(s.count() + n);
+                left -= n;
+            }
+        }
+    }
+    for &k in order {
+        if left == 0 {
+            break;
+        }
+        if inventory[k].is_none() {
+            let n = left.min(max.max(1));
+            inventory[k] = Some(stack.with_count(n));
+            left -= n;
+        }
+    }
+    left
+}
+
+// ---- Taking the result: `SlotCrafting.onPickupFromSlot` and `ContainerExtremeCrafting.transferStackInSlot`.
+
+/// `SlotCrafting.onPickupFromSlot`'s grid half, one craft: each grid stack gives up one item
+/// (`InventoryDireCrafting.decrStackSize`); an item with a container (`getContainerItem`, 26.3's crafting
+/// remainder: a bucket, a bottle) gives it to the player's inventory first, as 1.7's
+/// `doesContainerItemLeaveCraftingGrid` is true for every vanilla item; when the inventory is full it goes back
+/// into its own cell if that cell is now empty, and is dropped otherwise. Returns what is dropped.
+///
+/// `inventory_order` is the main inventory's slots in `addItemStackToInventory`'s order (0 to 35);
+/// `remainder(stack)` is the remainder of `stack` as it was before the take; `max(stack)` its stack limit.
+pub fn use_grid<S: Stack>(
+    grid: &mut [Option<S>],
+    inventory: &mut [Option<S>],
+    inventory_order: &[usize],
+    remainder: &dyn Fn(&S) -> Option<S>,
+    max: &dyn Fn(&S) -> u32,
+) -> Vec<S> {
+    let mut drops = Vec::new();
+    for cell in grid.iter_mut() {
+        let Some(before) = cell.take() else { continue };
+        *cell = (before.count() > 1).then(|| before.with_count(before.count() - 1));
+        let Some(container) = remainder(&before) else { continue };
+        let left = add_to_inventory(inventory, inventory_order, &container, max(&container));
+        if left == 0 {
+            continue;
+        }
+        let container = container.with_count(left);
+        if cell.is_none() {
+            *cell = Some(container);
+        } else {
+            drops.push(container);
+        }
+    }
+    drops
+}
+
+/// What a shift-click on the result did.
+#[derive(Debug, PartialEq)]
+pub struct Crafted<S> {
+    /// How many crafts were taken (each one stack of the result).
+    pub crafts: u32,
+    /// The containers that fitted neither the inventory nor their cell.
+    pub drops: Vec<S>,
+}
+
+/// The most crafts one shift-click makes, a guard against a grid whose remainders feed its recipe forever.
+pub const MAX_CRAFTS: u32 = 4096;
+
+/// `transferStackInSlot(0)` as `slotClick` repeats it (`retrySlotClick` while the result slot holds the same
+/// item): each round merges the result into the player's slots in `merge_order` (ContainerExtremeCrafting.java:99,
+/// slots 82 to 117 backwards), then uses the grid (`onPickupFromSlot`, [`use_grid`]), then the grid's new result
+/// (`find`) goes round again while it is of `first`'s item.
+///
+/// One change from 1.7: a round whose result does not wholly fit is not made. Java merged what fitted, used the
+/// grid, and the result's leftover was overwritten by the next match and lost.
+#[allow(clippy::too_many_arguments)]
+pub fn craft_all<S: Stack>(
+    first: &S,
+    grid: &mut [Option<S>],
+    inventory: &mut [Option<S>],
+    merge_order: &[usize],
+    inventory_order: &[usize],
+    find: &dyn Fn(&[Option<S>]) -> Option<S>,
+    remainder: &dyn Fn(&S) -> Option<S>,
+    max: &dyn Fn(&S) -> u32,
+) -> Crafted<S> {
+    let mut done = Crafted { crafts: 0, drops: Vec::new() };
+    let mut result = first.clone();
+    while done.crafts < MAX_CRAFTS {
+        let mut after = inventory.to_vec();
+        if merge(&mut after, merge_order, &result, result.count(), max(&result)) != 0 {
+            break;
+        }
+        inventory.clone_from_slice(&after);
+        done.drops.extend(use_grid(grid, inventory, inventory_order, remainder, max));
+        done.crafts += 1;
+        match find(grid) {
+            Some(next) if next.same_item(first) => result = next,
+            _ => break,
+        }
+    }
+    done
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,5 +525,196 @@ mod tests {
             n += 1;
         }
         assert!(n >= 18, "only {n} extreme recipes");
+    }
+
+    // ---- The repair rule, merging and taking the result.
+
+    #[derive(Clone, Debug, PartialEq)]
+    struct T {
+        item: &'static str,
+        n: u32,
+        dmg: u32,
+    }
+
+    fn t(item: &'static str, n: u32) -> T {
+        T { item, n, dmg: 0 }
+    }
+
+    impl Stack for T {
+        fn count(&self) -> u32 {
+            self.n
+        }
+        fn with_count(&self, n: u32) -> Self {
+            assert!(n > 0);
+            T { n, ..self.clone() }
+        }
+        fn same_item(&self, o: &Self) -> bool {
+            self.item == o.item
+        }
+        fn stacks_with(&self, o: &Self) -> bool {
+            self.item == o.item && self.dmg == o.dmg
+        }
+        fn damage(&self) -> u32 {
+            self.dmg
+        }
+    }
+
+    fn worn(item: &'static str, dmg: u32) -> T {
+        T { item, n: 1, dmg }
+    }
+
+    fn durability(s: &T) -> u32 {
+        match s.item {
+            "pick" => 250,
+            "sword" => 1561,
+            _ => 0,
+        }
+    }
+
+    fn cells(list: &[(usize, T)]) -> Vec<Option<T>> {
+        let mut g = vec![None; CELLS];
+        for (i, s) in list {
+            g[*i] = Some(s.clone());
+        }
+        g
+    }
+
+    #[test]
+    fn repair_sums_durability_plus_five_percent() {
+        // 250 max: 100 + 50 left, + 12 (250 * 5 / 100) = 162 left, so damage 88.
+        let g = cells(&[(3, worn("pick", 150)), (70, worn("pick", 200))]);
+        let (s, dmg) = repair(&g, durability).unwrap();
+        assert_eq!((s.item, dmg), ("pick", 88));
+        // More than whole: damage 0, never below.
+        assert_eq!(repaired_damage(250, 10, 20), 0);
+        // 1561 * 5 / 100 = 78 (Java int division).
+        assert_eq!(repaired_damage(1561, 1000, 1000), 1561 - (561 + 561 + 78));
+        // Two undamaged ones still combine (Java asks no damage).
+        let g = cells(&[(0, worn("pick", 0)), (1, worn("pick", 0))]);
+        assert_eq!(repair(&g, durability).map(|(_, d)| d), Some(0));
+    }
+
+    #[test]
+    fn repair_needs_exactly_two_single_damageable_stacks_of_one_item() {
+        let p = worn("pick", 100);
+        // One, or three.
+        assert!(repair(&cells(&[(0, p.clone())]), durability).is_none());
+        assert!(repair(&cells(&[(0, p.clone()), (1, p.clone()), (2, p.clone())]), durability).is_none());
+        // Different items.
+        assert!(repair(&cells(&[(0, p.clone()), (1, worn("sword", 5))]), durability).is_none());
+        // A stack of two.
+        assert!(repair(&cells(&[(0, p.clone()), (1, T { n: 2, ..p.clone() })]), durability).is_none());
+        // No durability.
+        assert!(repair(&cells(&[(0, t("stick", 1)), (1, t("stick", 1))]), durability).is_none());
+    }
+
+    #[test]
+    fn merge_tops_up_in_order_then_fills_one_empty_slot() {
+        let mut slots = vec![Some(t("a", 60)), None, Some(t("a", 10)), Some(t("b", 1)), None];
+        // Forward: 4 into slot 0, then 6 into slot 2.
+        assert_eq!(merge(&mut slots, &[0, 1, 2, 3, 4], &t("a", 10), 10, 64), 0);
+        assert_eq!(slots[0], Some(t("a", 64)));
+        assert_eq!(slots[2], Some(t("a", 16)));
+        assert_eq!(slots[1], None);
+        // Backwards with nothing to top up: the last empty slot first.
+        let mut slots = vec![None, Some(t("b", 1)), None];
+        assert_eq!(merge(&mut slots, &[2, 1, 0], &t("a", 5), 5, 64), 0);
+        assert_eq!(slots, vec![None, Some(t("b", 1)), Some(t("a", 5))]);
+        // An unstackable item never tops up.
+        let mut slots = vec![Some(worn("pick", 0)), None];
+        assert_eq!(merge(&mut slots, &[0, 1], &worn("pick", 0), 1, 1), 0);
+        assert_eq!(slots[1], Some(worn("pick", 0)));
+        // Nowhere to go.
+        let mut slots = vec![Some(t("b", 1))];
+        assert_eq!(merge(&mut slots, &[0], &t("a", 5), 5, 64), 5);
+    }
+
+    #[test]
+    fn add_to_inventory_tops_up_first_then_empties() {
+        let mut inv = vec![None, Some(t("bucket", 15)), Some(t("bucket", 16))];
+        assert_eq!(add_to_inventory(&mut inv, &[0, 1, 2], &t("bucket", 1), 16), 0);
+        assert_eq!(inv, vec![None, Some(t("bucket", 16)), Some(t("bucket", 16))]);
+        assert_eq!(add_to_inventory(&mut inv, &[0, 1, 2], &t("bucket", 1), 16), 0);
+        assert_eq!(inv[0], Some(t("bucket", 1)));
+        let mut full = vec![Some(t("x", 64))];
+        assert_eq!(add_to_inventory(&mut full, &[0], &t("bucket", 1), 16), 1);
+    }
+
+    fn bucket(s: &T) -> Option<T> {
+        matches!(s.item, "milk_bucket" | "water_bucket").then(|| t("bucket", 1))
+    }
+
+    fn max64(s: &T) -> u32 {
+        if s.item == "bucket" || s.item.ends_with("_bucket") { 16 } else { 64 }
+    }
+
+    #[test]
+    fn taking_the_result_uses_one_of_each_and_sends_containers_to_the_inventory() {
+        let mut grid = cells(&[(0, t("milk_bucket", 1)), (1, t("sugar", 3)), (2, t("water_bucket", 1))]);
+        let mut inv = vec![None, None];
+        let drops = use_grid(&mut grid, &mut inv, &[0, 1], &bucket, &max64);
+        assert!(drops.is_empty());
+        assert_eq!(&grid[..3], &[None, Some(t("sugar", 2)), None]);
+        assert_eq!(inv, vec![Some(t("bucket", 2)), None]);
+    }
+
+    #[test]
+    fn a_container_with_no_room_stays_in_its_emptied_cell_or_drops() {
+        // Inventory full: the first bucket goes back to its (now empty) cell.
+        let mut grid = cells(&[(0, t("milk_bucket", 1)), (1, t("milk_bucket", 2))]);
+        let mut inv = vec![Some(t("dirt", 64))];
+        let drops = use_grid(&mut grid, &mut inv, &[0], &bucket, &max64);
+        assert_eq!(grid[0], Some(t("bucket", 1)));
+        // The second cell still holds a milk bucket, so its bucket drops.
+        assert_eq!(grid[1], Some(t("milk_bucket", 1)));
+        assert_eq!(drops, vec![t("bucket", 1)]);
+    }
+
+    /// A one-ingredient recipe: one "ingot" anywhere gives 9 "nugget"s; a milk bucket gives a "cake".
+    fn find_simple(grid: &[Option<T>]) -> Option<T> {
+        let mut it = grid.iter().flatten();
+        let first = it.next()?;
+        if it.next().is_some() {
+            return None;
+        }
+        match first.item {
+            "ingot" => Some(t("nugget", 9)),
+            "milk_bucket" => Some(t("cake", 1)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn shift_click_crafts_while_the_result_fits() {
+        let mut grid = cells(&[(40, t("ingot", 5))]);
+        let mut inv = vec![None, None];
+        let done = craft_all(&t("nugget", 9), &mut grid, &mut inv, &[1, 0], &[0, 1], &find_simple, &bucket, &max64);
+        assert_eq!(done.crafts, 5);
+        assert_eq!(grid[40], None);
+        // Backwards: the last slot takes the first craft, then is topped up.
+        assert_eq!(inv, vec![None, Some(t("nugget", 45))]);
+        // 64 + 64 nuggets hold 14 crafts (126), not 15.
+        let mut grid = cells(&[(40, t("ingot", 64))]);
+        let mut inv = vec![None, None];
+        let done = craft_all(&t("nugget", 9), &mut grid, &mut inv, &[1, 0], &[0, 1], &find_simple, &bucket, &max64);
+        assert_eq!(done.crafts, 14);
+        assert_eq!(grid[40], Some(t("ingot", 50)));
+        assert_eq!(inv, vec![Some(t("nugget", 62)), Some(t("nugget", 64))]);
+    }
+
+    #[test]
+    fn shift_click_stops_when_nothing_fits_or_the_result_changes() {
+        let mut grid = cells(&[(0, t("ingot", 3))]);
+        let mut inv = vec![Some(t("dirt", 1))];
+        let done = craft_all(&t("nugget", 9), &mut grid, &mut inv, &[0], &[0], &find_simple, &bucket, &max64);
+        assert_eq!(done.crafts, 0);
+        assert_eq!(grid[0], Some(t("ingot", 3)));
+        // Milk bucket -> cake; its bucket goes to the inventory; the grid is then empty, so it stops.
+        let mut grid = cells(&[(0, t("milk_bucket", 1))]);
+        let mut inv = vec![None, None];
+        let done = craft_all(&t("cake", 1), &mut grid, &mut inv, &[1, 0], &[0, 1], &find_simple, &bucket, &max64);
+        assert_eq!(done.crafts, 1);
+        assert_eq!(inv, vec![Some(t("bucket", 1)), Some(t("cake", 1))]);
+        assert_eq!(grid[0], None);
     }
 }
