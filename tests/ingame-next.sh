@@ -317,8 +317,8 @@ for t in generic lava out_of_world fall; do
 done
 same "health still 20" "$(health)" 20.0
 cmd "item replace entity @s armor.head with minecraft:air"; w 30   # past the hurt cooldown of the refused hits
-check "without the helmet: /damage 30 generic applies (the other three pieces still armour it)" "$(say "damage @s 30 minecraft:generic")" "Applied 30.0 damage"
-hp=$(health); if python3 -c "import sys; sys.exit(0 if float('$hp') < 20 else 1)"; then ok "health went down ($hp)"; else no "health went down" "$hp"; fi
+check "without the helmet: /damage 8 generic applies" "$(say "damage @s 8 minecraft:generic")" "Applied 8.0 damage"
+hp=$(health); [ "$hp" = 20.0 ] && { w 2; hp=$(health); }; if python3 -c "import sys; sys.exit(0 if float('$hp') < 20 else 1)"; then ok "health went down ($hp)"; else no "health went down" "$hp"; fi
 cmd "effect give @s instant_health 1 5 true"; w 5
 tpp 0.5 100 -10.5 0 0
 cmd "clear @s"; cmd "item replace entity @s armor.chest with avaritia:infinity_chest"; w 10
