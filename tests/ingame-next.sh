@@ -46,6 +46,14 @@ cmd(){ c command "$*" >/dev/null; }
 say(){ c command "$*"; }
 txt(){ c command "$*" | python3 -c 'import json, sys; print("\n".join(json.load(sys.stdin).get("chat", [])))'; } # the reply's text
 w(){ c --timeout 900 wait "$1" >/dev/null; } # a sprint can take longer than the usual 90 s
+# /tick sprint N, then wait for the game log's "Sprint completed" (sunrise-ctl's wait counts client ticks, which
+# don't sprint).
+sprint(){
+  local before; before=$(grep -c "Sprint completed" "$GAMELOG")
+  cmd "tick sprint $1"
+  for _ in $(seq 1 300); do [ "$(grep -c "Sprint completed" "$GAMELOG")" -gt "$before" ] && break; sleep 1; done
+  w 5
+}
 tick_now(){ c wait 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["ticks"])'; }
 hand(){ cmd "item replace entity @s weapon.mainhand with $1 ${2:-1}"; w 3; c select 1 >/dev/null; }
 tpp(){ cmd "tp @s $*"; w 3; } # /tp: sunrise-ctl's own tp moves only a creative player
@@ -120,7 +128,7 @@ p1=$(say "data get block $N Progress" | python3 -c 'import json, sys; print(json
 p2=$(say "data get block $N Progress" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("result") or 0)')
 if [ "$p2" -gt "$p1" ]; then ok "its Progress counts up ($p1 -> $p2 over 20 ticks)"; else no "its Progress counts up" "$p1 -> $p2"; fi
 cmd "setblock 0 99 0 minecraft:hopper"; cmd "data merge block $N {Progress:0}"; w 2
-cmd "tick sprint 7200"; w 7250   # wait counts game ticks: it returns once the sprint has run
+sprint 7200
 check "after 7200 sprinted ticks the hopper below holds one Neutron Pile" "$(txt "data get block 0 99 0 Items")" 'count: 1, Slot: 0b, id: "avaritia:neutron_pile"'
 p3=$(say "data get block $N Progress" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("result") or 0)')
 if [ "$p3" -lt 7111 ] && [ "$p3" -lt 400 ]; then ok "the count restarted after the pile (Progress $p3)"; else no "the count restarted after the pile" "Progress $p3"; fi
@@ -172,9 +180,9 @@ check "one stack of stone came out" "$o" 'count: 64, Slot: 1b, id: "minecraft:st
 check "the cluster keeps the rest (43)" "$o" "total: 43"
 w 40
 same "the output still full: nothing more taken, 64 + 43 = 107 kept" "$(txt "data get block $O Items" | grep -o 'total: 43\|count: 64, Slot: 1b' | xargs)" "total: 43 count: 64, Slot: 1b"
-cmd "setblock 6 99 0 minecraft:hopper"; cmd "tick sprint 1200"; w 1250
+cmd "setblock 6 99 0 minecraft:hopper"; sprint 1200
 h=$(txt "data get block 6 99 0 Items")
-same "the hopper took all 100 stone and 7 diamonds" "$(echo "$h" | grep -o 'count: [0-9]*, Slot: [0-9]b, id: \\"minecraft:[a-z]*' | sed 's/.*count: \([0-9]*\).*minecraft:\(.*\)/\2 \1/' | sort | awk '{n[$1]+=$2} END {for (k in n) printf "%s=%s ", k, n[k]}' | xargs)" "diamond=7 stone=100"
+same "the hopper took all 100 stone and 7 diamonds" "$(echo "$h" | grep -o 'count: [0-9]*, Slot: [0-9]b, id: "minecraft:[a-z]*' | sed 's/.*count: \([0-9]*\).*minecraft:\(.*\)/\2 \1/' | sort | awk '{n[$1]+=$2} END {for (k in n) printf "%s=%s ", k, n[k]}' | xargs)" "diamond=7 stone=100"
 nocheck "the opener is empty (the used-up cluster went)" "$(txt "data get block $O")" "Items:"
 
 echo "== World Breaker, hammer mode, in survival: 16 x 15 x 16 from a side face, drops as one cluster"
@@ -309,7 +317,7 @@ for t in generic lava out_of_world fall; do
 done
 same "health still 20" "$(health)" 20.0
 cmd "item replace entity @s armor.head with minecraft:air"; w 30   # past the hurt cooldown of the refused hits
-check "without the helmet: /damage 5 generic applies" "$(say "damage @s 5 minecraft:generic")" "Applied 5.0 damage"
+check "without the helmet: /damage 30 generic applies (the other three pieces still armour it)" "$(say "damage @s 30 minecraft:generic")" "Applied 30.0 damage"
 hp=$(health); if python3 -c "import sys; sys.exit(0 if float('$hp') < 20 else 1)"; then ok "health went down ($hp)"; else no "health went down" "$hp"; fi
 cmd "effect give @s instant_health 1 5 true"; w 5
 tpp 0.5 100 -10.5 0 0
@@ -387,7 +395,7 @@ w 60
 same "the ingot is still there after 60 ticks in lava" "$(count '@e[type=item,tag=imm]')" 1
 same "the diamond in lava burned" "$(count '@e[type=item,tag=ctl]')" 0
 check "the ingot's Age is the never-despawn sentinel" "$(txt 'data get entity @e[type=item,tag=imm,limit=1] Age')" "-32768s"
-cmd "tick sprint 6100"; w 6150
+sprint 6100
 same "after 6100 more ticks the ingot is still there" "$(count '@e[type=item,tag=imm]')" 1
 same "an ordinary diamond on the ground despawned" "$(count '@e[type=item,tag=old]')" 0
 
