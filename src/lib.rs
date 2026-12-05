@@ -234,7 +234,10 @@ impl Hooks for Mod {
                 gear::tools::cache_items(&*h);
                 gear::armor::server_tick(h, event.player);
             }
-            HostSide::Client(h) => gear::armor::client_tick(h, event.player),
+            HostSide::Client(h) => {
+                gear::armor::client_tick(&mut *h, event.player);
+                gaping_void::client_tick(h, event.player);
+            }
         }
     }
 

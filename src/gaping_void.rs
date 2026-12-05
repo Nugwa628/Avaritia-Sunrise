@@ -3,6 +3,7 @@ use mod_api::*;
 use std::cell::Cell;
 use std::f64::consts::TAU;
 use std::ops::ControlFlow;
+use std::sync::{Mutex, OnceLock};
 
 pub(crate) const PEARL: &str = "avaritia:endest_pearl";
 pub(crate) const VOID: &str = "avaritia:gaping_void";
@@ -10,6 +11,13 @@ const LIFETIME: i32 = 186;
 const COLLAPSE: f64 = 0.95;
 const PULL_RANGE: f64 = 20.0;
 const BLAST_RADIUS: f32 = 6.0;
+/// `EntityGapingVoid.onUpdate`'s portal particles a tick.
+const ORBIT_PARTICLES: usize = 50;
+/// How far from the player the client draws a void's particles: the 32 blocks the server's particle packets reached.
+const PARTICLE_RANGE: f64 = 32.0;
+
+/// The age attachment and the portal particle, for the client's own particles.
+static CLIENT: OnceLock<(AttachmentKey<i32>, ParticleOptions)> = OnceLock::new();
 
 pub(crate) fn register(r: &mut dyn Registrar) -> AttachmentKey<i32> {
     r.declare_general_entity(
@@ -41,12 +49,10 @@ pub(crate) fn register(r: &mut dyn Registrar) -> AttachmentKey<i32> {
         )
         .expect("register Gaping Void age");
     let portal = ParticleOptions::simple(r.particle_key("minecraft:portal"));
+    let _ = CLIENT.set((age.clone(), portal));
     r.entity_part(
         VOID,
-        GapingVoid {
-            age: age.clone(),
-            portal,
-        },
+        GapingVoid { age: age.clone() },
     );
     age
 }
@@ -92,7 +98,6 @@ pub(crate) fn impact(
 
 struct GapingVoid {
     age: AttachmentKey<i32>,
-    portal: ParticleOptions,
 }
 
 #[mod_api::sunrise_part]
@@ -136,8 +141,8 @@ impl EntityPart for GapingVoid {
             return;
         }
 
+        // The orbit's portal particles are the client's own (`client_tick`), from the synced age.
         let radius = void_scale(f64::from(age)) * 0.5;
-        portal_particles(host, level, center, radius - 0.2, &self.portal);
         pull_entities(host, level, entity, center, radius);
         if cfg.endest_griefing && breaks_blocks {
             break_blocks(
@@ -344,37 +349,62 @@ pub(crate) fn filter_collapse(host: &mut dyn ServerHost, event: &mut ExplosionDe
     });
 }
 
-fn portal_particles(
-    host: &mut dyn ServerHost,
-    level: LevelRef,
-    center: [f64; 3],
-    size: f64,
-    portal: &ParticleOptions,
-) {
-    let Some(offsets) = level.with_random(host, |rng| {
-        std::array::from_fn::<_, 50, _>(|_| {
-            // The original passes these angles straight to Vec3's radian rotations.
-            let (sin_y, cos_y) = (rng.next_float() * 180.0).sin_cos();
-            let (sin_x, cos_x) = (rng.next_float() * 360.0).sin_cos();
-            [
-                f64::from(sin_y),
-                f64::from(cos_y * sin_x),
-                f64::from(cos_y * cos_x),
-            ]
-            .map(|p| p * size)
-        })
-    }) else {
+/// One orbit particle from two random floats in `0..1`: a point on the sphere of radius `size` and its direction out
+/// from the centre. The original passes the angles (0..180 and 0..360) straight to Vec3's radian rotations.
+fn orbit_particle(a: f32, b: f32, size: f64) -> ([f64; 3], [f64; 3]) {
+    let (sin_y, cos_y) = (a * 180.0).sin_cos();
+    let (sin_x, cos_x) = (b * 360.0).sin_cos();
+    let unit = [f64::from(sin_y), f64::from(cos_y * sin_x), f64::from(cos_y * cos_x)];
+    let offset = unit.map(|p| p * size);
+    let distance = length(offset);
+    let direction = if distance < 1e-4 { [0.0; 3] } else { offset.map(|p| p / distance) };
+    (offset, direction)
+}
+
+/// The client's random for the orbit (xorshift; the look is all that depends on it).
+static ORBIT_RANDOM: Mutex<u64> = Mutex::new(0x9E37_79B9_7F4A_7C15);
+
+fn next_float(state: &mut u64) -> f32 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    (*state >> 40) as f32 / (1u64 << 24) as f32
+}
+
+/// The local player's client tick: each Gaping Void within 32 blocks gets its 50 portal particles on the sphere of
+/// its current size, as the server's `ServerLevel.sendParticles` with count 0 had them (velocity = direction × 4.5).
+/// Java spawned them on the client too (`worldObj.spawnParticle`); nothing goes over the network.
+pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
+    if host.local_player().is_none_or(|p| p.uuid() != player.uuid()) {
         return;
-    };
-    for offset in offsets {
-        let at = std::array::from_fn(|axis| center[axis] + offset[axis]);
-        let distance = length(offset);
-        let direction = if distance < 1e-4 {
-            [0.0; 3]
-        } else {
-            offset.map(|p| p / distance)
-        };
-        level.send_particles(host, portal, None, at, direction, 4.5, 0);
+    }
+    let Some((age_key, portal)) = CLIENT.get() else { return };
+    let h: &dyn Host = &*host;
+    let (Some(level), Some(at)) = (player.level(h), player.entity().position(h)) else { return };
+    let mut voids = Vec::new();
+    let _ = level.visit_entities_in(
+        h,
+        at.map(|p| p - PARTICLE_RANGE),
+        at.map(|p| p + PARTICLE_RANGE),
+        &mut |entity| {
+            if entity.kind(h).and_then(|k| k.id(h)).is_some_and(|id| id == VOID) {
+                voids.push(entity);
+            }
+            ControlFlow::Continue(())
+        },
+    );
+    for void in voids {
+        let Some(center) = void.position(&*host) else { continue };
+        let host_any: &mut dyn Host = &mut *host;
+        let Ok(age) = age_key.get(host_any, Holder::Entity(void.id()), |age| *age) else { continue };
+        let size = void_scale(f64::from(age)) * 0.5 - 0.2;
+        let mut rng = ORBIT_RANDOM.lock().unwrap_or_else(|e| e.into_inner());
+        for _ in 0..ORBIT_PARTICLES {
+            let (a, b) = (next_float(&mut rng), next_float(&mut rng));
+            let (offset, direction) = orbit_particle(a, b, size);
+            let pos = std::array::from_fn(|axis| center[axis] + offset[axis]);
+            let _ = host.add_particle(portal, pos, direction.map(|d| d * 4.5));
+        }
     }
 }
 
@@ -492,6 +522,20 @@ impl EntityRenderer for Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn orbit_particles_lie_on_the_sphere_and_point_out() {
+        let mut state = 1u64;
+        for _ in 0..200 {
+            let (a, b) = (next_float(&mut state), next_float(&mut state));
+            assert!((0.0..1.0).contains(&a) && (0.0..1.0).contains(&b));
+            let (offset, direction) = orbit_particle(a, b, 2.5);
+            assert!((length(offset) - 2.5).abs() < 1e-5);
+            assert!((length(direction) - 1.0).abs() < 1e-5);
+        }
+        let (offset, direction) = orbit_particle(0.3, 0.7, 0.0);
+        assert_eq!((offset, direction), ([0.0; 3], [0.0; 3]));
+    }
 
     #[test]
     fn void_grows_and_collapses_at_the_java_ages() {
