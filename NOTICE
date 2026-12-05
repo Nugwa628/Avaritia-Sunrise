@@ -1,0 +1,16 @@
+Avaritia for Sunrise is a port of Avaritia by SpitefulFox and TTFTCUTS, from GT: New Horizons' 1.7.10 fork
+(https://github.com/GTNewHorizons/Avaritia, tag 1.100, commit 8e87ad1e4d2bf6de7e5c55a196419524bdf8b8ee),
+maintained by the GTNewHorizons contributors. Original credits: Vazkii, Greg, brandon3055, vswe, Algorithm.
+It is released under the MIT licence (see LICENSE), as the original is.
+
+Sunrise port: nugwa. The Rust code is a rewrite on Sunrise's mod API, written against the original's Java
+sources. The textures, the sound and the language files are the original mod's (SpitefulFox and contributors,
+MIT), unchanged apart from format: the language files are converted to 26.3's JSON keys, and animated textures
+keep their .mcmeta files.
+
+The cosmic ("universium") shader is not in this alpha. When it is ported (alpha.4) it derives from GTNHLib
+(https://github.com/GTNewHorizons/GTNHLib, tag 0.11.58, commit a90503090dc93af9d0c5c58cb0d20c611c815a18,
+assets/gtnhlib/shaders/avaritia/universium.{vert,frag}), which is licensed under the GNU Lesser General Public
+License, version 3 (see LICENSE-LGPL-3.0). That shader file keeps the LGPL-3.0; the rest of the mod stays MIT.
+
+Copyright (c) 2015-2018 Spiteful Fox. Port copyright (c) 2026 nugwa.

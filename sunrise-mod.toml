@@ -1,0 +1,13 @@
+id = "avaritia"
+name = "Avaritia"
+version = "1.100.0-alpha.1"
+description = "End-game crafting: the 9x9 Extreme Crafting Table, neutronium, singularities, the Infinity Catalyst and Infinity gear. A port of GT: New Horizons' Avaritia 1.100 (SpitefulFox, MIT) to Sunrise."
+authors = ["Sunrise port: nugwa", "SpitefulFox", "TTFTCUTS", "GTNewHorizons"]
+side = "both"
+license = "MIT"
+credits = "Sunrise port of Avaritia by SpitefulFox and TTFTCUTS (credits: Vazkii, Greg, brandon3055, vswe, Algorithm), maintained for 1.7.10 by GT: New Horizons (github.com/GTNewHorizons/Avaritia). MIT licensed. The cosmic shader (from alpha.4) derives from GTNHLib, LGPL-3.0."
+
+[native]
+game = "26.3"
+# Pinned to Sunrise Dev 2026-12-02 (814d486).
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"

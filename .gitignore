@@ -1,0 +1,9 @@
+/target/
+/.sunrise*/
+*.smod
+*.page.tar
+# Local clones and downloads used for reference; see ref/README.md.
+/ref/*
+!/ref/README.md
+/downloads/
+__pycache__/
