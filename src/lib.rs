@@ -65,7 +65,6 @@ impl Hooks for Mod {
         r.block_entity_part(&kind, DireTable).expect("avaritia:dire_crafting is a native block entity type");
         let block = r.block_key(dire::BLOCK);
         r.block_container(&block, dire::container());
-        r.block_part(block, DireTable);
         r.menu_part(dire::MENU, DireTable);
         let _ = r.register_menu_screen(dire::MENU, Arc::new(screen::create));
 

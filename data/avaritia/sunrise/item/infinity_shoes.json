@@ -12,7 +12,6 @@
         "slot": "feet"
       }
     ],
-    "minecraft:unbreakable": {},
     "!minecraft:max_damage": {},
     "!minecraft:damage": {}
   }

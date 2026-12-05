@@ -120,13 +120,12 @@ def armor(points, slot):
             {"type": "minecraft:armor", "id": f"avaritia:armor.{slot}", "amount": float(points),
              "operation": "add_value", "slot": slot}
         ],
-        "minecraft:unbreakable": {},
         "!minecraft:max_damage": {},
         "!minecraft:damage": {},
     }
 
 
-TOOL = {"minecraft:unbreakable": {}, "!minecraft:max_damage": {}, "!minecraft:damage": {}}
+TOOL = {"!minecraft:max_damage": {}, "!minecraft:damage": {}}
 
 # The other items (LudicrousItems.grind): (26.3 id, 1.7 registry name, 1.7 unlocalized key, template, rarity,
 # max stack, texture, extra components). Their behaviour (tools, armour, pearl, clusters) comes in later alphas;
