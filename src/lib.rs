@@ -8,7 +8,8 @@
 //! - `screen.rs`: `GUIExtremeCrafting`;
 //! - `machines.rs`: the machine blocks' facing (their work comes with alpha.2);
 //! - `items.rs`: the resources' tooltips;
-//! - `config.rs`: `Config`, as `config/avaritia.toml`.
+//! - `config.rs`: `Config`, as `config/avaritia.toml`;
+//! - `gear/`: alpha.3, the Infinity tools and armour (`items/tools`, `ItemArmorInfinity`, `LudicrousEvents`).
 //!
 //! Recipe types: `avaritia:extreme_crafting` (serializers `avaritia:extreme_shaped`, `avaritia:extreme_shapeless`)
 //! and `avaritia:compressor` (serializer `avaritia:compressor`, used by the Neutronium Compressor in alpha.2).
@@ -16,6 +17,7 @@
 mod config;
 mod crafting;
 mod dire;
+mod gear;
 mod items;
 mod machines;
 mod screen;
@@ -72,10 +74,78 @@ impl Hooks for Mod {
             let key = r.block_key(id);
             r.block_part(key, Machine);
         }
+
+        gear::register(r);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
         items::tooltip(host, event);
+    }
+
+    // ---- alpha.3: the Infinity gear (`gear/`)
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        gear::tools::break_block(host, event)
+    }
+
+    fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
+        gear::tools::block_drops(level, event)
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(h) = host {
+            gear::tools::level_tick(h, event.level);
+        }
+    }
+
+    fn player_break_speed(&self, host: HostSide, event: &mut PlayerBreakSpeedEvent) -> Flow {
+        match host {
+            HostSide::Server(h) => gear::tools::break_speed(&*h, event),
+            HostSide::Client(h) => gear::tools::break_speed(&*h, event),
+        }
+        Flow::Continue
+    }
+
+    fn player_harvest_check(&self, host: HostSide, event: &mut PlayerHarvestCheckEvent) {
+        match host {
+            HostSide::Server(h) => gear::tools::harvest_check(&*h, event),
+            HostSide::Client(h) => gear::tools::harvest_check(&*h, event),
+        }
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        gear::tools::left_click_block(host, event)
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
+        gear::sword::living_drops(host, event);
+        Flow::Continue
+    }
+
+    fn living_incoming_damage(&self, _level: &mut dyn HitHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+        gear::armor::incoming_damage(event)
+    }
+
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        gear::armor::living_death(host, event)
+    }
+
+    fn living_entity_use_item_stop(&self, _host: HostSide, event: &mut LivingEntityUseItemStopEvent<'_>) -> Flow {
+        gear::bow::use_item_stop(event)
+    }
+
+    fn player_tick_pre(&self, host: HostSide, event: &mut PlayerTickPreEvent) {
+        match host {
+            HostSide::Server(h) => {
+                gear::tools::cache_items(&*h);
+                gear::armor::server_tick(h, event.player);
+            }
+            HostSide::Client(h) => gear::armor::client_tick(h, event.player),
+        }
+    }
+
+    fn movement_input_update(&self, _host: &dyn ClientHost, event: &mut MovementInputUpdateEvent<'_>) {
+        gear::armor::movement_input(event);
     }
 }
 
