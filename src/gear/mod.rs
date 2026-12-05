@@ -106,6 +106,7 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     };
     let (pickaxe, shovel, axe, sword, bow) = (keys.pickaxe, keys.shovel, keys.axe, keys.sword, keys.bow);
     let _ = KEYS.set(keys);
+    armor::register(r);
     r.item_part(pickaxe, tools::Pickaxe);
     r.item_part(shovel, tools::Shovel);
     r.item_part(axe, tools::Axe);

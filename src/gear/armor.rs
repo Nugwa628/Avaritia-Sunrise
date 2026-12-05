@@ -13,8 +13,9 @@
 use super::{blocking_with_sword, is_infinite, is_infinity_damage, keys, worn_item};
 use crate::config;
 use mod_api::*;
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
+use std::sync::{Mutex, OnceLock};
 
 /// `BASE_FLY_SPEED + BASE_FLY_SPEED * LEGACY_FLIGHT_SPEED_BONUS`.
 const FLY_SPEED: f32 = 0.1;
@@ -42,6 +43,71 @@ static WORN: Mutex<Option<HashMap<u32, Worn>>> = Mutex::new(None);
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether a player is flying, synced from the server to that player and the clients tracking them: a client reads
+/// only its own player's abilities, and the wings of the other players need it.
+static FLYING_KEY: OnceLock<AttachmentKey<bool>> = OnceLock::new();
+/// The clients' copy for the render modifier (which has no `&mut` host to read attachments): the players near the
+/// local player whose synced flag says flying, refreshed each local tick.
+static FLYING_NEAR: Mutex<Option<HashSet<u128>>> = Mutex::new(None);
+/// How far from the local player other players' flight is read.
+const FLYING_RANGE: f64 = 64.0;
+
+fn encode_flag(v: &bool, _: &CodecContext) -> Result<Option<Compound>, AttachmentError> {
+    Ok(Some(Compound::from([("flying".into(), Tag::Byte(i8::from(*v)))])))
+}
+
+fn decode_flag(tag: &Compound, _: &CodecContext) -> Result<bool, AttachmentError> {
+    Ok(matches!(tag.get(&"flying".into()), Some(Tag::Byte(1))))
+}
+
+pub(crate) fn register(r: &mut dyn Registrar) {
+    let key = r
+        .register_attachment_type(
+            AttachmentDescriptor::new("avaritia:flying", || false)
+                .sync(AttachmentSyncCodec::new(|v, cx, _| encode_flag(v, cx), decode_flag)),
+        )
+        .expect("register avaritia:flying");
+    let _ = FLYING_KEY.set(key);
+}
+
+/// The server's copy of the flag: written only when it changes, so a sync goes out only then.
+fn sync_flying(host: &mut dyn ServerHost, player: PlayerRef) {
+    let Some(key) = FLYING_KEY.get() else { return };
+    let flying = player.abilities(&*host).is_some_and(|a| a.flying);
+    let holder = Holder::Player(player.uuid());
+    let host: &mut dyn Host = host;
+    if key.get_existing(host, holder, |v| v.copied().unwrap_or(false)).ok() != Some(flying) {
+        let _ = key.set(host, holder, flying);
+    }
+}
+
+/// The local client's tick: which players near it fly, by their synced flag.
+pub(crate) fn refresh_flying_near(host: &mut dyn ClientHost, player: PlayerRef) {
+    let Some(key) = FLYING_KEY.get() else { return };
+    let h: &dyn Host = &*host;
+    let (Some(level), Some(at)) = (player.level(h), player.entity().position(h)) else { return };
+    let mut near = Vec::new();
+    let _ = level.visit_entities_in(h, at.map(|p| p - FLYING_RANGE), at.map(|p| p + FLYING_RANGE), &mut |e| {
+        if let Some(p) = h.living(e).and_then(|l| l.player(h))
+            && p.uuid() != player.uuid()
+        {
+            near.push(p.uuid());
+        }
+        ControlFlow::Continue(())
+    });
+    let host: &mut dyn Host = host;
+    let flying: HashSet<u128> = near
+        .into_iter()
+        .filter(|&uuid| key.get_existing(host, Holder::Player(uuid), |v| v.copied().unwrap_or(false)).unwrap_or(false))
+        .collect();
+    *lock(&FLYING_NEAR) = Some(flying);
+}
+
+/// Whether another player (not the local one) flies, as last synced.
+pub(crate) fn remote_flying(uuid: u128) -> bool {
+    lock(&FLYING_NEAR).as_ref().is_some_and(|s| s.contains(&uuid))
 }
 
 /// The server half of the player tick: each piece's effects, flight, step height, the damage hooks' copy.
@@ -75,6 +141,7 @@ pub(crate) fn server_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     }
     update_flight(host, player, chest);
     update_step(host, player, feet);
+    sync_flying(host, player);
 }
 
 /// `handleHelmetTick`: night vision 419 ticks (ambient), air 300, `addStats(20, 20F)`.

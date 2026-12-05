@@ -236,6 +236,9 @@ impl Hooks for Mod {
             }
             HostSide::Client(h) => {
                 gear::armor::client_tick(&mut *h, event.player);
+                if h.local_player().is_some_and(|p| p.uuid() == event.player.uuid()) {
+                    gear::armor::refresh_flying_near(&mut *h, event.player);
+                }
                 gaping_void::client_tick(h, event.player);
             }
         }
