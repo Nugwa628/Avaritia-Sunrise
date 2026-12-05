@@ -127,13 +127,23 @@ pub(crate) fn merge(donor: &mut Contents, recipient: &mut Contents) -> bool {
     true
 }
 
-/// `TileMatterClusterOpener.updateEntity`'s step: the first kind comes out. Java hands out the whole count as one
-/// oversized stack; 26.3 slots refuse counts above the item's maximum, so at most `max_of(kind)` comes out and the
-/// rest stays in the cluster for the next step. Returns the kind and the count taken; `cluster` keeps the rest
-/// (empty: the cluster is used up).
-pub(crate) fn take_first(cluster: &mut Contents, max_of: impl Fn(&Compound) -> i32) -> Option<(Compound, i32)> {
-    let (item, count) = cluster.entries.first().cloned()?;
-    let n = count.min(max_of(&item).max(1));
+/// `TileMatterClusterOpener.updateEntity`'s step. `limit_of` resolves a kind to the most of it one stack holds, or
+/// `None` for an item that no longer exists (a removed mod): Java's `getClusterData` skips those, and its
+/// `setClusterData` then writes the cluster back without them, so they are dropped here too, once a kind that
+/// resolves comes out. With none that resolves, nothing comes out and the cluster is left as it was.
+///
+/// Java hands out the whole count as one oversized stack; 26.3 slots refuse counts above the stack's maximum, so
+/// at most that much comes out and the rest stays in the cluster for the next step. Returns the kind and the count
+/// taken; `cluster` keeps the rest (empty: the cluster is used up).
+pub(crate) fn take_first(cluster: &mut Contents, limit_of: impl Fn(&Compound) -> Option<i32>) -> Option<(Compound, i32)> {
+    let resolved: Vec<(Compound, i32, i32)> = cluster
+        .entries
+        .iter()
+        .filter_map(|(item, count)| Some((item.clone(), *count, limit_of(item)?)))
+        .collect();
+    let (item, count, limit) = resolved.first().cloned()?;
+    cluster.entries = resolved.into_iter().map(|(item, count, _)| (item, count)).collect();
+    let n = count.min(limit.max(1));
     if n >= count {
         cluster.entries.remove(0);
     } else {
@@ -142,6 +152,17 @@ pub(crate) fn take_first(cluster: &mut Contents, max_of: impl Fn(&Compound) -> i
     // `setClusterData(clusterInput, contents, sum of the counts)`.
     cluster.total = cluster.entries.iter().map(|(_, c)| *c).sum();
     Some((item, n))
+}
+
+/// The most of `stack` one slot holds: its `minecraft:max_stack_size` component as patched on this stack, else the
+/// item's default.
+pub(crate) fn stack_limit(host: &dyn Host, stack: &ItemStack) -> u32 {
+    let limit = ComponentId::new("minecraft:max_stack_size")
+        .and_then(|id| match ItemResource::of(stack).value(host, &id) {
+            Some(Tag::Int(size)) => u32::try_from(size).ok().filter(|&n| n > 0),
+            _ => None,
+        });
+    limit.or_else(|| host.max_stack_size(stack.item())).unwrap_or(64)
 }
 
 /// The stack's custom data, if any.
@@ -303,7 +324,7 @@ mod tests {
     #[test]
     fn the_opener_takes_a_stack_at_a_time() {
         let mut c = cluster(&[("a", 130), ("b", 3)]);
-        let max = |_: &Compound| 64;
+        let max = |_: &Compound| Some(64);
         assert_eq!(take_first(&mut c, max), Some((item("a"), 64)));
         assert_eq!(c.total, 69);
         assert_eq!(take_first(&mut c, max), Some((item("a"), 64)));
@@ -311,6 +332,27 @@ mod tests {
         assert_eq!(take_first(&mut c, max), Some((item("b"), 3)));
         assert_eq!(c.total, 0);
         assert_eq!(take_first(&mut c, max), None);
+    }
+
+    #[test]
+    fn the_opener_drops_kinds_that_no_longer_exist() {
+        let mut c = cluster(&[("gone", 10), ("a", 20), ("gone2", 5), ("b", 3)]);
+        let limit = |i: &Compound| (*i == item("a") || *i == item("b")).then_some(16);
+        assert_eq!(take_first(&mut c, limit), Some((item("a"), 16)));
+        assert_eq!(c.entries, vec![(item("a"), 4), (item("b"), 3)]);
+        assert_eq!(c.total, 7);
+        let mut lost = cluster(&[("gone", 10)]);
+        let before = lost.clone();
+        assert_eq!(take_first(&mut lost, limit), None);
+        assert_eq!(lost, before);
+    }
+
+    #[test]
+    fn the_opener_uses_each_kinds_own_limit() {
+        let mut c = cluster(&[("pearl", 40)]);
+        assert_eq!(take_first(&mut c, |_| Some(16)), Some((item("pearl"), 16)));
+        assert_eq!(take_first(&mut c, |_| Some(0)), Some((item("pearl"), 1)));
+        assert_eq!(c.total, 23);
     }
 
     #[test]

@@ -2,8 +2,9 @@
 //!
 //! - Slot 0 takes one Matter Cluster, from any side; slot 1 holds what comes out of it, taken from any side (Java
 //!   offers it through GTNHLib's `ItemSource`, which on 26.3 is the block's `ITEMS` capability, hoppers included).
-//! - Each tick with slot 1 empty, the cluster's first kind comes out (`cluster::take_first`), at most a stack at a
-//!   time; a used-up cluster goes.
+//! - Each tick with slot 1 empty, the cluster's first kind that still exists comes out (`cluster::take_first`), at
+//!   most a stack (by that stack's own limit) at a time; a used-up cluster goes. Kinds whose item no longer exists
+//!   are dropped, as Java's `getClusterData` skips them.
 //! - The fluid side (AE2 Fluid Crafting's fluid drops) has no 26.3 counterpart and is left out.
 //! - Breaking it drops both slots (Java wraps the output back into a cluster because it could be oversized; here
 //!   it never is).
@@ -49,7 +50,8 @@ pub(crate) fn slot_rules(event: &mut MenuSlotRulesEvent<'_>) {
     }
 }
 
-/// `updateEntity`.
+/// `updateEntity`. The cluster's remainder and the output are written in one transaction: if either slot refuses
+/// its stack, neither changes.
 pub(crate) fn tick(event: &mut BlockEntityTickEvent<'_>) {
     let Some((input, output_empty, handle)) = event
         .subject
@@ -63,19 +65,32 @@ pub(crate) fn tick(event: &mut BlockEntityTickEvent<'_>) {
     }
     let mut contents = Contents::read(cluster::custom_data(&input).as_ref());
     let host = event.subject.host();
-    let max_of = |kind: &Compound| {
-        ItemStack::from_nbt(&*host, kind).and_then(|s| host.max_stack_size(s.item())).map_or(64, |m| m as i32)
+    let limit_of = |kind: &Compound| {
+        let stack = ItemStack::from_nbt(&*host, kind)?;
+        Some(cluster::stack_limit(&*host, &stack) as i32)
     };
-    let Some((kind, n)) = cluster::take_first(&mut contents, max_of) else { return };
+    let Some((kind, n)) = cluster::take_first(&mut contents, limit_of) else { return };
     let mut out = kind.clone();
     out.insert("count".into(), Tag::Int(n));
     let Some(out) = ItemStack::from_nbt(&*host, &out) else { return };
-    let rest = if contents.entries.is_empty() { None } else { cluster::with_contents(&input, &contents) };
-    let _ = event.subject.with_view(|mut view| {
-        let _ = view.set_item_slot(INPUT as u32, rest);
-        let _ = view.set_item_slot(OUTPUT as u32, Some(out));
+    let rest = if contents.entries.is_empty() {
+        None
+    } else {
+        let Some(rest) = cluster::with_contents(&input, &contents) else { return };
+        Some(rest)
+    };
+    let done = event.subject.transaction(|scope, _| -> Result<(), ()> {
+        scope
+            .with_view(|mut view| -> Result<(), ()> {
+                view.set_item_slot(OUTPUT as u32, Some(out)).map_err(|_| ())?;
+                view.set_item_slot(INPUT as u32, rest).map_err(|_| ())?;
+                Ok(())
+            })
+            .ok_or(())?
     });
-    let _ = handle.set_changed(event.subject.host());
+    if done.is_ok() {
+        let _ = handle.set_changed(event.subject.host());
+    }
 }
 
 #[cfg(test)]

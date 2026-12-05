@@ -156,7 +156,7 @@ mod tests {
         assert_eq!(recipient.entries, vec![(codec::kind(&stack_nbt("minecraft:dirt", 1)), 205), (codec::kind(&stack_nbt("minecraft:cobblestone", 1)), 616)]);
 
         // The opener hands the first kind out a stack at a time.
-        let (kind, n) = codec::take_first(&mut recipient, |_| 64).unwrap();
+        let (kind, n) = codec::take_first(&mut recipient, |_| Some(64)).unwrap();
         assert_eq!((kind, n), (codec::kind(&stack_nbt("minecraft:dirt", 1)), 64));
         assert_eq!(recipient.total, 821 - 64);
     }
