@@ -37,6 +37,8 @@
   "death.attack.infinity.3": "%1$s was overkilled by %2$s",
   "death.attack.infinity.4": "%1$s was annihilated by %2$s",
   "death.attack.infinity.item": "%1$s was obliterated by %2$s",
+  "entity.avaritia.endest_pearl": "Endest Pearl",
+  "entity.avaritia.gaping_void": "Gaping Void",
   "item.avaritia.clay_singularity": "Clay Singularity",
   "item.avaritia.copper_singularity": "Copper Singularity",
   "item.avaritia.cosmic_meatballs": "Cosmic Meatballs",

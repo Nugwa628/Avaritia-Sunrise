@@ -480,8 +480,17 @@ def write_all(w):
     w.copy("sounds/gapingVoid.ogg", f"assets/{ID}/sounds/gaping_void.ogg")
     w.json(f"assets/{ID}/sounds.json",
            {"gaping_void": {"category": "hostile", "sounds": [f"{ID}:gaping_void"]}})
+    w.json("assets/minecraft/atlases/blocks.json",
+           {"sources": [{"type": "minecraft:single", "resource": a(f"entity/{texture}")}
+                        for texture in ("void", "voidhalo")]})
+    w.json(f"data/{ID}/sunrise/entity_type/endest_pearl.json",
+           {"template": "minecraft:snowball", "item": a("endest_pearl"), "damage": 0.0})
     for old, new in LANGS.items():
-        w.json(f"assets/{ID}/lang/{new}.json", convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang"))))
+        names = convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang")))
+        if new == "en_us":
+            names[f"entity.{ID}.endest_pearl"] = "Endest Pearl"
+            names[f"entity.{ID}.gaping_void"] = "Gaping Void"
+        w.json(f"assets/{ID}/lang/{new}.json", dict(sorted(names.items())))
 
     mineable = {"pickaxe": [], "axe": []}
     needs = {3: [], 2: []}

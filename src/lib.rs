@@ -16,16 +16,20 @@
 mod config;
 mod crafting;
 mod dire;
+mod gaping_void;
 mod items;
 mod machines;
 mod screen;
 
 use mod_api::*;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
-struct Mod;
+struct Mod {
+    void_renderer: Mutex<Option<AttachmentKey<i32>>>,
+    portal: Mutex<Option<ParticleOptions>>,
+}
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
 /// that value (the Java mod registered the recipe, or its other form, from `Config`).
@@ -53,6 +57,8 @@ impl Hooks for Mod {
         let dir = cx.instance_dir().and_then(|d| d.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
         let _ = config::load_at(&dir);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
+        *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
+        *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
 
         // ExtremeCraftingManager's recipes and CompressorManager's: Avaritia's own types, read by this mod.
         r.register_recipe_type(dire::RECIPE_TYPE);
@@ -76,6 +82,27 @@ impl Hooks for Mod {
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
         items::tooltip(host, event);
+    }
+
+    fn projectile_impact(&self, host: &mut dyn ServerHost, event: &mut ProjectileImpactEvent<'_>) -> Flow {
+        if event.kind == gaping_void::PEARL {
+            let portal = self.portal.lock().unwrap().clone();
+            if let Some(portal) = portal {
+                gaping_void::impact(host, event, &portal);
+            }
+        }
+        Flow::Continue
+    }
+
+    fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
+        gaping_void::filter_collapse(host, event);
+    }
+
+    fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut RegisterEntityRenderersEvent<'_>) {
+        let age = self.void_renderer.lock().unwrap().clone();
+        if let Some(age) = age {
+            event.renderers.register(gaping_void::VOID.into(), Arc::new(gaping_void::Renderer(age)));
+        }
     }
 }
 
