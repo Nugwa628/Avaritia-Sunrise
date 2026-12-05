@@ -4,6 +4,11 @@
       "type": "avaritia:config",
       "option": "endStone",
       "value": true
+    },
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
     }
   ],
   "type": "avaritia:extreme_shaped",

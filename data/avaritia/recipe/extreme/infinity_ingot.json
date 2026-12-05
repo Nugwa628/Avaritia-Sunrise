@@ -1,4 +1,11 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    }
+  ],
   "type": "avaritia:extreme_shaped",
   "pattern": [
     "NNNNNNNNN",

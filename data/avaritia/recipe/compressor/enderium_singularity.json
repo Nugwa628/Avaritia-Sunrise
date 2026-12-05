@@ -2,6 +2,11 @@
   "neoforge:conditions": [
     {
       "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
       "option": "enderium",
       "value": true
     }

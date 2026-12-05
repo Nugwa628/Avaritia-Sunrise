@@ -1,4 +1,11 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    }
+  ],
   "type": "avaritia:compressor",
   "ingredient": "minecraft:redstone_block",
   "cost": 7296,

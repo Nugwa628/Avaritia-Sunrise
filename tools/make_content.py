@@ -463,6 +463,17 @@ def texture_files():
     return sorted(out)
 
 
+# Grinder returns after these when Config.craftingOnly is on; every other recipe carries the condition below.
+CRAFTING_ONLY_RECIPES = {"double_craft", "triple_craft", "crafting_table_from_double_craft",
+                         "double_craft_from_triple_craft", "dire_crafting"}
+NOT_CRAFTING_ONLY = {"type": f"{ID}:config", "option": "craftingOnly", "value": False}
+
+
+def conditioned(recipe, *conds):
+    conds = list(recipe.pop("neoforge:conditions", [])) + list(conds)
+    return {"neoforge:conditions": conds, **recipe} if conds else recipe
+
+
 def write_all(w):
     # Textures, sound, language.
     for src, rel in texture_files():
@@ -577,6 +588,8 @@ def write_all(w):
              "key": {k: ingredient(v) for k, v in key.items()}, "result": {"id": result}}
         if count != 1:
             r["result"]["count"] = count
+        if name not in CRAFTING_ONLY_RECIPES:
+            r = conditioned(r, NOT_CRAFTING_ONLY)
         w.json(f"data/{ID}/recipe/{name}.json", r)
     for name, result, pattern, key, comps in EXTREME_SHAPED:
         res = {"id": result}
@@ -585,31 +598,32 @@ def write_all(w):
         r = {"type": f"{ID}:extreme_shaped", "pattern": pattern, "key": key, "result": res}
         if name == "endest_pearl":
             # Config.endStone off: the same pattern without its end stone.
-            r = {"neoforge:conditions": [{"type": f"{ID}:config", "option": "endStone", "value": True}], **r}
-            w.json(f"data/{ID}/recipe/extreme/{name}.json", r)
             alt = dict(r)
-            alt["neoforge:conditions"] = [{"type": f"{ID}:config", "option": "endStone", "value": False}]
             alt["key"] = {k: v for k, v in key.items() if k != "E"}
             alt["pattern"] = [row.replace("E", " ") for row in pattern]
-            w.json(f"data/{ID}/recipe/extreme/{name}_without_end_stone.json", alt)
-            continue
-        w.json(f"data/{ID}/recipe/extreme/{name}.json", r)
+            w.json(f"data/{ID}/recipe/extreme/{name}_without_end_stone.json", conditioned(
+                alt, NOT_CRAFTING_ONLY, {"type": f"{ID}:config", "option": "endStone", "value": False}))
+            r = conditioned(r, {"type": f"{ID}:config", "option": "endStone", "value": True})
+        w.json(f"data/{ID}/recipe/extreme/{name}.json", conditioned(r, NOT_CRAFTING_ONLY))
     catalyst = [{"ingredient": x} for x in CATALYST_FIXED] + [
         {"ingredient": x, "only_if_tag_has_members": t} for x, t in CATALYST_OPTIONAL]
-    w.json(f"data/{ID}/recipe/extreme/infinity_catalyst.json",
-           {"type": f"{ID}:extreme_shapeless", "ingredients": catalyst, "result": {"id": a("infinity_catalyst")}})
+    w.json(f"data/{ID}/recipe/extreme/infinity_catalyst.json", conditioned(
+        {"type": f"{ID}:extreme_shapeless", "ingredients": catalyst, "result": {"id": a("infinity_catalyst")}},
+        NOT_CRAFTING_ONLY))
     for food_id, kinds in FOOD.items():
         makes, inputs = food_recipe(kinds)
         res = {"id": a(food_id)}
         if makes != 1:
             res["count"] = makes
-        w.json(f"data/{ID}/recipe/extreme/{food_id}.json",
-               {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in inputs],
-                "result": res})
+        w.json(f"data/{ID}/recipe/extreme/{food_id}.json", conditioned(
+            {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in inputs], "result": res},
+            NOT_CRAFTING_ONLY))
     for s, cost, inp, option in COMPRESSOR:
         r = {"type": f"{ID}:compressor", "ingredient": inp, "cost": cost, "result": {"id": a(f"{s}_singularity")}}
+        conds = [NOT_CRAFTING_ONLY]
         if option:
-            r = {"neoforge:conditions": [{"type": f"{ID}:config", "option": option, "value": True}], **r}
+            conds.append({"type": f"{ID}:config", "option": option, "value": True})
+        r = conditioned(r, *conds)
         w.json(f"data/{ID}/recipe/compressor/{s}_singularity.json", r)
 
     # Advancements.

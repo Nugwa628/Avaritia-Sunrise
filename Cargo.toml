@@ -6,5 +6,4 @@ license = "MIT"
 
 [dependencies]
 # The pinned SDK's API crate (`cargo sunrise-mod` fetches it into .sunrise/sdk/).
-serde_json = "1"
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
