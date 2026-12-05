@@ -39,24 +39,24 @@ OUT_DIRS = ["assets", "data"]
 # faces: "all" texture | ("bottom_top", top, side, bottom) | ("machine", top, side, front)
 # 1.7's getExplosionResistance is resistance / 5 (setHardness alone leaves it at hardness * 5 / 5 = hardness).
 BLOCKS = [
-    ("double_craft", "Double_Craft", 0, "compressed_workbench", "minecraft:crafting_table", "minecraft:wood", 4.0, None,
+    ("double_craft", "Double_Craft", 0, "compressed_workbench", "minecraft:crafting_table", "minecraft:oak_planks", 4.0, None,
      "axe", 0, "double_craft", []),
-    ("triple_craft", "Triple_Craft", 0, "very_compressed_workbench", "minecraft:crafting_table", "minecraft:wood", 8.0,
+    ("triple_craft", "Triple_Craft", 0, "very_compressed_workbench", "minecraft:crafting_table", "minecraft:oak_planks", 8.0,
      None, "axe", 0, "triple_craft", []),
     ("dire_crafting", "Dire_Crafting", 0, "dire_crafting", "minecraft:iron_block", "minecraft:glass", 50.0, 2000.0,
      "pickaxe", 3, ("bottom_top", "dire_crafting_top", "dire_crafting_side", "block_crystal_matrix"), []),
     ("crystal_matrix", "Crystal_Matrix", 0, "block_crystal_matrix", "minecraft:iron_block", "minecraft:glass", 50.0,
      2000.0, "pickaxe", 3, "block_crystal_matrix", ["beacon", "immune"]),
-    ("neutronium_block", "Resource_Block", 0, "block_neutronium", "minecraft:iron_block", "minecraft:metal", 50.0,
+    ("neutronium_block", "Resource_Block", 0, "block_neutronium", "minecraft:iron_block", "minecraft:iron_block", 50.0,
      2000.0, "pickaxe", 3, "block_neutronium", ["beacon", "immune"]),
-    ("infinity_block", "Resource_Block", 1, "block_infinity", "minecraft:iron_block", "minecraft:metal", 50.0, 2000.0,
+    ("infinity_block", "Resource_Block", 1, "block_infinity", "minecraft:iron_block", "minecraft:iron_block", 50.0, 2000.0,
      "pickaxe", 3, "block_infinity", ["beacon", "immune"]),
-    ("neutron_collector", "Neutron_Collector", 0, "neutron_collector", "minecraft:iron_block", "minecraft:metal", 20.0,
+    ("neutron_collector", "Neutron_Collector", 0, "neutron_collector", "minecraft:iron_block", "minecraft:iron_block", 20.0,
      None, "pickaxe", 3, ("machine", "collector_top", "collector_side", "collector_front"), []),
     ("neutronium_compressor", "Neutronium_Compressor", 0, "neutronium_compressor", "minecraft:iron_block",
-     "minecraft:metal", 20.0, None, "pickaxe", 3, ("machine", "compressor_top", "compressor_side", "compressor_front"),
+     "minecraft:iron_block", 20.0, None, "pickaxe", 3, ("machine", "compressor_top", "compressor_side", "compressor_front"),
      []),
-    ("cluster_opener", "cluster_opener", 0, "cluster_opener", "minecraft:iron_block", "minecraft:metal", 20.0, None,
+    ("cluster_opener", "cluster_opener", 0, "cluster_opener", "minecraft:iron_block", "minecraft:iron_block", 20.0, None,
      "pickaxe", 3, ("machine", "cluster_opener/top", "cluster_opener/side", "cluster_opener/front"), []),
 ]
 BLOCK_IDS = [b[0] for b in BLOCKS]
