@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "avaritia:item/infinity_bow_pulling_1",
+    "layer1": "avaritia:item/cosmic_infinity_bow_pulling_1"
+  }
+}

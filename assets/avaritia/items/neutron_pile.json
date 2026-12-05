@@ -1,6 +1,14 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/neutron_pile"
+    "type": "minecraft:special",
+    "base": "avaritia:item/neutron_pile",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/neutron_pile",
+      "halo_sprite": "avaritia:item/halonoise",
+      "halo_size": 8,
+      "halo_color": 872415231,
+      "pulse": false
+    }
   }
 }

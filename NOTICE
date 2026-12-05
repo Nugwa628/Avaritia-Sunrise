@@ -9,9 +9,10 @@ MIT), unchanged apart from format: the language files are converted to 26.3's JS
 keep their .mcmeta files. The block and item models name Minecraft's own built-in models as parents and the items
 use the game's item templates by id; no Mojang texture, model or sound file is copied into this mod.
 
-The cosmic ("universium") shader is not in this alpha. When it is ported (alpha.4) it derives from GTNHLib
+The cosmic ("universium") shader (`shaders/universium.{vsh,fsh}`, copied into
+`assets/avaritia/shaders/core/universium.{vsh,fsh}`) derives from GTNHLib
 (https://github.com/GTNewHorizons/GTNHLib, tag 0.11.58, commit a90503090dc93af9d0c5c58cb0d20c611c815a18,
 assets/gtnhlib/shaders/avaritia/universium.{vert,frag}), which is licensed under the GNU Lesser General Public
-License, version 3 (see LICENSE-LGPL-3.0). That shader file keeps the LGPL-3.0; the rest of the mod stays MIT.
+License, version 3 (see LICENSE-LGPL-3.0). Those shader files keep the LGPL-3.0; the rest of the mod stays MIT.
 
 Copyright (c) 2015-2018 Spiteful Fox. Port copyright (c) 2026 nugwa.

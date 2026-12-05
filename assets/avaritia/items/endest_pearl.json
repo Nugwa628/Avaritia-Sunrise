@@ -1,6 +1,14 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/endest_pearl"
+    "type": "minecraft:special",
+    "base": "avaritia:item/endest_pearl",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/endest_pearl",
+      "halo_sprite": "avaritia:item/halo",
+      "halo_size": 4,
+      "halo_color": 4278190080,
+      "pulse": true
+    }
   }
 }

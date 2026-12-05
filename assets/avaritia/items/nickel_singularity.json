@@ -1,16 +1,18 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/nickel_singularity",
-    "tints": [
-      {
-        "type": "minecraft:constant",
-        "value": -3881320
-      },
-      {
-        "type": "minecraft:constant",
-        "value": -2170489
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "avaritia:item/nickel_singularity",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/nickel_singularity",
+      "halo_sprite": "avaritia:item/halo",
+      "halo_size": 4,
+      "halo_color": 4278190080,
+      "pulse": false,
+      "tints": [
+        4291085976,
+        4292796807
+      ]
+    }
   }
 }
