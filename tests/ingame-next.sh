@@ -415,7 +415,7 @@ c look 30 30 >/dev/null; w 10; shot dropped-item-turned
 nocheck "no universium pipeline or shader errors in the game log" "$(grep -i "universium" "$GAMELOG" | grep -i "error\|fail\|stale")" "."
 cmd "kill @e[type=item]"; cmd "clear @s"; wear_set; tpp 0.5 100 -10.5 0 0
 c key f5 tap >/dev/null; w 20; shot third-person-armor
-double_jump; w 10; shot third-person-flying-wings
+double_jump; w 10; same "flying for the wings screenshots" "$(flying)" True; shot third-person-flying-wings
 c key f5 tap >/dev/null; w 20; shot front-flying-wings
 c key f5 tap >/dev/null; w 5
 c options-set chatVisibility 0 >/dev/null
