@@ -341,6 +341,16 @@ FOOD = {
     "cosmic_meatballs": ["minecraft:beef", "minecraft:chicken", "minecraft:porkchop", "minecraft:cod"],
 }
 
+# Mincer.countThoseCalories with Config.boringFood on: fixed vanilla items, no Pile of Neutrons, one of each food
+# (Items.melon is the slice, Items.fish the raw cod).
+BORING_FOOD = {
+    "ultimate_stew": ["minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:apple",
+                      "minecraft:melon_slice", "minecraft:pumpkin", "minecraft:cactus", "minecraft:red_mushroom",
+                      "minecraft:brown_mushroom"],
+    "cosmic_meatballs": ["minecraft:beef", "minecraft:beef", "minecraft:chicken", "minecraft:chicken",
+                         "minecraft:porkchop", "minecraft:porkchop", "minecraft:cod", "minecraft:cod"],
+}
+
 
 def food_recipe(kinds):
     repeat = 1
@@ -777,7 +787,11 @@ def write_all(w):
             res["count"] = makes
         w.json(f"data/{ID}/recipe/extreme/{food_id}.json", conditioned(
             {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in inputs], "result": res},
-            NOT_CRAFTING_ONLY))
+            NOT_CRAFTING_ONLY, {"type": f"{ID}:config", "option": "boringFood", "value": False}))
+        w.json(f"data/{ID}/recipe/extreme/{food_id}_boring.json", conditioned(
+            {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in BORING_FOOD[food_id]],
+             "result": {"id": a(food_id)}},
+            NOT_CRAFTING_ONLY, {"type": f"{ID}:config", "option": "boringFood", "value": True}))
     for s, cost, inp, option in COMPRESSOR:
         r = {"type": f"{ID}:compressor", "ingredient": inp, "cost": cost, "result": {"id": a(f"{s}_singularity")}}
         conds = [NOT_CRAFTING_ONLY]
@@ -960,7 +974,7 @@ def self_check(root):
         makes, inputs = food_recipe(kinds)
         if len(inputs) > 81:
             errors.append(f"{food_id}: {len(inputs)} inputs do not fit the 81 cells")
-        for x in inputs:
+        for x in inputs + BORING_FOOD[food_id]:
             check_ing(food_id, x)
     # Mincer's arithmetic, against the Java for known cases.
     if food_recipe(["x"] * 9)[0] != 1 or food_recipe(["x"] * 4) != (1, [a("neutron_pile")] + ["x"] * 8):

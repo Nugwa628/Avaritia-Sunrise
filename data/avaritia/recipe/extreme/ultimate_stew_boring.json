@@ -1,0 +1,47 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
+      "option": "boringFood",
+      "value": true
+    }
+  ],
+  "type": "avaritia:extreme_shapeless",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:wheat"
+    },
+    {
+      "ingredient": "minecraft:carrot"
+    },
+    {
+      "ingredient": "minecraft:potato"
+    },
+    {
+      "ingredient": "minecraft:apple"
+    },
+    {
+      "ingredient": "minecraft:melon_slice"
+    },
+    {
+      "ingredient": "minecraft:pumpkin"
+    },
+    {
+      "ingredient": "minecraft:cactus"
+    },
+    {
+      "ingredient": "minecraft:red_mushroom"
+    },
+    {
+      "ingredient": "minecraft:brown_mushroom"
+    }
+  ],
+  "result": {
+    "id": "avaritia:ultimate_stew"
+  }
+}

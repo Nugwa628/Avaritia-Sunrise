@@ -1,0 +1,44 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
+      "option": "boringFood",
+      "value": true
+    }
+  ],
+  "type": "avaritia:extreme_shapeless",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:beef"
+    },
+    {
+      "ingredient": "minecraft:beef"
+    },
+    {
+      "ingredient": "minecraft:chicken"
+    },
+    {
+      "ingredient": "minecraft:chicken"
+    },
+    {
+      "ingredient": "minecraft:porkchop"
+    },
+    {
+      "ingredient": "minecraft:porkchop"
+    },
+    {
+      "ingredient": "minecraft:cod"
+    },
+    {
+      "ingredient": "minecraft:cod"
+    }
+  ],
+  "result": {
+    "id": "avaritia:cosmic_meatballs"
+  }
+}

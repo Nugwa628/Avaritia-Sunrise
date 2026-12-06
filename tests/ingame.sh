@@ -204,7 +204,7 @@ craft(){ # NAME [layout options]: fill, check the result, take it, check what is
 }
 NAMES=""
 for f in data/avaritia/recipe/extreme/*.json; do
-  n=$(basename "$f" .json); [ "$n" = endest_pearl_without_end_stone ] && continue
+  n=$(basename "$f" .json); case $n in endest_pearl_without_end_stone|*_boring) continue;; esac   # loaded only under other configs
   NAMES="$NAMES $n"; craft "$n"
 done
 same "18 extreme recipes loaded with the default config" "$(echo "$NAMES" | wc -w)" 18
