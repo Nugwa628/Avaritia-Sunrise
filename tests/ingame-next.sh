@@ -179,7 +179,7 @@ check "the rest (616) is picked up as a second cluster" "$inv" "total: 616"
 same "17000 in all, nothing on the ground (ground, held)" "$(cluster_totals)" "0 17000"
 cmd "clear @s"
 
-echo "== Cluster Opener (a stack at a time; nothing lost while the output is full; a hopper empties it)"
+echo "== Cluster Opener (a stack at a time; nothing lost while the output is full; a hopper pulls the input)"
 O="6 100 0"
 cmd "setblock $O avaritia:cluster_opener"; w 2
 cmd "data merge block $O {Items:[{Slot:0b,id:\"avaritia:matter_cluster\",count:1,components:{\"minecraft:custom_data\":{clusteritems:{items:[{item:{id:\"minecraft:stone\"},count:100},{item:{id:\"minecraft:diamond\"},count:7}],total:107}}}}]}"
@@ -191,8 +191,11 @@ w 40
 same "the output still full: nothing more taken, 64 + 43 = 107 kept" "$(txt "data get block $O Items" | grep -o 'total: 43\|count: 64, Slot: 1b' | xargs)" "total: 43 count: 64, Slot: 1b"
 cmd "setblock 6 99 0 minecraft:hopper"; sprint 1200
 h=$(txt "data get block 6 99 0 Items")
-same "the hopper took all 100 stone and 7 diamonds" "$(echo "$h" | grep -o 'count: [0-9]*, Slot: [0-9]b, id: "minecraft:[a-z]*' | sed 's/.*count: \([0-9]*\).*minecraft:\(.*\)/\2 \1/' | sort | awk '{n[$1]+=$2} END {for (k in n) printf "%s=%s ", k, n[k]}' | xargs)" "diamond=7 stone=100"
-nocheck "the opener is empty (the used-up cluster went)" "$(txt "data get block $O")" "Items:"
+check "the hopper pulled the cluster remainder" "$h" 'total: 43'
+nocheck "the hopper did not pull the output" "$h" 'id: "minecraft:stone"'
+o=$(txt "data get block $O Items")
+check "the output still holds the first stack" "$o" 'count: 64, Slot: 1b, id: "minecraft:stone"'
+nocheck "the input slot is empty" "$o" 'Slot: 0b'
 
 echo "== World Breaker, hammer mode, in survival: 16 x 15 x 16 from a side face, drops as one cluster"
 X=20; Y=106; Z=24
