@@ -311,8 +311,7 @@ same "no zombie is left (the totem did not save it)" "$(count '@e[type=zombie,di
 a=$(hit_zombie '{NoAI:1b,PersistenceRequired:1b,Invulnerable:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1}}}')
 check "an Invulnerable zombie is not hurt (as in Java: hitEntity runs only after attackEntityFrom succeeded)" "$a" '"alive":true'
 cmd "kill @e[type=zombie]"; cmd "difficulty peaceful"
-skip "the sword on a creative player and its creative-kill advancement: needs a second player, sunrise-ctl drives one client"
-skip "a player in full Infinity takes 4 through armour from the sword: needs a second player"
+echo "  (the sword on a creative player, its creative-kill advancement and a player in full Infinity: two clients on a dedicated server, tests/ingame-round2.sh phase 4)"
 ( c use-item --hold 1.0 >/dev/null ) & up=$!; sleep 0.5
 check "blocking with the sword (use held): /damage refused" "$(say "damage @s 2 minecraft:generic")" "invulnerable"
 wait "$up"; w 30
