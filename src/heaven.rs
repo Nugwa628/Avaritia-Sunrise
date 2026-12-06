@@ -217,8 +217,15 @@ impl PunchHits {
         if event.source.damage_type != "minecraft:arrow" {
             return;
         }
-        let Some(hit) = self.pending.remove(&(event.source.direct as u32)) else { return };
-        if host.victim().is_some_and(|victim| victim.entity() == hit.target)
+        // At the pinned Sunrise a server player's damage names no direct entity (`direct` 0) for an arrow hit,
+        // so a hit on a player is matched by its victim.
+        let victim = host.victim().map(|victim| victim.entity());
+        let key = match event.source.direct {
+            0 => self.pending.iter().find(|(_, hit)| Some(hit.target) == victim).map(|(key, _)| *key),
+            direct => Some(direct as u32),
+        };
+        let Some(hit) = key.and_then(|key| self.pending.remove(&key)) else { return };
+        if victim == Some(hit.target)
             && (event.container.blocked() == 0.0 || event.container.blocked() < event.container.original())
         {
             self.landed.push(hit);
