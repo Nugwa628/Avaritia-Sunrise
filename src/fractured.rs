@@ -6,9 +6,9 @@
 //! already multiplies ×4) turns that drop into `count * (mult + 1)` (= `count * 5`, capped at stack size)
 //! `avaritia:fractured_ore` items carrying `minecraft:custom_data: {"ore": "<item_id>"}`.
 //!
-//! The item displays as `"Fractured <Ore Name>"` (or `"Unknown Fractured Ore"` without an `ore` tag), renders tinted
-//! by the source ore's representative colour (or with the `unknown` overlay when untagged), and smelts/blasts into
-//! the source ore's ingot or gem via the `avaritia:fractured_ore` custom ingredient kind.
+//! The item uses the source ore's name and, for vanilla ores, its block texture inside the fracture silhouette.
+//! Other tagged stacks use a tint, and untagged stacks display "Unknown Fractured Ore" with a question mark.
+//! It smelts or blasts into the source ore's ingot or gem via the `avaritia:fractured_ore` custom ingredient kind.
 
 use crate::config;
 use crate::gear::{java, CustomData};
@@ -19,6 +19,7 @@ use std::sync::{Mutex, OnceLock};
 pub(crate) const ITEM: &str = "avaritia:fractured_ore";
 pub(crate) const ORE_KEY: &str = "ore";
 pub(crate) const TINT_SOURCE_ID: &str = "avaritia:fractured_ore";
+const ORE_PROPERTY_ID: &str = "avaritia:fractured_ore_type";
 pub(crate) const KNOWN_PROPERTY_ID: &str = "avaritia:fractured_ore_known";
 pub(crate) const INGREDIENT_KIND: &str = "avaritia:fractured_ore";
 
@@ -136,7 +137,26 @@ impl ItemPart for FracturedOreItem {
     }
 }
 
-/// `Hooks::register_item_tint_sources`: tints `avaritia:fractured_ore` by its source ore's representative colour.
+/// Selects the generated model for a stored ore ID, including IDs on existing Java-style stacks.
+pub(crate) fn register_select_property(event: &mut RegisterSelectItemModelPropertyEvent<'_>) {
+    event.register(Identifier::parse(ORE_PROPERTY_ID).unwrap(), |_| {
+        Ok((decode_ore_case, |_: &dyn ClientHost, input: &ItemModelPropertyInput<'_>| {
+            input.stack.get(&CustomData).and_then(|data| extract_ore_id(&data))
+        }))
+    });
+}
+
+fn decode_ore_case(when: &Tag) -> Result<String, String> {
+    if let Tag::String(value) = when {
+        let id = value.to_string_lossy();
+        if Identifier::parse_namespaced(&id).is_some() {
+            return Ok(id);
+        }
+    }
+    Err("expected a namespaced ore ID".into())
+}
+
+/// Tints the fallback model by its stored ore ID.
 pub(crate) fn register_tint_source(event: &mut RegisterItemTintSourcesEvent<'_>) {
     let Ok(id) = Identifier::parse(TINT_SOURCE_ID) else { return };
     event.register(id, |_config| {
@@ -286,6 +306,22 @@ mod tests {
 
         assert_eq!(extract_ore_id(&Compound::new()), None);
         assert_eq!(extract_ore_id(&make_ore_custom_data("")), None);
+    }
+
+    #[test]
+    fn model_cases_match_stored_ore_ids() {
+        let id = "minecraft:ancient_debris";
+        let case = decode_ore_case(&Tag::String(java(id))).unwrap();
+        assert_eq!(extract_ore_id(&make_ore_custom_data(id)), Some(case.clone()));
+
+        let mut name_stack = Compound::new();
+        name_stack.insert(java("name"), Tag::String(java(id)));
+        let mut legacy = Compound::new();
+        legacy.insert(java(ORE_KEY), Tag::Compound(name_stack));
+        assert_eq!(extract_ore_id(&legacy), Some(case));
+
+        assert!(decode_ore_case(&Tag::String(java("ancient_debris"))).is_err());
+        assert!(decode_ore_case(&Tag::Int(0)).is_err());
     }
 
     #[test]
