@@ -9,6 +9,8 @@
 use mod_api::*;
 
 pub(crate) const ITEM: &str = "avaritia:matter_cluster";
+pub(crate) const FULL_MODEL: &str = "avaritia:cluster_full";
+pub(crate) const MASK_TINT: &str = "avaritia:cluster_mask";
 pub(crate) const CUSTOM_DATA: &str = "minecraft:custom_data";
 pub(crate) const MAINTAG: &str = "clusteritems";
 pub(crate) const LISTTAG: &str = "items";
@@ -29,6 +31,35 @@ fn k(s: &str) -> JavaString {
     s.into()
 }
 
+fn data(custom: Option<&Compound>) -> Option<&Compound> {
+    match custom?.get(&k(MAINTAG))? {
+        Tag::Compound(main) => Some(main),
+        _ => None,
+    }
+}
+
+fn int(nbt: &Compound, key: &str) -> i32 {
+    match nbt.get(&k(key)) {
+        Some(Tag::Int(value)) => *value,
+        _ => 0,
+    }
+}
+
+fn listed(main: &Compound) -> impl Iterator<Item = (Option<&Compound>, i32)> {
+    let entries = match main.get(&k(LISTTAG)) {
+        Some(Tag::List(list)) => list.as_slice(),
+        _ => &[],
+    };
+    entries.iter().filter_map(|entry| {
+        let Tag::Compound(entry) = entry else { return None };
+        let item = match entry.get(&k(ITEMTAG)) {
+            Some(Tag::Compound(item)) => Some(item),
+            _ => None,
+        };
+        Some((item, int(entry, COUNTTAG)))
+    })
+}
+
 /// A stack's NBT as a kind: without its count.
 pub(crate) fn kind(stack_nbt: &Compound) -> Compound {
     let mut c = stack_nbt.clone();
@@ -37,31 +68,26 @@ pub(crate) fn kind(stack_nbt: &Compound) -> Compound {
 }
 
 impl Contents {
+    /// ItemMatterCluster.java:159-168.
+    pub(crate) fn single(stack_nbt: &Compound, count: i32) -> Self {
+        Self { entries: vec![(kind(stack_nbt), count)], total: count }
+    }
+
     /// `getClusterData` and `getClusterSize`, from the stack's custom data. Entries without an `item` compound are
     /// skipped (Java skips items that no longer exist).
     pub(crate) fn read(custom: Option<&Compound>) -> Contents {
-        let Some(Tag::Compound(main)) = custom.and_then(|c| c.get(&k(MAINTAG))) else {
+        let Some(main) = data(custom) else {
             return Contents::default();
         };
-        let total = match main.get(&k(MAINCOUNTTAG)) {
-            Some(Tag::Int(v)) => *v,
-            _ => 0,
-        };
+        let total = int(main, MAINCOUNTTAG);
         let mut entries: Vec<(Compound, i32)> = Vec::new();
-        if let Some(Tag::List(list)) = main.get(&k(LISTTAG)) {
-            for e in list.iter() {
-                let Tag::Compound(e) = e else { continue };
-                let Some(Tag::Compound(item)) = e.get(&k(ITEMTAG)) else { continue };
-                let count = match e.get(&k(COUNTTAG)) {
-                    Some(Tag::Int(v)) => *v,
-                    _ => 0,
-                };
-                let item = kind(item);
-                // A map keeps one entry per kind (the last read wins, as `HashMap.put`).
-                match entries.iter_mut().find(|(i, _)| *i == item) {
-                    Some(slot) => slot.1 = count,
-                    None => entries.push((item, count)),
-                }
+        for (item, count) in listed(main) {
+            let Some(item) = item else { continue };
+            let item = kind(item);
+            // A map keeps one entry per kind (the last read wins, as `HashMap.put`).
+            match entries.iter_mut().find(|(i, _)| *i == item) {
+                Some(slot) => slot.1 = count,
+                None => entries.push((item, count)),
             }
         }
         Contents { entries, total }
@@ -166,10 +192,139 @@ pub(crate) fn stack_limit(host: &dyn Host, stack: &ItemStack) -> u32 {
 }
 
 /// The stack's custom data, if any.
-pub(crate) fn custom_data(stack: &ItemStack) -> Option<Compound> {
+pub(crate) fn custom_data(stack: &ItemStack) -> Option<&Compound> {
     match stack.components()?.as_nbt().get(&k(CUSTOM_DATA)) {
-        Some(Tag::Compound(c)) => Some(c.clone()),
+        Some(Tag::Compound(c)) => Some(c),
         _ => None,
+    }
+}
+
+pub(crate) fn total(stack: &ItemStack) -> i32 {
+    data(custom_data(stack)).map_or(0, |main| int(main, MAINCOUNTTAG))
+}
+
+fn name_key(total: i32) -> &'static str {
+    match total.cmp(&MAX_NORMAL_CAPACITY) {
+        std::cmp::Ordering::Less => "item.avaritia.matter_cluster",
+        std::cmp::Ordering::Equal => "item.avaritia.matter_cluster.full",
+        std::cmp::Ordering::Greater => "item.avaritia.matter_cluster.veryfull",
+    }
+}
+
+fn capacity(total: i32) -> i32 {
+    if total > MAX_NORMAL_CAPACITY { i32::MAX } else { MAX_NORMAL_CAPACITY }
+}
+
+pub(crate) fn mask_opacity(total: i32) -> f32 {
+    (total as f32 / MAX_NORMAL_CAPACITY as f32).clamp(0.0, 1.0)
+}
+
+pub(crate) fn mask_tint(total: i32) -> u32 {
+    let alpha = (255.0 * mask_opacity(total)).round() as u32;
+    (alpha << 24) | 0x00FF_FFFF
+}
+
+/// ToolHelper.java:190-214.
+fn stack_counts(count: i32, limit: u32) -> impl Iterator<Item = u32> {
+    let count = count.max(0) as u32;
+    let limit = limit.max(1);
+    (0..count).step_by(limit as usize).map(move |offset| (count - offset).min(limit))
+}
+
+pub(crate) struct MatterCluster;
+
+#[mod_api::sunrise_part]
+impl ItemPart for MatterCluster {
+    /// ItemMatterCluster.java:66-69, 320-329.
+    fn item_name(&self, _cx: &dyn LoopContext, event: &mut ItemNameEvent<'_>) {
+        let count = event.stack.project().as_ref().map_or(0, total);
+        let mut name = Text::translate(name_key(count), Vec::new());
+        name.style.color = Some("red".to_owned());
+        *event.name = Some(name);
+    }
+
+    /// ItemMatterCluster.java:269-288 and ToolHelper.java:176-184.
+    fn use_item(&self, side: HostSide<'_>, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
+        if total(event.stack) > MAX_NORMAL_CAPACITY {
+            return Some(InteractionResult::Pass);
+        }
+        let HostSide::Server(host) = side else { return Some(InteractionResult::Consume) };
+        let player = host.player(event.player)?;
+        let level = host.level(host.dimension())?;
+        let origin = player.entity().position(host)?.map(f64::floor);
+        let slot = match event.hand {
+            Hand::Main => player.selected_slot(host)? as u32,
+            Hand::Off => 40,
+        };
+        let contents = Contents::read(custom_data(event.stack));
+        // Refuse inconsistent saved counts that could spill a super-critical cluster through the normal path.
+        if contents.entries.iter().map(|(_, count)| i64::from((*count).max(0))).sum::<i64>() > i64::from(MAX_NORMAL_CAPACITY) {
+            return Some(InteractionResult::Fail);
+        }
+        let result = host.transaction(|host, _| -> Result<(), ()> {
+            player.set_inventory_slot(host, slot, None).map_err(|_| ())?;
+            for (kind, count) in &contents.entries {
+                let Some(mut drop) = ItemStack::from_nbt(host, kind) else { continue };
+                for size in stack_counts(*count, stack_limit(host, &drop)) {
+                    drop.set_count(size).map_err(|_| ())?;
+                    let f = 0.7_f32;
+                    let [x, y, z] = level.with_random(host, |rng| {
+                        origin.map(|p| p + f64::from(rng.next_float() * f) + f64::from(1.0 - f) * 0.5)
+                    }).ok_or(())?;
+                    level.spawn_item(host, x, y, z, drop.clone(), 10).map_err(|_| ())?.ok_or(())?;
+                }
+            }
+            Ok(())
+        });
+        Some(if result.is_ok() { InteractionResult::Consume } else { InteractionResult::Fail })
+    }
+}
+
+/// ItemMatterCluster.java:73-99. The tooltip uses the saved list, including deleted items.
+pub(crate) fn tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
+    let Some(stack) = event.stack.project() else { return };
+    let Some(main) = data(custom_data(&stack)) else { return };
+    let total = int(main, MAINCOUNTTAG);
+    let counter = Text::literal(format!("{total}/{} ", capacity(total)))
+        .append(Text::translate("tooltip.matter_cluster.counter", Vec::new()));
+    let _ = event.lines.push(counter, u32::MAX);
+    let _ = event.lines.push(Text::literal(""), u32::MAX);
+    if host.modifiers().shift() {
+        for (kind, count) in listed(main) {
+            let name = kind.and_then(|kind| ItemStack::from_nbt(host, kind)).and_then(|stack| {
+                let mut name = host.hover_name(&stack).ok()?;
+                if name.style.color.is_none() {
+                    let rarity = ComponentId::new("minecraft:rarity")
+                        .and_then(|id| ItemResource::of(&stack).value(host, &id));
+                    let color = match rarity {
+                        Some(Tag::String(rarity)) => match rarity.to_string_lossy().as_str() {
+                            "epic" => "light_purple",
+                            "rare" => "aqua",
+                            "uncommon" => "yellow",
+                            _ => "white",
+                        },
+                        _ => "white",
+                    };
+                    name.style.color = Some(color.to_owned());
+                }
+                Some(name)
+            });
+            let name = name.unwrap_or_else(|| {
+                let mut deleted = Text::literal("DELETED");
+                deleted.style.color = Some("red".to_owned());
+                deleted
+            });
+            let mut suffix = Text::literal(format!(" x {count}"));
+            suffix.style.color = Some("gray".to_owned());
+            let _ = event.lines.push(Text::literal("").append(name).append(suffix), u32::MAX);
+        }
+    } else {
+        for key in ["tooltip.matter_cluster.desc", "tooltip.matter_cluster.desc3", "tooltip.matter_cluster.desc2"] {
+            let mut hint = Text::translate(key, Vec::new());
+            hint.style.color = Some("dark_gray".to_owned());
+            hint.style.italic = Some(key.ends_with("desc2"));
+            let _ = event.lines.push(hint, u32::MAX);
+        }
     }
 }
 
@@ -214,7 +369,7 @@ pub(crate) fn on_pickup(host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent
     if ground.item() != cluster_key {
         return;
     }
-    let mut donor = Contents::read(custom_data(&ground).as_ref());
+    let mut donor = Contents::read(custom_data(&ground));
     if donor.is_full() {
         return;
     }
@@ -233,7 +388,7 @@ pub(crate) fn on_pickup(host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent
         if donor.total <= 0 {
             break;
         }
-        let mut recipient = Contents::read(custom_data(&stack).as_ref());
+        let mut recipient = Contents::read(custom_data(&stack));
         if merge(&mut donor, &mut recipient) {
             if let Some(new) = with_contents(&stack, &recipient) {
                 writes.push((slot, new));
@@ -319,6 +474,57 @@ mod tests {
         let mut empty = Contents::default();
         assert!(!merge(&mut empty, &mut small));
         assert_eq!(small.total, 3);
+    }
+
+    #[test]
+    fn names_icons_and_counters_switch_at_the_java_thresholds() {
+        let max = MAX_NORMAL_CAPACITY;
+        assert_eq!(name_key(max - 1), "item.avaritia.matter_cluster");
+        assert_eq!(name_key(max), "item.avaritia.matter_cluster.full");
+        assert_eq!(name_key(max + 1), "item.avaritia.matter_cluster.veryfull");
+        assert_eq!(capacity(max), max);
+        assert_eq!(capacity(max + 1), i32::MAX);
+        assert_eq!(mask_tint(0), 0x00FF_FFFF);
+        assert_eq!(mask_tint(max / 2), 0x80FF_FFFF);
+        assert_eq!(mask_tint(max), u32::MAX);
+        assert_eq!(mask_tint(i32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn a_rewrapped_output_keeps_components_and_the_count_remaining_at_break() {
+        let mut output = item("minecraft:diamond_pickaxe");
+        let components = Compound::from([(k("minecraft:damage"), Tag::Int(45))]);
+        output.insert(k("components"), Tag::Compound(components.clone()));
+        output.insert(k("count"), Tag::Int(1));
+        let wrapped = Contents::single(&output, 17);
+        let custom = Compound::from([(k(MAINTAG), Tag::Compound(wrapped.write()))]);
+        let contents = Contents::read(Some(&custom));
+        assert_eq!(contents.total, 17);
+        assert_eq!(contents.entries, vec![(kind(&output), 17)]);
+        assert_eq!(contents.entries[0].0.get(&k("components")), Some(&Tag::Compound(components)));
+    }
+
+    #[test]
+    fn right_click_splits_contents_by_their_own_stack_limit() {
+        assert_eq!(stack_counts(130, 64).collect::<Vec<_>>(), [64, 64, 2]);
+        assert_eq!(stack_counts(32, 16).collect::<Vec<_>>(), [16, 16]);
+        assert_eq!(stack_counts(3, 1).collect::<Vec<_>>(), [1, 1, 1]);
+        assert_eq!(stack_counts(0, 64).next(), None);
+    }
+
+    #[test]
+    fn tooltip_reads_each_saved_entry_even_when_the_item_is_gone() {
+        let mut missing = Compound::new();
+        missing.insert(k(COUNTTAG), Tag::Int(7));
+        let mut main = cluster(&[("a", 1), ("a", 2)]).write();
+        let Some(Tag::List(list)) = main.get_mut(&k(LISTTAG)) else { panic!("missing cluster list") };
+        list.push(list[0].clone());
+        list.push(Tag::Compound(missing));
+        let listed: Vec<_> = listed(&main).map(|(item, count)| (item.is_some(), count)).collect();
+        assert_eq!(listed, [(true, 3), (true, 3), (false, 7)]);
+        let mut custom = Compound::new();
+        custom.insert(k(MAINTAG), Tag::Compound(main));
+        assert_eq!(Contents::read(Some(&custom)).entries, [(item("a"), 3)]);
     }
 
     #[test]

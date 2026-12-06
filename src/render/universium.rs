@@ -89,7 +89,7 @@ impl UniversiumParams {
 }
 
 /// Mask standalone texture id and frame count for dropped cosmic items.
-pub(crate) fn cosmic_world_mask(item_id: &str) -> Option<(&'static str, u32)> {
+pub(crate) fn cosmic_world_mask(item_id: &str, cluster_total: i32) -> Option<(&'static str, u32)> {
     match item_id {
         "avaritia:infinity_sword" => Some(("avaritia:item/infinity_sword_mask", 9)),
         "avaritia:infinity_bow" => Some(("avaritia:item/infinity_bow_standby_mask", 9)),
@@ -97,7 +97,10 @@ pub(crate) fn cosmic_world_mask(item_id: &str) -> Option<(&'static str, u32)> {
         "avaritia:infinity_chest" => Some(("avaritia:item/infinity_armor_1_mask", 9)),
         "avaritia:infinity_pants" => Some(("avaritia:item/infinity_armor_2_mask", 9)),
         "avaritia:infinity_shoes" => Some(("avaritia:item/infinity_armor_3_mask", 1)),
-        "avaritia:matter_cluster" => Some(("avaritia:item/mattercluster_mask", 1)),
+        crate::cluster::ITEM if cluster_total >= crate::cluster::MAX_NORMAL_CAPACITY => {
+            Some(("avaritia:item/mattercluster_full_mask", 1))
+        }
+        crate::cluster::ITEM => Some(("avaritia:item/mattercluster_mask", 1)),
         _ => None,
     }
 }
@@ -164,21 +167,31 @@ impl UniversiumState {
         let min = [cam_pos[0] - radius, cam_pos[1] - radius, cam_pos[2] - radius];
         let max = [cam_pos[0] + radius, cam_pos[1] + radius, cam_pos[2] + radius];
 
-        let mut drops: Vec<([f32; 3], &'static str, u32)> = Vec::new();
+        let mut drops = Vec::new();
         let _ = level.visit_entities_in(host, min, max, &mut |entity| {
             let Some(item_ent) = host.item_entity(entity) else {
                 return ControlFlow::Continue(());
             };
             let found = item_ent
-                .with_stack(host, |stack| stack.item().id(host).and_then(cosmic_world_mask))
+                .with_stack(host, |stack| {
+                    let id = stack.item().id(host)?;
+                    let (total, opacity) = if id == crate::cluster::ITEM {
+                        let total = crate::cluster::total(&stack.project()?);
+                        (total, crate::cluster::mask_opacity(total))
+                    } else {
+                        (0, 1.0)
+                    };
+                    let (mask, frames) = cosmic_world_mask(id, total)?;
+                    (opacity > 0.0).then_some((mask, frames, opacity))
+                })
                 .flatten();
-            if let (Some((mask_id, frames)), Some(pos)) = (found, entity.position(host)) {
+            if let (Some((mask_id, frames, opacity)), Some(pos)) = (found, entity.position(host)) {
                 let rel = [
                     (pos[0] - cam_pos[0]) as f32,
                     (pos[1] - cam_pos[1]) as f32 + 0.35,
                     (pos[2] - cam_pos[2]) as f32,
                 ];
-                drops.push((rel, mask_id, frames));
+                drops.push((rel, mask_id, frames, opacity));
             }
             ControlFlow::Continue(())
         });
@@ -206,7 +219,7 @@ impl UniversiumState {
         }
 
         let tick_frame = (sys_ms / 100) as u32;
-        for (center, mask_id_str, frame_count) in drops {
+        for (center, mask_id_str, frame_count, opacity) in drops {
             let Ok(mask_id) = Identifier::parse(mask_id_str) else { continue };
             let f = if frame_count > 1 { tick_frame % frame_count } else { 0 };
             let v0 = f as f32 / frame_count as f32;
@@ -250,7 +263,7 @@ impl UniversiumState {
             let mut vbytes = [0u8; 4 * 36];
             for (vi, (p, uv)) in corners.iter().enumerate() {
                 let base = vi * 36;
-                let vals: [f32; 9] = [p[0], p[1], p[2], uv[0], uv[1], 1.0, 1.0, 1.0, 1.0];
+                let vals: [f32; 9] = [p[0], p[1], p[2], uv[0], uv[1], 1.0, 1.0, 1.0, opacity];
                 for (fi, val) in vals.iter().enumerate() {
                     vbytes[base + fi * 4..base + (fi + 1) * 4].copy_from_slice(&val.to_le_bytes());
                 }
@@ -293,10 +306,12 @@ mod tests {
 
     #[test]
     fn cosmic_world_masks_cover_all_cosmic_items() {
-        assert_eq!(cosmic_world_mask("avaritia:infinity_sword"), Some(("avaritia:item/infinity_sword_mask", 9)));
-        assert_eq!(cosmic_world_mask("avaritia:infinity_bow"), Some(("avaritia:item/infinity_bow_standby_mask", 9)));
-        assert_eq!(cosmic_world_mask("avaritia:infinity_helm"), Some(("avaritia:item/infinity_armor_0_mask", 1)));
-        assert_eq!(cosmic_world_mask("avaritia:matter_cluster"), Some(("avaritia:item/mattercluster_mask", 1)));
-        assert_eq!(cosmic_world_mask("avaritia:diamond_lattice"), None);
+        assert_eq!(cosmic_world_mask("avaritia:infinity_sword", 0), Some(("avaritia:item/infinity_sword_mask", 9)));
+        assert_eq!(cosmic_world_mask("avaritia:infinity_bow", 0), Some(("avaritia:item/infinity_bow_standby_mask", 9)));
+        assert_eq!(cosmic_world_mask("avaritia:infinity_helm", 0), Some(("avaritia:item/infinity_armor_0_mask", 1)));
+        let cap = crate::cluster::MAX_NORMAL_CAPACITY;
+        assert_eq!(cosmic_world_mask(crate::cluster::ITEM, cap - 1), Some(("avaritia:item/mattercluster_mask", 1)));
+        assert_eq!(cosmic_world_mask(crate::cluster::ITEM, cap), Some(("avaritia:item/mattercluster_full_mask", 1)));
+        assert_eq!(cosmic_world_mask("avaritia:diamond_lattice", 0), None);
     }
 }

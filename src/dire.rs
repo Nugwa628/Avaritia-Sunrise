@@ -74,7 +74,7 @@ fn compile(host: &dyn Host, recipe: &Recipe) -> Option<Compiled> {
     let cfg = crate::config::current();
     let data: RecipeData = crafting::parse(recipe.json.as_ref())
         .ok()?
-        .keep_entries(|tag| crate::config::material_enabled(&cfg, tag) && has_members(host, tag));
+        .keep_entries(|tag| crate::config::material_enabled(cfg, tag) && has_members(host, tag));
     let result = host.recipe_result(&data.result.to_string()).ok().flatten()?;
     let ingredients = data.ingredients.iter().map(|j| ingredient(host, j)).collect();
     Some(Compiled { shape: data.shape, ingredients, result })
@@ -178,7 +178,7 @@ fn write_grid(scope: &mut BlockEntityScope<'_>, before: &[Option<ItemStack>], af
 }
 
 /// The player's main inventory, and which of its slots hold a stack the API cannot carry (left alone).
-fn read_inventory(host: &dyn Host, player: PlayerRef) -> Option<(Vec<Option<ItemStack>>, Vec<bool>)> {
+pub(crate) fn read_inventory(host: &dyn Host, player: PlayerRef) -> Option<(Vec<Option<ItemStack>>, Vec<bool>)> {
     player.with_inventory(host, |view| {
         (0..INVENTORY as u32)
             .map(|slot| match view.get(slot) {
@@ -192,7 +192,7 @@ fn read_inventory(host: &dyn Host, player: PlayerRef) -> Option<(Vec<Option<Item
     })
 }
 
-fn write_inventory(host: &mut dyn ServerHost, player: PlayerRef, before: &[Option<ItemStack>], after: &[Option<ItemStack>]) -> Result<(), ()> {
+pub(crate) fn write_inventory(host: &mut dyn ServerHost, player: PlayerRef, before: &[Option<ItemStack>], after: &[Option<ItemStack>]) -> Result<(), ()> {
     for (slot, (old, new)) in before.iter().zip(after).enumerate() {
         if old != new {
             player.set_inventory_slot(host, slot as u32, new.clone()).map_err(|_| ())?;

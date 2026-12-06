@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "avaritia:item/mattercluster_full",
+    "layer1": {
+      "sprite": "avaritia:item/cosmic_mattercluster_full",
+      "force_translucent": true
+    }
+  }
+}

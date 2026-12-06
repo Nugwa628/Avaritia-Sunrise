@@ -1,0 +1,45 @@
+# Avaritia's options, as the Java mod's Avaritia.cfg.
+[general]
+# Only the compressed crafting tables and the Dire Crafting Table's own recipes.
+craftingOnly = false
+# End stone in the Endest Pearl recipe.
+endStone = true
+# The World Breaker can break bedrock.
+bedrockBreaker = true
+# Plain Ultimate Stew and Cosmic Meatballs recipes.
+boringFood = false
+# The Gaping Void breaks blocks.
+endestGriefing = true
+# The Gaping Void breaks blocks with block entities.
+endestTileGriefing = true
+# World Breaker turns self-dropping ores into Fractured Ores (off by default, as in Java).
+fractured = false
+# The Infinity Boots' speed boost.
+fast = true
+# The Infinity Boots' step assist.
+stepUp = true
+# Flashy item animations.
+flashyAnimations = true
+# Exact entity registry IDs that drop wither skulls when killed with the Skullfire Sword.
+skeletonTypes = ["minecraft:skeleton", "minecraft:wither_skeleton"]
+
+[balance]
+# Added to each Neutronium Compressor recipe's count (never below 0).
+costModifier = 0
+# Added to the compressor's cost multiplier of 1 (never below 0. A cost of 0 counts as 1).
+costMultiplier = 0
+
+[materials]
+copper = true
+tin = true
+silver = true
+lead = true
+steel = true
+nickel = true
+enderium = true
+
+[compatibility]
+# Include these optional Infinity Catalyst ingredients when their tags have members.
+metallurgy = true # Tartarite ingots
+numanuma = true  # PneumaticCraft compressed iron blocks
+darksteel = true # Dark steel blocks

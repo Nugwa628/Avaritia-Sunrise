@@ -1,6 +1,6 @@
 //! `Config.configurate`: the Java mod's options that matter on Sunrise, in `config/avaritia.toml` (the Java
 //! `Avaritia.cfg` keys, in camelCase). Read once; a missing file is written with the defaults. The compat
-//! section's switches belong to modules this port leaves out.
+//! switches that only control absent integrations are omitted.
 //!
 //! alpha.1 reads the recipe options (`endStone`, and the material switches the compressor recipes and the
 //! Infinity Catalyst follow); alpha.2 the compressor's cost balance (`costModifier`, `costMultiplier`); the others
@@ -25,6 +25,7 @@ pub(crate) struct Config {
     pub fast: bool,
     pub step_up: bool,
     pub flashy_animations: bool,
+    skeleton_types: Vec<String>,
     /// `Cost Modifier` (`balance!`): added to every compressor recipe's count before the multiplier.
     pub cost_modifier: i32,
     /// `Cost Multiplier` (`balance!`): added to the compressor's cost multiplier.
@@ -37,6 +38,9 @@ pub(crate) struct Config {
     pub steel: bool,
     pub nickel: bool,
     pub enderium: bool,
+    pub metallurgy: bool,
+    pub numanuma: bool,
+    pub darksteel: bool,
 }
 
 impl Default for Config {
@@ -52,6 +56,7 @@ impl Default for Config {
             fast: true,
             step_up: true,
             flashy_animations: true,
+            skeleton_types: vec!["minecraft:skeleton".to_owned(), "minecraft:wither_skeleton".to_owned()],
             cost_modifier: 0,
             cost_multiplier: 0,
             copper: true,
@@ -61,53 +66,19 @@ impl Default for Config {
             steel: true,
             nickel: true,
             enderium: true,
+            metallurgy: true,
+            numanuma: true,
+            darksteel: true,
         }
     }
 }
 
 const FILE: &str = "avaritia.toml";
 
-pub(crate) const DEFAULT: &str = "\
-# Avaritia's options, as the Java mod's Avaritia.cfg.
-[general]
-# Only the compressed crafting tables and the Dire Crafting Table's own recipes.
-craftingOnly = false
-# End stone in the Endest Pearl recipe.
-endStone = true
-# The World Breaker can break bedrock.
-bedrockBreaker = true
-# Plain Ultimate Stew and Cosmic Meatballs recipes.
-boringFood = false
-# The Gaping Void breaks blocks.
-endestGriefing = true
-# The Gaping Void breaks blocks with block entities.
-endestTileGriefing = true
-# World Breaker turns self-dropping ores into Fractured Ores (off by default, as in Java).
-fractured = false
-# The Infinity Boots' speed boost.
-fast = true
-# The Infinity Boots' step assist.
-stepUp = true
-# Flashy item animations.
-flashyAnimations = true
-
-[balance]
-# Added to each Neutronium Compressor recipe's count (never below 0).
-costModifier = 0
-# Added to the compressor's cost multiplier of 1 (never below 0; a cost of 0 counts as 1).
-costMultiplier = 0
-
-[materials]
-copper = true
-tin = true
-silver = true
-lead = true
-steel = true
-nickel = true
-enderium = true
-";
+pub(crate) const DEFAULT: &str = include_str!("../config/avaritia.toml");
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
+static DEFAULT_CONFIG: OnceLock<Config> = OnceLock::new();
 
 /// The options from `dir/config/avaritia.toml`, read once (load conditions run before any host exists). A missing
 /// file is written with the defaults.
@@ -126,19 +97,27 @@ pub(crate) fn load_at(dir: &Path) -> &'static Config {
 }
 
 /// The options once read, else the defaults.
-pub(crate) fn current() -> Config {
-    CONFIG.get().cloned().unwrap_or_default()
+pub(crate) fn current() -> &'static Config {
+    CONFIG.get().unwrap_or_else(|| DEFAULT_CONFIG.get_or_init(Config::default))
 }
 
 /// Grinder adds a material's singularity (or block) to the Infinity Catalyst only with its switch on
 /// (`Config.copper && !getOres("blockCopper").isEmpty()`): the switch for a `c:storage_blocks/<material>` tag.
 pub(crate) fn material_enabled(cfg: &Config, tag: &str) -> bool {
-    tag.strip_prefix("c:storage_blocks/").and_then(|m| cfg.option(m)).unwrap_or(true)
+    match tag {
+        "c:ingots/tartarite" => cfg.metallurgy,
+        "c:storage_blocks/compressed_iron" => cfg.numanuma,
+        "c:storage_blocks/dark_steel" => cfg.darksteel,
+        _ => tag.strip_prefix("c:storage_blocks/").and_then(|m| cfg.option(m)).unwrap_or(true),
+    }
 }
 
-/// `key = true|false` and `key = <integer>` lines; anything else (sections, comments, unknown keys) is left alone.
+/// Read the existing scalar options and the TOML array of skeleton entity IDs.
 pub(crate) fn parse(text: &str) -> Config {
     let mut c = Config::default();
+    if let Some(types) = string_array(text, "general", "skeletonTypes") {
+        c.skeleton_types = types;
+    }
     for line in text.lines() {
         let line = line.split('#').next().unwrap_or("").trim();
         let Some((k, v)) = line.split_once('=') else { continue };
@@ -160,7 +139,83 @@ pub(crate) fn parse(text: &str) -> Config {
     c
 }
 
+/// A TOML array of strings at `[section] key = [...]`: basic or literal strings, spread over lines, with comments and
+/// a trailing comma. `None` when the key is absent or the value is not an array of strings only. (A hand parser: a
+/// crates.io dependency would move the build off the route that links the SDK's built-in JEI.)
+fn string_array(text: &str, section: &str, key: &str) -> Option<Vec<String>> {
+    let mut current = "";
+    let mut rest = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(name) = t.strip_prefix('[').and_then(|t| t.split(']').next()).filter(|_| !t.starts_with("[[")) {
+            current = name.trim();
+            continue;
+        }
+        if current != section {
+            continue;
+        }
+        if let Some((k, _)) = t.split_once('=')
+            && k.trim() == key
+        {
+            // `line` is a slice of `text`: its offset there, plus the `=`, starts the value.
+            let start = line.as_ptr() as usize - text.as_ptr() as usize + line.find('=')? + 1;
+            rest = Some(&text[start..]);
+            break;
+        }
+    }
+    let mut chars = rest?.chars().peekable();
+    let skip_blank = |chars: &mut std::iter::Peekable<std::str::Chars<'_>>| {
+        while let Some(&c) = chars.peek() {
+            if c == '#' {
+                while chars.next().is_some_and(|c| c != '\n') {}
+            } else if c.is_whitespace() {
+                chars.next();
+            } else {
+                break;
+            }
+        }
+    };
+    skip_blank(&mut chars);
+    if chars.next()? != '[' {
+        return None;
+    }
+    let mut out = Vec::new();
+    loop {
+        skip_blank(&mut chars);
+        match chars.next()? {
+            ']' => return Some(out),
+            q @ ('"' | '\'') => {
+                let mut s = String::new();
+                loop {
+                    match chars.next()? {
+                        c if c == q => break,
+                        '\\' if q == '"' => s.push(chars.next()?),
+                        '\n' => return None,
+                        c => s.push(c),
+                    }
+                }
+                out.push(s);
+                skip_blank(&mut chars);
+                match chars.next()? {
+                    ',' => {}
+                    ']' => return Some(out),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        }
+    }
+}
+
 impl Config {
+    /// Config.java:130-136, 240-253 and LudicrousEvents.java:257-258.
+    pub(crate) fn is_skeleton(&self, kind: &str) -> bool {
+        self.skeleton_types.iter().any(|id| {
+            id == kind || id == "net.minecraft.entity.monster.EntitySkeleton"
+                && matches!(kind, "minecraft:skeleton" | "minecraft:wither_skeleton")
+        })
+    }
+
     fn number_mut(&mut self, name: &str) -> Option<&mut i32> {
         Some(match name {
             "costModifier" => &mut self.cost_modifier,
@@ -204,6 +259,9 @@ impl Config {
             "steel" => &mut self.steel,
             "nickel" => &mut self.nickel,
             "enderium" => &mut self.enderium,
+            "metallurgy" => &mut self.metallurgy,
+            "numanuma" => &mut self.numanuma,
+            "darksteel" => &mut self.darksteel,
             _ => return None,
         })
     }
@@ -232,6 +290,33 @@ mod tests {
         assert!(!material_enabled(&c, "c:storage_blocks/copper"));
         assert!(material_enabled(&c, "c:storage_blocks/tin"));
         assert!(material_enabled(&c, "c:ingots/tartarite"));
+    }
+
+    #[test]
+    fn skeleton_types_are_exact_ids_with_a_legacy_skeleton_alias() {
+        let defaults = Config::default();
+        assert!(defaults.is_skeleton("minecraft:skeleton"));
+        assert!(defaults.is_skeleton("minecraft:wither_skeleton"));
+        assert!(!defaults.is_skeleton("minecraft:stray"));
+        let cfg = parse("[general]\nskeletonTypes = [\n  'minecraft:stray', # 26.3 registry ID\n  \"example:ice_skeleton\",\n]\n");
+        assert!(cfg.is_skeleton("minecraft:stray"));
+        assert!(cfg.is_skeleton("example:ice_skeleton"));
+        assert!(!cfg.is_skeleton("minecraft:wither_skeleton"));
+        let empty = parse("[general]\nskeletonTypes = []\n");
+        assert!(!empty.is_skeleton("minecraft:skeleton"));
+        let legacy = parse("[general]\nskeletonTypes = ['net.minecraft.entity.monster.EntitySkeleton']\n");
+        assert_eq!(legacy.is_skeleton("minecraft:wither_skeleton"), defaults.is_skeleton("minecraft:wither_skeleton"));
+        assert_eq!(parse("[general]\nskeletonTypes = [true]\n"), defaults);
+    }
+
+    #[test]
+    fn compatibility_switches_filter_the_optional_catalyst_ingredients() {
+        let cfg = parse("[compatibility]\nmetallurgy = false\nnumanuma = false\ndarksteel = false\n");
+        for tag in ["c:ingots/tartarite", "c:storage_blocks/compressed_iron", "c:storage_blocks/dark_steel"] {
+            assert!(material_enabled(&Config::default(), tag));
+            assert!(!material_enabled(&cfg, tag));
+        }
+        assert!(material_enabled(&cfg, "c:storage_blocks/steel"));
     }
 
     #[test]

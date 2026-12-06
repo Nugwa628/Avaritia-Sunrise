@@ -128,7 +128,9 @@ impl Hooks for Mod {
         for menu in [collector::MENU, compressor::MENU, opener::MENU] {
             let _ = r.register_menu_screen(menu, Arc::new(machine_screens::create));
         }
-        let _ = opener::CLUSTER.set(r.item_key(cluster::ITEM));
+        let cluster_key = r.item_key(cluster::ITEM);
+        let _ = opener::CLUSTER.set(cluster_key);
+        r.item_part(cluster_key, cluster::MatterCluster);
 
         gear::register(r);
         fractured::register(r);
@@ -165,20 +167,26 @@ impl Hooks for Mod {
         items::tooltip(host, event, self.fast_boots.load(Ordering::Relaxed));
     }
 
+    fn item_model_property(&self, _host: &dyn ClientHost, event: &mut ItemModelPropertyEvent<'_>) {
+        if event.property == cluster::FULL_MODEL {
+            event.value = cluster::total(event.stack) >= cluster::MAX_NORMAL_CAPACITY;
+        }
+        fractured::item_model_property(event);
+    }
+
+    fn register_item_tint_sources(&self, _: &RegistrationContext, event: &mut RegisterItemTintSourcesEvent<'_>) {
+        event.register(Identifier::parse(cluster::MASK_TINT).unwrap(), |_| {
+            Ok(|_: &dyn ClientHost, input: &ItemTintInput<'_>| cluster::mask_tint(cluster::total(input.stack)))
+        });
+        fractured::register_tint_source(event);
+    }
+
     fn register_render_pipelines(&self, _cx: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
         self.universium.register_pipeline(event);
     }
 
     fn register_special_model_renderer(&self, _cx: &RegistrationContext, event: &mut RegisterSpecialModelRendererEvent<'_>) {
         render::halo::register(event);
-    }
-
-    fn register_item_tint_sources(&self, _cx: &RegistrationContext, event: &mut RegisterItemTintSourcesEvent<'_>) {
-        fractured::register_tint_source(event);
-    }
-
-    fn item_model_property(&self, _host: &dyn ClientHost, event: &mut ItemModelPropertyEvent<'_>) {
-        fractured::item_model_property(event);
     }
 
     fn ingredient(&self, _cx: &dyn DataLoadContext, event: &mut IngredientEvent<'_>) -> Option<IngredientDefinition> {
@@ -416,6 +424,10 @@ impl BlockEntityPart for Compressor {
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         compressor::can_place(event)
     }
+
+    fn menu_quick_move(&self, event: &mut MenuQuickMoveEvent<'_>) -> Flow {
+        compressor::quick_move(event)
+    }
 }
 
 #[mod_api::sunrise_part]
@@ -433,6 +445,10 @@ impl BlockEntityPart for Opener {
 
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         opener::can_place(event)
+    }
+
+    fn pre_remove_side_effects(&self, _level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        opener::before_removal(event);
     }
 }
 
