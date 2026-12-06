@@ -1,6 +1,7 @@
 //! Avaritia (SpitefulFox; GT: New Horizons' 1.7.10 fork, 1.100, MIT) for Sunrise's mod API.
 //!
 //! - `crafting.rs`: `ExtremeCraftingManager` and its recipe classes, the 9x9 matching (pure; `cargo test`);
+//! - `compressed.rs`: `BlockDoubleCraft` / `BlockTripleCraft`, the compressed crafting tables' 3x3 menu;
 //! - `dire.rs`: `BlockDireCrafting` / `TileEntityDireCrafting` / `ContainerExtremeCrafting`, the Dire Crafting Table;
 //! - `screen.rs`: `GUIExtremeCrafting`;
 //! - `machines.rs`: the machine blocks' facing and their menus opening;
@@ -23,6 +24,7 @@
 
 mod cluster;
 mod collector;
+mod compressed;
 mod compressor;
 mod config;
 mod crafting;
@@ -72,6 +74,9 @@ impl LoadCondition for ConfigCondition {
 /// The Dire Crafting Table: block, block entity and menu.
 pub(crate) struct DireTable;
 
+/// The compressed crafting tables: block, block entity and menu.
+pub(crate) struct CompressedTable;
+
 /// The machines' blocks.
 pub(crate) struct Machine;
 
@@ -105,6 +110,15 @@ impl Hooks for Mod {
         r.block_container(&block, dire::container());
         r.menu_part(dire::MENU, DireTable);
         let _ = r.register_menu_screen(dire::MENU, Arc::new(screen::create));
+
+        let kind = r.block_entity_type("compressed_crafting").blocks(&compressed::BLOCKS).build();
+        r.block_entity_part(&kind, CompressedTable).expect("avaritia:compressed_crafting is a native block entity type");
+        for id in compressed::BLOCKS {
+            let key = r.block_key(id);
+            r.block_container(&key, compressed::container());
+        }
+        r.menu_part(compressed::MENU, CompressedTable);
+        let _ = r.register_menu_screen(compressed::MENU, Arc::new(compressed::create));
 
         for id in machines::MACHINES {
             let key = r.block_key(id);
@@ -365,6 +379,38 @@ impl MenuPart for DireTable {
 
     fn menu_slot_take(&self, event: &mut MenuSlotTakeEvent<'_>) {
         dire::result_taken(event);
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for CompressedTable {
+    /// `onBlockActivated`: `openGui(Avaritia.instance, 0, ...)`, a crafting table's menu.
+    fn use_without_item(&self, side: HostSide<'_>, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        match side {
+            HostSide::Server(host) => compressed::open(host, event.click),
+            HostSide::Client(_) => Some(InteractionResult::Success),
+        }
+    }
+
+    fn use_item_on(&self, side: HostSide<'_>, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
+        match side {
+            HostSide::Server(host) => compressed::open(host, event.click),
+            HostSide::Client(_) => Some(InteractionResult::Success),
+        }
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for CompressedTable {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+}
+
+#[mod_api::sunrise_part]
+impl MenuPart for CompressedTable {
+    fn menu_removed(&self, host: &mut dyn ServerHost, event: &mut MenuRemovedEvent<'_>) {
+        compressed::closed(host, event);
     }
 }
 

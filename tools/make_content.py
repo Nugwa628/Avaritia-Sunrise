@@ -41,7 +41,8 @@ OUT_DIRS = ["assets", "data"]
 # Blocks: (26.3 id, 1.7 registry name, meta, 1.7 unlocalized name, template, sounds, hardness, resistance (the
 # 1.7 setResistance value), tool, harvest level, faces, extra tags)
 # faces: "all" texture | ("bottom_top", top, side, bottom) | ("machine", top, side, front)
-# 1.7's getExplosionResistance is resistance / 5 (setHardness alone leaves it at hardness * 5 / 5 = hardness).
+# 1.7's setResistance stores resistance * 3 and getExplosionResistance returns that / 5, so 26.3's explosion
+# resistance is resistance * 3 / 5 (2000 -> 1200, obsidian's); setHardness alone leaves it at hardness * 5 / 5.
 BLOCKS = [
     ("double_craft", "Double_Craft", 0, "compressed_workbench", "minecraft:crafting_table", "minecraft:oak_planks", 4.0, None,
      "axe", 0, "double_craft", []),
@@ -132,6 +133,20 @@ def armor(points, slot):
 TOOL = {"!minecraft:max_damage": {}, "!minecraft:damage": {}}
 
 
+def weapon(damage, speed, comps=None):
+    """1.7's tool attack damage (ItemSword 4 + material damage; ItemTool pickaxe 2, spade 1, axe 3 + material
+    damage) as the `base_attack_damage` modifier over the player's 1. 1.7 has no attack speed; the modifier keeps
+    the template's (`speed`)."""
+    c = dict(comps or {})
+    c["minecraft:attribute_modifiers"] = [
+        {"type": "minecraft:attack_damage", "id": "minecraft:base_attack_damage", "amount": float(damage),
+         "operation": "add_value", "slot": "mainhand"},
+        {"type": "minecraft:attack_speed", "id": "minecraft:base_attack_speed", "amount": speed,
+         "operation": "add_value", "slot": "mainhand"},
+    ]
+    return c
+
+
 def boots():
     """The boots: their armour, and InfinityArmorRuntimeHandler.jumpBoost's `motionY += 0.4 + 0.4` on each jump as
     a jump strength modifier (26.3's jump velocity is the jump strength)."""
@@ -154,15 +169,15 @@ ITEMS = [
     ("matter_cluster", "Matter_Cluster", "item.avaritia_mattercluster.name", "minecraft:diamond", "cosmic", 1,
      "mattercluster", {}),
     ("skull_sword", "Skull_Sword", "item.skullfire_sword.name", "minecraft:diamond_sword", "epic", 1, "skull_sword",
-     {}),
+     weapon(4 + 3, -2.4)),  # ToolMaterial.EMERALD
     ("infinity_pickaxe", "Infinity_Pickaxe", "item.infinity_pickaxe.name", "minecraft:netherite_pickaxe", "cosmic", 1,
-     "infinity_pickaxe", TOOL),
+     "infinity_pickaxe", weapon(2 + 6, -2.8, TOOL)),
     ("infinity_sword", "Infinity_Sword", "item.infinity_sword.name", "minecraft:netherite_sword", "cosmic", 1,
-     "infinity_sword", TOOL),
+     "infinity_sword", weapon(4 - 3, -2.4, TOOL)),
     ("infinity_shovel", "Infinity_Shovel", "item.infinity_shovel.name", "minecraft:netherite_shovel", "cosmic", 1,
-     "infinity_shovel", TOOL),
+     "infinity_shovel", weapon(1 + 7, -3.0, TOOL)),
     ("infinity_axe", "Infinity_Axe", "item.infinity_axe.name", "minecraft:netherite_axe", "cosmic", 1, "infinity_axe",
-     TOOL),
+     weapon(3 + 20, -3.0, TOOL)),
     ("infinity_bow", "Infinity_Bow", "item.infinity_bow.name", "minecraft:bow", "cosmic", 1, "infinity_bow_standby",
      TOOL),
     # ItemArmorInfinity: ArmorMaterial "infinity" (9999, {6, 16, 12, 6}, 1000).
@@ -366,6 +381,16 @@ FOOD = {
                       ["wheat", "carrot", "potato", "apple", "melon", "pumpkin", "cactus", "red_mushroom",
                        "brown_mushroom"]],
     "cosmic_meatballs": ["minecraft:beef", "minecraft:chicken", "minecraft:porkchop", "minecraft:cod"],
+}
+
+# Mincer.countThoseCalories with Config.boringFood on: fixed vanilla items, no Pile of Neutrons, one of each food
+# (Items.melon is the slice, Items.fish the raw cod).
+BORING_FOOD = {
+    "ultimate_stew": ["minecraft:wheat", "minecraft:carrot", "minecraft:potato", "minecraft:apple",
+                      "minecraft:melon_slice", "minecraft:pumpkin", "minecraft:cactus", "minecraft:red_mushroom",
+                      "minecraft:brown_mushroom"],
+    "cosmic_meatballs": ["minecraft:beef", "minecraft:beef", "minecraft:chicken", "minecraft:chicken",
+                         "minecraft:porkchop", "minecraft:porkchop", "minecraft:cod", "minecraft:cod"],
 }
 
 
@@ -584,7 +609,7 @@ def write_all(w):
     needs = {3: [], 2: []}
     beacon, immune = [], []
     for (bid, _, _, _, template, sounds, hardness, resistance, tool, level, faces, tags) in BLOCKS:
-        res = hardness if resistance is None else resistance / 5.0
+        res = hardness if resistance is None else resistance * 3.0 / 5.0
         props = {"hardness": hardness, "explosion_resistance": res, "sounds": sounds,
                  "requires_tool": template != "minecraft:crafting_table"}
         block = {"template": template, "properties": props}
@@ -820,6 +845,10 @@ def write_all(w):
 
     # The menu of the Dire (Extreme) Crafting Table: slot 0 the result, 1..81 the grid (TileEntityDireCrafting).
     w.json(f"data/{ID}/sunrise/menu/dire_crafting.json", {"slots": 82, "data_slots": 0, "results": [0]})
+    # The compressed crafting tables' menu (ContainerCustomWorkbench, a ContainerWorkbench): 0..8 the 3x3 grid,
+    # crafting as vanilla's table does, 9 the result.
+    w.json(f"data/{ID}/sunrise/menu/compressed_crafting.json",
+           {"slots": 10, "data_slots": 0, "crafting": {"grid": 0, "size": 3, "result": 9}})
     # The machines' menus: ContainerNeutron (slot 0 the neutrons), ContainerCompressor (0 the input, 1 the output;
     # progress and target as two 15-bit halves each) and the cluster opener's panel (0 the cluster, 1 the output).
     w.json(f"data/{ID}/sunrise/menu/neutron_collector.json", {"slots": 1, "data_slots": 0, "results": [0]})
@@ -862,7 +891,11 @@ def write_all(w):
             res["count"] = makes
         w.json(f"data/{ID}/recipe/extreme/{food_id}.json", conditioned(
             {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in inputs], "result": res},
-            NOT_CRAFTING_ONLY))
+            NOT_CRAFTING_ONLY, {"type": f"{ID}:config", "option": "boringFood", "value": False}))
+        w.json(f"data/{ID}/recipe/extreme/{food_id}_boring.json", conditioned(
+            {"type": f"{ID}:extreme_shapeless", "ingredients": [{"ingredient": x} for x in BORING_FOOD[food_id]],
+             "result": {"id": a(food_id)}},
+            NOT_CRAFTING_ONLY, {"type": f"{ID}:config", "option": "boringFood", "value": True}))
     for s, cost, inp, option in COMPRESSOR:
         r = {"type": f"{ID}:compressor", "ingredient": inp, "cost": cost, "result": {"id": a(f"{s}_singularity")}}
         conds = [NOT_CRAFTING_ONLY]
@@ -1062,7 +1095,7 @@ def self_check(root):
         makes, inputs = food_recipe(kinds)
         if len(inputs) > 81:
             errors.append(f"{food_id}: {len(inputs)} inputs do not fit the 81 cells")
-        for x in inputs:
+        for x in inputs + BORING_FOOD[food_id]:
             check_ing(food_id, x)
     # Mincer's arithmetic, against the Java for known cases.
     if food_recipe(["x"] * 9)[0] != 1 or food_recipe(["x"] * 4) != (1, [a("neutron_pile")] + ["x"] * 8):
