@@ -39,6 +39,7 @@ mod machine_screens;
 mod machines;
 mod opener;
 mod panel;
+mod panel_sync;
 mod protection;
 mod render;
 mod screen;
@@ -95,6 +96,7 @@ impl Hooks for Mod {
         render::halo::set_flashy_animations(cfg.flashy_animations);
         self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
+        panel_sync::register(r);
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
         r.item_part_tag("avaritia:immortal_items", immortal::Immortal);
@@ -177,6 +179,14 @@ impl Hooks for Mod {
                 event.recipe_types.push(kind.to_owned());
             }
         }
+    }
+
+    fn register_configuration_tasks(&self, host: &mut dyn ServerHost, event: &mut RegisterConfigurationTasksEvent<'_>) {
+        panel_sync::register_task(host, event);
+    }
+
+    fn client_player_logging_out(&self, _host: &mut dyn ClientHost, _event: &mut ClientPlayerLoggingOutEvent) {
+        panel_sync::disconnect();
     }
 
     fn item_picked_up(&self, host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {

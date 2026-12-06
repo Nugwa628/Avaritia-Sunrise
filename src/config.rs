@@ -235,7 +235,7 @@ impl Config {
     /// drops them), and a 0 would make every singularity free. A cost below 1 counts as 1 for the same reason.
     pub(crate) fn compressor_cost(&self, cost: i32) -> i32 {
         let modifier = self.cost_modifier.max(0);
-        let multiplier = (1 + self.cost_multiplier).max(0);
+        let multiplier = self.cost_multiplier.saturating_add(1).max(0);
         cost.saturating_add(modifier).saturating_mul(multiplier).max(1)
     }
 
@@ -245,7 +245,7 @@ impl Config {
         c.option_mut(name).map(|v| *v)
     }
 
-    fn option_mut(&mut self, name: &str) -> Option<&mut bool> {
+    pub(crate) fn option_mut(&mut self, name: &str) -> Option<&mut bool> {
         Some(match name {
             "craftingOnly" => &mut self.crafting_only,
             "endStone" => &mut self.end_stone,

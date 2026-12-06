@@ -182,12 +182,11 @@ mod jei_plugin {
     }
 
     /// `ExtremeCraftingManager.getRecipeList()` as cards, by category.
-    fn extreme(host: &dyn Host) -> (Vec<RegisteredRecipe>, Vec<RegisteredRecipe>) {
-        let cfg = crate::config::current();
+    fn extreme(host: &dyn Host, cfg: &crate::config::Config) -> (Vec<RegisteredRecipe>, Vec<RegisteredRecipe>) {
         let (mut shaped, mut shapeless) = (Vec::new(), Vec::new());
         for recipe in host.recipes_of_type(crate::dire::RECIPE_TYPE).iter() {
             let Ok(data) = crate::crafting::parse(recipe.json.as_ref()) else { continue };
-            let data = data.keep_entries(|tag| crate::config::material_enabled(&cfg, tag) && crate::dire::has_members(host, tag));
+            let data = data.keep_entries(|tag| crate::config::material_enabled(cfg, tag) && crate::dire::has_members(host, tag));
             let Some(result) = host.recipe_result(&data.result.to_string()).ok().flatten() else { continue };
             let Some(card) = extreme_card(&data, result, |j| stacks(host, j, 1)) else { continue };
             let list = if card.shapeless { &mut shapeless } else { &mut shaped };
@@ -197,8 +196,7 @@ mod jei_plugin {
     }
 
     /// `CompressorManager.getRecipes()` as cards, the input's count the cost the compressor asks (`getPrice`).
-    fn compression(host: &dyn Host) -> Vec<RegisteredRecipe> {
-        let cfg = crate::config::current();
+    fn compression(host: &dyn Host, cfg: &crate::config::Config) -> Vec<RegisteredRecipe> {
         let mut out = Vec::new();
         for recipe in host.recipes_of_type(crate::compressor::RECIPE_TYPE).iter() {
             let Some((ingredient, cost, result)) = crate::compressor::parse(recipe.json.as_ref()) else { continue };
@@ -222,10 +220,11 @@ mod jei_plugin {
         }
 
         fn register_recipes(&self, host: &dyn ClientHost, reg: &mut RecipeRegistration) {
-            let (shaped, shapeless) = extreme(host);
+            let cfg = crate::panel_sync::client_config();
+            let (shaped, shapeless) = extreme(host, &cfg);
             reg.add_registered_recipes(RecipeTypeId::new(EXTREME), shaped);
             reg.add_registered_recipes(RecipeTypeId::new(EXTREME_SHAPELESS), shapeless);
-            reg.add_registered_recipes(RecipeTypeId::new(COMPRESSION), compression(host));
+            reg.add_registered_recipes(RecipeTypeId::new(COMPRESSION), compression(host, &cfg));
         }
 
         fn register_recipe_catalysts(&self, reg: &mut CatalystRegistration) {
