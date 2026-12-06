@@ -147,7 +147,12 @@ fn string_array(text: &str, section: &str, key: &str) -> Option<Vec<String>> {
     let mut rest = None;
     for line in text.lines() {
         let t = line.trim();
-        if let Some(name) = t.strip_prefix('[').and_then(|t| t.split(']').next()).filter(|_| !t.starts_with("[[")) {
+        if t.starts_with("[[") {
+            // An array of tables: not a section this parser reads keys from.
+            current = "";
+            continue;
+        }
+        if let Some((name, _)) = t.strip_prefix('[').and_then(|t| t.split_once(']')) {
             current = name.trim();
             continue;
         }
@@ -307,6 +312,12 @@ mod tests {
         let legacy = parse("[general]\nskeletonTypes = ['net.minecraft.entity.monster.EntitySkeleton']\n");
         assert_eq!(legacy.is_skeleton("minecraft:wither_skeleton"), defaults.is_skeleton("minecraft:wither_skeleton"));
         assert_eq!(parse("[general]\nskeletonTypes = [true]\n"), defaults);
+        // An array of tables ends [general]; its keys are not general's.
+        assert_eq!(parse("[general]\n[[foo]]\nskeletonTypes = ['minecraft:stray']\n"), defaults);
+        // A header with no closing bracket is not a header.
+        assert!(parse("[general]\n[oops\nskeletonTypes = ['minecraft:stray']\n").is_skeleton("minecraft:stray"));
+        // Unterminated strings and CRLF do not panic.
+        assert_eq!(parse("[general]\r\nskeletonTypes = ['minecraft:stray\r\n"), defaults);
     }
 
     #[test]
