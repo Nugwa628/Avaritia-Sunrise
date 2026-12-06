@@ -293,12 +293,23 @@ pub(crate) fn break_block(host: &mut dyn ServerHost, event: &mut BreakBlockEvent
             let sneak = sneaking(&*host, player.entity());
             if !sneak && let Some(level) = player.level(&*host) {
                 let steps = area::felling_steps(area::AXE_RANGE);
-                lock(&FELLINGS).push((level, player.uuid(), Felling::start(event.pos, steps)));
+                let uuid = player.uuid();
+                let mut all = lock(&FELLINGS);
+                // A break during this player's felling (a held attack) joins it: one reach, one visit cap.
+                let joined = all.iter_mut().any(|(l, p, f)| *l == level && *p == uuid && f.join(event.pos, steps));
+                if !joined {
+                    all.push((level, uuid, Felling::start(event.pos, steps)));
+                }
             }
             Flow::Continue
         }
         _ => Flow::Continue,
     }
+}
+
+/// The server stopped: fellings still running belong to its levels, not to the next world's.
+pub(crate) fn forget_fellings() {
+    lock(&FELLINGS).clear();
 }
 
 /// `ItemAxeInfinity.EventHandler.onTickEnd`: the fellings of this level break their queued blocks in order and queue

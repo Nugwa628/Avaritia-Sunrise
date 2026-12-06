@@ -403,6 +403,7 @@ impl Hooks for Mod {
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         self.immortal_drops.clear();
+        gear::tools::forget_fellings();
     }
 
     /// A `/reload` can change which items the tag holds: the cached verdicts are asked again.

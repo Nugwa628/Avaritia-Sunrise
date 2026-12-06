@@ -124,6 +124,23 @@ impl Felling {
         self.pending.drain(..n).collect()
     }
 
+    /// A break of the same player at `pos` while this felling runs (a held attack keeps breaking the blocks the
+    /// crosshair finds next, as fast as the client ticks): within this felling's reach it joins it, sharing the
+    /// felling's reach and visit cap, instead of starting a felling of its own with fresh caps (Java starts another
+    /// `BlockSwapper`; uncapped there, but here each one would add up to [`FELLING_MAX_VISITS`] and its own reach).
+    /// `pos` spreads even though the player already broke it. False when `pos` is out of reach: a felling of its own.
+    pub(crate) fn join(&mut self, pos: [i32; 3], steps: i32) -> bool {
+        let far: i32 = (0..3).map(|i| (pos[i] - self.origin[i]).abs()).sum();
+        if far > self.reach || self.pending.is_empty() {
+            return false;
+        }
+        if pos != self.origin {
+            self.checked.insert(pos);
+        }
+        self.pending.push(Swapper { pos, steps, leaves: false, force: true });
+        true
+    }
+
     /// [`spread`] from `s` (already broken), within this felling's reach and visit cap, queued after what waits.
     pub(crate) fn spread_from(&mut self, s: Swapper, mut at: impl FnMut([i32; 3]) -> Neighbour) {
         if self.checked.len() >= FELLING_MAX_VISITS {
@@ -374,6 +391,50 @@ mod tests {
         let (broken, _) = fell(&world, [0, 0, 0], 32);
         assert!(broken.iter().all(|p| p[0].abs() + p[1].abs() + p[2].abs() <= 35));
         assert!(broken.len() <= FELLING_MAX_VISITS + 1);
+    }
+
+    /// A held attack: after the felling's first tick the player breaks two more blocks of the board (one already
+    /// queued, one not yet). They join the running felling, so its reach and visit cap still hold; a break out of
+    /// reach does not join.
+    #[test]
+    fn breaks_during_a_felling_join_it() {
+        let mut world = HashMap::new();
+        for x in -60..60 {
+            for y in 0..2 {
+                for z in -60..60 {
+                    let log = (x + y + z) % 2 == 0;
+                    world.insert([x, y, z], if log { Neighbour::Log } else { Neighbour::Leaf });
+                }
+            }
+        }
+        let steps = felling_steps(AXE_RANGE);
+        let mut f = Felling::start([0, 1, 0], steps);
+        let mut gone: HashSet<[i32; 3]> = HashSet::new();
+        let tick = |f: &mut Felling, gone: &mut HashSet<[i32; 3]>| {
+            for s in f.take(FELLING_BLOCKS_PER_TICK) {
+                if !s.force && (gone.contains(&s.pos) || !world.contains_key(&s.pos)) {
+                    continue;
+                }
+                gone.insert(s.pos);
+                f.spread_from(s, |p| {
+                    if gone.contains(&p) { Neighbour::Other } else { world.get(&p).copied().unwrap_or(Neighbour::Other) }
+                });
+            }
+        };
+        gone.insert([0, 1, 0]);
+        tick(&mut f, &mut gone);
+        for pos in [[0, 0, 1], [0, 0, 30]] {
+            assert!(!gone.contains(&pos));
+            assert!(f.join(pos, steps), "{pos:?} is within reach");
+            gone.insert(pos);
+        }
+        assert!(!f.join([0, 0, 40], steps), "out of reach: a felling of its own");
+        while !f.is_done() {
+            tick(&mut f, &mut gone);
+        }
+        assert!(gone.len() <= FELLING_MAX_VISITS + 6, "{} broken", gone.len());
+        assert!(gone.iter().all(|p| p[0].abs() + (p[1] - 1).abs() + p[2].abs() <= 35));
+        assert!(!f.join([0, 0, 2], steps), "a finished felling takes no more");
     }
 
     #[test]
