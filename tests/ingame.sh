@@ -178,7 +178,7 @@ for f in assets/avaritia/items/*.json; do
   n=$((n + 1)); cmd "clear @s"; r=$(say "give @s avaritia:$i"); w 2
   if echo "$r" | grep -q '"success":true' && c inventory | grep -q "\"avaritia:$i\""; then ok "give $i"; else no "give $i" "$r"; fi
 done
-same "36 items besides the blocks" "$n" 36
+same "37 items besides the blocks (36 + the Fractured Ore)" "$n" 37
 cmd "clear @s"
 
 echo "== the 18 extreme recipes in the Dire Crafting Table (2 of each ingredient; taking one craft uses one of each)"

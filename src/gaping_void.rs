@@ -28,6 +28,19 @@ struct VoidSnapshot {
 }
 
 static NEARBY_VOIDS: Mutex<Vec<VoidSnapshot>> = Mutex::new(Vec::new());
+
+/// The ids of the Gaping Voids the client has drawn, each with whether it has resolved by id yet. A client level query
+/// (`visit_entities_in`) never returns this mod-declared entity and the client is not told of its construction, so a
+/// void is found when its renderer first draws it, and from then on by id each tick, wherever the camera looks.
+static CLIENT_VOIDS: Mutex<Vec<(u32, bool)>> = Mutex::new(Vec::new());
+
+/// The renderer drew Gaping Void `id`: remember it.
+fn note_drawn(id: u32) {
+    let mut ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
+    if !ids.iter().any(|(known, _)| *known == id) {
+        ids.push((id, false));
+    }
+}
 /// Current frame's fullscreen fade ARGB (`0` when outside every void's fade range).
 static VOID_FADE_ARGB: AtomicU32 = AtomicU32::new(0);
 pub(crate) const FADE_LAYER_ID: &str = "avaritia:gaping_void_fade";
@@ -395,17 +408,21 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
     let h: &dyn Host = &*host;
     let (Some(level), Some(at)) = (player.level(h), player.entity().position(h)) else { return };
     let mut voids = Vec::new();
-    let _ = level.visit_entities_in(
-        h,
-        at.map(|p| p - PARTICLE_RANGE),
-        at.map(|p| p + PARTICLE_RANGE),
-        &mut |entity| {
-            if entity.kind(h).and_then(|k| k.id(h)).is_some_and(|id| id == VOID) {
-                voids.push(entity);
+    {
+        // A void that resolved once and no longer does has left the client; one not yet resolved may not have joined.
+        let mut ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
+        ids.retain_mut(|(id, seen)| match h.entity(*id) {
+            Some(entity) => {
+                *seen = true;
+                let near = entity.position(h).is_some_and(|p| (0..3).all(|axis| (p[axis] - at[axis]).abs() <= PARTICLE_RANGE));
+                if near && entity.level(h) == Some(level) {
+                    voids.push(entity);
+                }
+                true
             }
-            ControlFlow::Continue(())
-        },
-    );
+            None => !*seen,
+        });
+    }
     let mut snapshots = Vec::with_capacity(voids.len());
     for void in voids {
         let Some(center) = void.position(&*host) else { continue };
@@ -450,6 +467,7 @@ pub(crate) fn register_fade_layer(event: &mut RegisterGuiLayersEvent<'_>) {
                 // Out of a world: forget the last world's voids so none flashes on the next join.
                 VOID_FADE_ARGB.store(0, Ordering::Relaxed);
                 NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 return;
             }
             let argb = VOID_FADE_ARGB.load(Ordering::Relaxed);
@@ -584,6 +602,7 @@ impl EntityRenderer for Renderer {
             .and_then(|snapshot| snapshot.get(&self.0).ok().flatten())
             .copied()
             .unwrap_or_default();
+        note_drawn(entity.id);
         let age = f64::from(age) + f64::from(entity.partial);
         let scale = void_scale(age) as f32;
         let distance = entity.distance_to_camera_sq.sqrt() as f32;

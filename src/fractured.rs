@@ -46,6 +46,30 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         ores_item: r.tag_key("c:ores").typed(),
     });
     r.item_part(fractured_ore, FracturedOreItem);
+    if let Some(id) = Identifier::parse_namespaced(INGREDIENT_KIND) {
+        r.register_holder_set_type(&id, FracturedOreItems);
+    }
+}
+
+/// The ingredient kind read as an item holder set: the Fractured Ore item, whatever its ore. Sunrise's loot loader reads
+/// every `minecraft:smelting` ingredient as a holder set (for `furnace_smelt`), and a world refused to load with these
+/// recipes on (`smelting[0].ingredient: item set type "avaritia:fractured_ore" is not read`). Recipes still match
+/// through [`ingredient`]'s predicate.
+struct FracturedOreItems;
+
+impl HolderSetKind for FracturedOreItems {
+    type Config = ();
+
+    fn decode(&self, _data: &DatapackValue) -> Result<(), HolderSetError> {
+        Ok(())
+    }
+
+    fn resolve(&self, _config: &(), lookup: &dyn HolderSetLookup) -> Result<Vec<Identifier>, HolderSetError> {
+        Ok(Identifier::parse_namespaced(ITEM)
+            .filter(|id| lookup.registry().to_string() == "minecraft:item" && lookup.contains_entry(id))
+            .into_iter()
+            .collect())
+    }
 }
 
 pub(crate) fn cache_blocks(host: &dyn Host) {
