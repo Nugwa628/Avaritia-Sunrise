@@ -1,0 +1,154 @@
+== Avaritia round 4 in game: commit 03721e1, 2026-12-06T11:25Z, world AvaritiaRound4 in /home/sirus/code/avaritia-port/run/game-uc, phases 1 2 3
+== phase 1: defaults but endestGriefing = false, JEI off
+  config: craftingOnly = false endStone = true bedrockBreaker = true boringFood = false endestGriefing = false endestTileGriefing = true fractured = false fast = true stepUp = true flashyAnimations = true copper = true costModifier = 0 costMultiplier = 0 
+PASS the launch's enabled mods list Avaritia
+== Metal block sounds: the 5 metal blocks place and break with the stone sound set (Java's soundTypeMetal)
+PASS neutronium_block: placed with block.stone.place, broken with block.stone.break, no block.metal.* (place: minecraft:block.stone.place:1; break: minecraft:block.stone.break:1)
+PASS infinity_block: placed with block.stone.place, broken with block.stone.break, no block.metal.* (place: minecraft:block.stone.place:1; break: minecraft:block.stone.break:1)
+PASS neutron_collector: placed with block.stone.place, broken with block.stone.break, no block.metal.* (place: minecraft:block.stone.place:1; break: minecraft:block.stone.break:1)
+PASS neutronium_compressor: placed with block.stone.place, broken with block.stone.break, no block.metal.* (place: minecraft:block.stone.place:1; break: minecraft:block.stone.break:1)
+PASS cluster_opener: placed with block.stone.place, broken with block.stone.break, no block.metal.* (place: minecraft:block.stone.place:1; break: minecraft:block.stone.break:1)
+  (pitch: not observable through sunrise-ctl; status.heard has names and counts only)
+== Cluster Opener with hoppers: clusters in from the top and a side, only the output out through the bottom
+PASS two clusters (top hopper, side hopper) opened: the bottom hopper and chest got 200 stone and 14 diamonds
+PASS   no unopened cluster came out through the bottom
+PASS   the side hopper's cobblestone did not go in (only clusters do)
+PASS   the opener is empty
+PASS output full of dirt, a cluster waiting: below get the dirt, then the cluster's contents, never the cluster
+== Heaven Arrow Punch on a mob (a cow that cannot walk, 1000 health): Punch 0, I, II at the same draw and aim
+  cow X moved: Punch 0 1.989 (lost 157.0 health), I 5.492 (lost 159.0), II 8.792 (lost 157.0)
+PASS every shot hit the cow (60 damage each) (157.0 159.0 157.0)
+PASS Punch pushes harder: I moves the cow more than none, II more than I (by 0.5+ blocks each) (1.989 / 5.492 / 8.792)
+PASS an iron golem (knockback resistance 1) is pushed by Punch II as Java's addVelocity would (none 0.0, II 3.163) (0.0 / 3.163)
+PASS the Punch II primary carries avaritia:heaven_punch_2
+PASS a Punch II primary into the ground rained sub-arrows (35)
+PASS   none of the sub-arrows carries a heaven_punch tag
+PASS a plain Punch II bow's arrow still knocks the cow back (vanilla, 8.792 blocks) without the heaven marker (moved 8.792, heaven primaries 0)
+== Longbow of the Heavens: rapid fire while held (every 13 ticks), nothing after release
+  primaries first seen at ticks: 13 26 40 52 (released at 60)
+PASS held ~60 ticks: 4+ primaries, each 12-15 ticks after the last (rapid fire every 13) (4 primaries, gaps 13 14 12)
+PASS released: no more primaries in the next 60 ticks
+== Heaven Arrow with sword rain off: a primary without the rain marker lands and rains nothing
+PASS   no sub-arrows came from it
+PASS   control: the same primary with the rain marker rains 35
+== Immortal Item: a protected stack (Infinity Ingot) against fire, lava, cactus, TNT; the void and /kill remove it
+PASS lava: the ingot stays, the diamond burns (ingot diamond)
+PASS fire: the ingot stays, the diamond burns
+PASS cactus: the ingot stays, the diamond is pricked away
+PASS TNT: the ingot stays, the diamond is blown up
+PASS a stack the player tossed into lava stays
+PASS below the world: both removed by out_of_world damage
+PASS /kill removes a protected drop
+== Infinity Catalyst advancement: not on /give or pickup; on a craft (cursor), a shift-click craft; not on a shift-click with no room
+PASS /give: not granted
+PASS   picked up from the ground: not granted (the catalyst is in the inventory: 'avaritia:infinity_catalyst': 1)
+PASS   the grid holds the catalyst recipe
+PASS taken onto the cursor: granted
+PASS a shift-click craft: granted, the catalyst in the inventory (adv 1, {'avaritia:infinity_catalyst': 1})
+PASS a shift-click with no room: not granted
+PASS   and the result is still there
+PASS the catalyst craft for phase 2 (granted, saved over the relaunch)
+== Sword of the Cosmos on the Ender Dragon
+  dragon: status.fight id 264, health 200.0
+  screenshot tests/results/screens/round4/dragon-view.png
+  picked: never; health after 3 clicks and attack 264: 200.0 (attack: {"error":"no entity 264"})
+SKIP the Sword of the Cosmos on the Ender Dragon: the dragon renders (dragon-view.png) but Sunrise's client never picks it: looking-at gives kind none at 7 pitches from 3 spots under and beside its body, 3 real left clicks there and sunrise-ctl attack 264 ({"error":"no entity 264"}) leave it at 200.0 health
+== Rendering: the Gaping Void (birth, mid, intersecting blocks, collapse, off-frustum) with the world frozen
+  fov option: 70
+  screenshot tests/results/screens/round4/void-none.png
+  the void appeared after 3 stepped ticks
+  screenshot tests/results/screens/round4/void-birth.png
+  screenshot tests/results/screens/round4/void-mid.png
+  screenshot tests/results/screens/round4/void-offright.png
+  screenshot tests/results/screens/round4/void-offleft.png
+  screenshot tests/results/screens/round4/void-collapse.png
+  game time at birth 5990, at the collapse shot 6174; the void is still there
+  screenshot tests/results/screens/round4/void-none-offright.png
+  screenshot tests/results/screens/round4/void-none-offleft.png
+  birth_white 2032 none_white 0
+  mid_inner 10.4 mid_dark_pct 88.8 r_mid_px 229 halo_ring 56.6
+  collapse_inner 210.1 r_col_px 113
+  inside_pillar_none 100.8 inside_pillar_mid 0.0
+  front_pillar_none 99.6 front_pillar_mid 99.6 gap_mid 0.0
+  edge_right 29668 edge_right_none 0
+  edge_left 7602 edge_left_none 0
+PASS birth: a white flash at the centre (2032 near-white px; 0 without the void)
+PASS mid: the core is pitch black (inner 60% of a 229 px disc, the front pillar left out: 88.8% under 10, mean 10.4 with the portal particles in front)
+PASS collapse: the core flashes white again (inner 60% of a 113 px disc: mean 210.1)
+PASS intersect: the pillar inside the sphere is hidden (mean 100.8 without, 0.0 with the void)
+PASS intersect: the pillar in front of the sphere stays visible over the disc (mean 99.6; the disc beside it 0.0)
+PASS off-frustum: the centre 10 degrees past either screen edge, the outer 300 px still show the black core (dark px right 29668, left 7602; without the void 0 / 0)
+== Rendering: universium on dropped items (camera-facing billboard), world frozen
+  screenshot tests/results/screens/round4/dropped-cosmic-a.png
+  screenshot tests/results/screens/round4/dropped-cosmic-b.png
+  screenshot tests/results/screens/round4/dropped-cosmic-turned.png
+  screenshot tests/results/screens/round4/dropped-cosmic-hidden-a.png
+  screenshot tests/results/screens/round4/dropped-cosmic-hidden-b.png
+PASS cyan-white pixels (blue over red by 20+, a channel over 160) on the cosmic items, none on the iron sword (137 right / 0 left; the items' own cyan counts too)
+PASS the cosmic items change between frames with the world frozen (the overlay and the sword's own animated sprite), the iron sword's half does not (260 / 0 px)
+  (dropped-cosmic-zoom.png, judged by eye: the overlay is a faint camera-facing square at the hilt and on the bow, offset from the spinning item's own silhouette)
+PASS behind a stone wall: no star pixels and no change over it (1 stars, 0 px in its right 40%) (stars 1 (open 137), change 0 px)
+  (dropped-cosmic-turned.png: judged by eye for the parallax)
+== Rendering: the Longbow's pull frames through the game's own use
+  screenshot tests/results/screens/round4/bow-standby.png
+  shots (index:ticks since the press): 1:1 2:4 3:7 4:10
+  drawn looks and each shot's look@tick (0 is the rest pose): 4 1@1 2@4 3@7 4@10
+PASS 3+ drawn looks besides the rest pose, in order through the draw (4 1@1 2@4 3@7 4@10)
+== Rendering: the halo pulse's amplitude in inventory slots (flashyAnimations = true)
+  screenshot tests/results/screens/round4/halo-pulse.png
+  slot, ring max luminance change, ring px changing 30+, core px, box px changing 30+, max change in the 2 px outside the 16 x 16 slot: slot-9 148 547 984 998 0
+  slot, ring max luminance change, ring px changing 30+, core px, box px changing 30+, max change in the 2 px outside the 16 x 16 slot: slot-11 76 176 480 1345 0
+  slot, ring max luminance change, ring px changing 30+, core px, box px changing 30+, max change in the 2 px outside the 16 x 16 slot: slot-13 124 460 1647 1567 107
+  slot, ring max luminance change, ring px changing 30+, core px, box px changing 30+, max change in the 2 px outside the 16 x 16 slot: slot-15 92 289 1533 541 33
+  slot, ring max luminance change, ring px changing 30+, core px, box px changing 30+, max change in the 2 px outside the 16 x 16 slot: slot-17 0 0 1557 0 0
+PASS pulse: the ring outside the Infinity Catalyst, Infinity Ingot and Endest Pearl changes by 30+ (148 / 124 / 92)
+PASS no pulse: the 2 px outside the Iron Singularity's and the diamond's 16 x 16 slots stay put (0 / 0)
+  (the Iron Singularity's own sprite is animated, singularity.png.mcmeta as in Java, so its core ring changes: 76)
+== An Infinity Ingot left on the ground for phase 2 (still protected after the reload)
+PASS the Infinity Ingot is on the ground before the save
+== phase 2: relaunch with JEI on (same config)
+PASS the launch turned JEI on
+== After the reload: the protected drop and the catalyst advancement
+PASS the Infinity Ingot left on the ground is still there
+PASS   dropped into lava after the reload, it stays (the diamond beside it burns: 0 left)
+PASS the catalyst advancement earned in phase 1 survives the reload
+== JEI: U on the Neutronium Ingot
+  screenshot tests/results/screens/round4/jei-neutronium-ingot-u.png
+PASS U on the Neutronium Ingot opens JEI's recipe screen
+  screenshot tests/results/screens/round4/jei-neutronium-ingot-u-tab2.png
+  screenshot tests/results/screens/round4/jei-neutronium-ingot-u-tab3.png
+  screenshot tests/results/screens/round4/jei-neutronium-ingot-u-tab4.png
+  (judged by eye: the tabs hold the cards that use the Neutronium Ingot: Xtreme Crafting's and the crafting table's)
+== phase 3: a dedicated server (costMultiplier 1, copper off, JEI on) and two JEI clients: R4Op (local config: defaults) and R4Guest (local: costModifier 4)
+  config: craftingOnly = false endStone = true bedrockBreaker = true boringFood = false endestGriefing = true endestTileGriefing = true fractured = false fast = true stepUp = true flashyAnimations = true copper = true costModifier = 0 costMultiplier = 0 
+PASS the dedicated server runs Avaritia and JEI
+PASS both players are on the server
+== Recipe panel values from the server (iron: 7296 by default; server (7296 + 0) x 2 = 14592; R4Guest's own (7296 + 4) x 1 = 7300)
+  screenshot tests/results/screens/round4/a-server-iron.png
+  screen: mod
+  screenshot tests/results/screens/round4/b-server-iron.png
+  screen: mod
+  screenshot tests/results/screens/round4/a-server-catalyst.png
+  screen: mod
+  screenshot tests/results/screens/round4/b-server-catalyst.png
+  screen: mod
+PASS on the server both clients' compressor cards show the same cost (cut-out count px differing: scale 1.96 / 1.96)
+== The compressor's actual cost on the server (the panel's 14592): Progress 14590, then one block at a time
+PASS the server's compressor makes an Iron Singularity at 14592 blocks, not at 14591
+-- R4Guest reconnects
+  screenshot tests/results/screens/round4/b-reconnect-iron.png
+  screen: mod
+PASS after a reconnect R4Guest's card shows the server's cost again
+== Heaven Arrow Punch on a player, and a shield (R4Op shoots R4Guest from 10 blocks; R4Guest in survival, absorption 255)
+  R4Guest's X moved: no Punch 0.986, Punch II 8.284, Punch II into a raised shield 0.0
+PASS Punch II pushes a remote player further than no Punch, seen on that player's own client (0.986 / 8.284)
+PASS a shield-blocked Punch II hit adds no Punch push (shield 0.0, none 0.986, Punch II 8.284)
+== Back to local worlds: each client's own config again
+  screenshot tests/results/screens/round4/a-local-iron.png
+  screenshot tests/results/screens/round4/b-local-iron.png
+  screenshot tests/results/screens/round4/a-local-catalyst.png
+PASS the catalyst card: no Copper Singularity on the server (copper = false there) for either client, one in R4Op's local world (coloured px in its second row: 0 / 0 server, 492 local)
+PASS in local worlds the cards differ from the server's and from each other (px: A-local vs server 888, B-local vs server 903, A vs B 375)
+  (read by eye: a-server-iron / b-server-iron / b-reconnect-iron show 14592, a-local-iron 7296, b-local-iron 7300;
+   a/b-server-catalyst no Copper Singularity, a-local-catalyst with it)
+RESULT pass=64 fail=0 skip=1
