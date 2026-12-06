@@ -1,7 +1,6 @@
 use crate::config;
 use mod_api::*;
 use std::cell::Cell;
-use std::f64::consts::TAU;
 use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -588,6 +587,37 @@ pub(crate) fn combine_fades(fades: impl IntoIterator<Item = u32>) -> u32 {
     (a << 24) | (c * 0x010101)
 }
 
+type VoidFace = [[f32; 3]; 3];
+
+fn void_faces() -> &'static [VoidFace] {
+    static FACES: OnceLock<Vec<VoidFace>> = OnceLock::new();
+    FACES.get_or_init(|| {
+        // The bundled OBJ uses triangular faces and a solid white texture.
+        let mut vertices = Vec::new();
+        let mut faces = Vec::new();
+        for line in include_str!("../orig/avaritia/model/hemisphere.obj").lines() {
+            let mut parts = line.split_whitespace();
+            match parts.next() {
+                Some("v") => vertices.push(std::array::from_fn(|_| {
+                    parts.next().unwrap().parse::<f32>().unwrap()
+                })),
+                Some("f") => faces.push(std::array::from_fn(|_| {
+                    let index = parts.next().unwrap().split('/').next().unwrap();
+                    vertices[index.parse::<usize>().unwrap() - 1]
+                })),
+                _ => {}
+            }
+        }
+        faces
+    })
+}
+
+fn void_facing([dx, dy, dz]: [f64; 3]) -> (f32, f32) {
+    let yaw = dx.atan2(dz).to_degrees();
+    let pitch = dx.hypot(dz).atan2(dy).to_degrees() + 90.0;
+    (yaw as f32, pitch as f32)
+}
+
 pub(crate) struct Renderer(pub AttachmentKey<i32>);
 
 impl EntityRenderer for Renderer {
@@ -607,48 +637,43 @@ impl EntityRenderer for Renderer {
         let scale = void_scale(age) as f32;
         let distance = entity.distance_to_camera_sq.sqrt() as f32;
         let glow = (void_glow(age) * 255.0) as u32;
-        let up = draw.view().camera_up();
-        let horizontal = draw.view().camera_left();
-        let point =
-            |x: f32, y: f32| std::array::from_fn(|axis| horizontal[axis] * x + up[axis] * y);
+        if scale <= 0.0 {
+            return Ok(());
+        }
 
+        let camera = draw.view().camera_position();
+        let (yaw, pitch) = void_facing(std::array::from_fn(|axis| {
+            entity.position[axis] - camera[axis]
+        }));
         draw.unlit(true);
-        if scale > 0.0 {
-            let close = (1.0 - distance / (2.2 * scale)).max(0.0);
-            let halo = 0.58 * scale * (1.0 + 1.5 * close.powi(4));
+        draw.push();
+        draw.rotate_about([0.0, 1.0, 0.0], yaw, [0.0; 3]);
+        draw.rotate_about([1.0, 0.0, 0.0], pitch, [0.0; 3]);
+
+        let close = (1.0 - distance / (2.2 * scale)).max(0.0);
+        let halo = 0.58 * scale * (1.0 + 1.5 * close.powi(4));
+        draw.quad(
+            "avaritia:entity/voidhalo",
+            [
+                [-halo, halo, 0.0],
+                [-halo, -halo, 0.0],
+                [halo, -halo, 0.0],
+                [halo, halo, 0.0],
+            ],
+            [0.0, 0.0, 16.0, 16.0],
+            glow * 0x010101,
+        );
+
+        draw.scale([scale; 3]);
+        for &[a, b, c] in void_faces() {
             draw.quad(
-                "avaritia:entity/voidhalo",
-                [
-                    point(-halo, halo),
-                    point(-halo, -halo),
-                    point(halo, -halo),
-                    point(halo, halo),
-                ],
+                "avaritia:entity/void",
+                [a, b, c, c],
                 [0.0, 0.0, 16.0, 16.0],
                 glow * 0x010101,
             );
-
-            // Draw the opaque core as a camera-facing disk, with the halo behind it.
-            let radius = scale * 0.5;
-            let forward = draw.view().camera_forward();
-            let depth = (distance * 0.5).min(0.02);
-            let core = |x, y| {
-                let p = point(x, y);
-                std::array::from_fn(|axis| p[axis] - depth * forward[axis])
-            };
-            for index in 0..32 {
-                let rim = |i| {
-                    let (y, x) = (TAU * f64::from(i) / 32.0).sin_cos();
-                    core(x as f32 * radius, y as f32 * radius)
-                };
-                draw.quad(
-                    "avaritia:entity/void",
-                    [core(0.0, 0.0), rim(index), rim(index + 1), rim(index + 1)],
-                    [0.0, 0.0, 16.0, 16.0],
-                    glow * 0x010101,
-                );
-            }
         }
+        draw.pop();
         Ok(())
     }
 }
@@ -656,6 +681,22 @@ impl EntityRenderer for Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_void_core_has_the_original_mesh_depth_and_triangles() {
+        let faces = void_faces();
+        assert_eq!(faces.len(), 180);
+        assert!(faces.iter().flatten().any(|vertex| vertex[2] == 0.5));
+        assert!(faces.iter().flatten().any(|vertex| vertex[2] == 0.0));
+        assert!(faces.iter().all(|[a, b, c]| a != b && b != c && a != c));
+    }
+
+    #[test]
+    fn the_void_pole_faces_the_camera() {
+        assert_eq!(void_facing([0.0, 0.0, 1.0]), (0.0, 180.0));
+        assert_eq!(void_facing([1.0, 0.0, 0.0]), (90.0, 180.0));
+        assert_eq!(void_facing([0.0, -1.0, 0.0]), (0.0, 270.0));
+    }
 
     #[test]
     fn orbit_particles_lie_on_the_sphere_and_point_out() {
