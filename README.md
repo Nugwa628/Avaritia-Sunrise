@@ -73,7 +73,8 @@ defaults; the world is deleted and made afresh each run. It runs the real game c
   items.
 - No Endest Pearl impact, Gaping Void, Heaven Arrows or Immortal Item.
 - No cosmic shader, halo, pulse, rainbow text, armour model or wings.
-- No recipe-panel categories and no W guide.
+- No W guide. The recipe-panel categories (Xtreme Crafting, Xtreme Shapeless, Neutronium Compressor) need the
+  built-in JEI switched on and are not yet checked in game.
 
 ## Singularities with no source item on a plain Sunrise install
 
@@ -107,7 +108,7 @@ Construct, Draconic Evolution, MineTweaker) and the fractured ores are left out 
 - `orig/`: the original's resources (not shipped); `tools/make_content.py` writes `assets/` and `data/` from them.
 - `ref/`: local reference clones (not committed; see `ref/README.md`).
 - `src/`: the Rust, mirroring the Java class by class: `crafting.rs` (9×9 matching), `dire.rs` (the table's block
-  entity and menu), `screen.rs`, `machines.rs`, `items.rs`, `config.rs`.
+  entity and menu), `screen.rs`, `machines.rs`, `items.rs`, `config.rs`, `panel.rs` (NEI's handlers as JEI categories).
 - `tests/`: `ingame.sh`, the in-game suite driven through `sunrise-ctl`, and its logs in `tests/results/`.
 
 ## Build
