@@ -47,6 +47,8 @@ pub(crate) fn client_config() -> Config {
     config
 }
 
+/// The last server's config no longer applies: on a disconnect, and when a join reaches configuration (another
+/// server, a transfer), so a server that sends none (a vanilla one) leaves the viewer on the client's own config.
 pub(crate) fn disconnect() {
     *SERVER_CONFIG.lock().unwrap() = None;
 }
@@ -120,5 +122,15 @@ mod tests {
         }
         assert!(local.fractured);
         assert_eq!(local.compressor_cost(608), i32::MAX);
+    }
+
+    #[test]
+    fn forgetting_the_server_puts_the_clients_own_config_back() {
+        let mut server = Config::default();
+        server.cost_modifier = 77;
+        *SERVER_CONFIG.lock().unwrap() = Some(PanelConfig::snapshot(&server));
+        assert_eq!(client_config().cost_modifier, 77);
+        disconnect();
+        assert_eq!(client_config().cost_modifier, config::current().cost_modifier);
     }
 }

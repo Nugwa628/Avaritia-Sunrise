@@ -41,6 +41,7 @@ mod opener;
 mod panel;
 mod panel_sync;
 mod protection;
+mod scatter;
 mod render;
 mod screen;
 mod text;
@@ -190,6 +191,13 @@ impl Hooks for Mod {
 
     fn client_player_logging_out(&self, _host: &mut dyn ClientHost, _event: &mut ClientPlayerLoggingOutEvent) {
         panel_sync::disconnect();
+    }
+
+    /// Every join that reaches configuration (a new server, a transfer; not a play-to-configuration switch) starts
+    /// from the client's own panel config until that server's task sends its own. Gives no identity (abstains).
+    fn client_identity(&self, _context: &dyn ClientIdentityHost, _event: &mut ClientIdentityEvent) -> Option<ClientIdentity> {
+        panel_sync::disconnect();
+        None
     }
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
@@ -397,6 +405,11 @@ impl Hooks for Mod {
         self.immortal_drops.clear();
     }
 
+    /// A `/reload` can change which items the tag holds: the cached verdicts are asked again.
+    fn tags_updated(&self, _context: &dyn ReloadContext, _event: &mut TagsUpdatedEvent) {
+        self.immortal_drops.tags_changed();
+    }
+
     fn entity_tick_post(&self, side: HostSide<'_>, event: &mut EntityTickPostEvent<'_>) {
         if let HostSide::Server(host) = side {
             heaven::tick(host, event);
@@ -434,8 +447,8 @@ impl BlockEntityPart for DireTable {
         Some(Compound::new())
     }
 
-    fn pre_remove_side_effects(&self, _level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
-        dire::before_removal(event);
+    fn pre_remove_side_effects(&self, level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        dire::before_removal(level, event);
     }
 
     fn menu_quick_move(&self, event: &mut MenuQuickMoveEvent<'_>) -> Flow {
@@ -532,6 +545,10 @@ impl BlockEntityPart for Collector {
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         collector::tick(event);
     }
+
+    fn pre_remove_side_effects(&self, level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        collector::before_removal(level, event);
+    }
 }
 
 #[mod_api::sunrise_part]
@@ -545,6 +562,10 @@ impl BlockEntityPart for Compressor {
 
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         compressor::tick(event);
+    }
+
+    fn pre_remove_side_effects(&self, level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        compressor::before_removal(level, event);
     }
 
     fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
