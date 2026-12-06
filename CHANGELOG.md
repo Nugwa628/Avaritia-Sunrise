@@ -1,6 +1,82 @@
+# 1.100.0-alpha.3
+
+Unreleased: no release is published. The manifests (`Cargo.toml`, `sunrise-mod.toml`) are stamped `1.100.0-alpha.3`.
+Targets Sunrise Dev `dev-2026-12-02-814d486`. Parity is 87% (174 of 199 rows Same, 14 Differs, 4 Untested, 3 Missing,
+4 Engine-blocked; see `PARITY.md`), up from 67% at alpha.2.
+
+In game, all six suites at commit `7c24ace` on `814d486` (alpha-3 `69ee6f7` plus the Heaven Arrow Punch fix), none failed:
+
+| Suite | Checks | Log |
+|---|---|---|
+| `tests/ingame.sh` (alpha.1 content) | 202 | `tests/results/ingame-7c24ace.log` |
+| `tests/ingame-next.sh` (machines, gear, entities, rendering) | 95 | `tests/results/ingame-next-7c24ace.log` |
+| `tests/ingame-coverage.sh` (blocks, resources, singularities, options, languages, advancements) | 241 | `tests/results/ingame-coverage-7c24ace.log` |
+| `tests/ingame-round2.sh` (round-2 features, JEI, a dedicated server with two clients) | 86 | `tests/results/ingame-round2-7c24ace.log` |
+| `tests/ingame-round3.sh` (the 39 Untested rows of alpha.2, four launches) | 130 (1 skipped) | `tests/results/ingame-round3-7c24ace.log` |
+| `tests/ingame-round4.sh` (the Differs and rendering changes, a dedicated server with two JEI clients) | 64 (1 skipped) | `tests/results/ingame-round4-7c24ace.log` |
+
+The skipped check in rounds 3 and 4 is the Sword of the Cosmos on the Ender Dragon: the client's crosshair never picks
+it, so the hit cannot land through the control socket. The first `tests/ingame-next.sh` run at `7c24ace` failed 14
+checks (Nature's Ruin's checkerboard felled 4934 blocks, then the totem kill, the sword's blocking, the breastplate's
+flight and the Longbow's checks in the same world) in paths the Punch fix does not touch; an immediate rerun passed
+95/0, as did the runs at `69ee6f7` and `36157ce`. It is kept as `tests/results/ingame-next-7c24ace-run1.log`, not
+reproduced and not explained, under investigation. 144 unit tests pass (`cargo test`).
+
+The tree this entry describes is `39df0d4`: `7c24ace` plus the small3 lane's changes (`2ae43c8`, `65b0278`, `f70f18b`,
+`a244de8`), which the suites have not run. Their rows say so in `PARITY.md`.
+
+Fixed, found by the in-game runs and the reviews (one commit each):
+
+- Universium: the overlay never drew on dropped cosmic items, because the client has no item entity reference; it now
+  reads the item from the client replica's NBT (`b01774c`, `050e150`).
+- Skullfire Sword: the description line sat below the attribute lines; it goes right under the name (`3841394`).
+- Nature's Ruin's grass-to-dirt and the World Breaker's bedrock-to-air changed only the server; the blocks are now
+  sent to the clients (`9d28aa0`).
+- The tools' break speeds and the destroyer's `canHarvest` were ignored on the client that times the break; the hooks
+  now read the main hand through `LivingRef` (`872577d`: the hammer on obsidian took 172 ticks and the destroyer on
+  stone 151 before; now 126 against Java's 120, and 7 against 4).
+- Infinity Bow: the pull frames never played because the client-side `use_item` skipped the engine's use start; the
+  override and the Longbow's 8-tick release workaround are gone (`7a61e30`). The halo's pulse was too small to show; it
+  is Java's Gaussian, `N(0.95, 0.15^2)` clamped to [0.65, 1.25] (`7a61e30`).
+- Heaven Arrow Punch pushed no player on a dedicated server, because Sunrise's damage event has no direct entity for a
+  player victim; the pending hit is now matched by its victim (`7c24ace`).
+
+Differs closed (the audit of all twenty is `tests/results/PARITY-evidence-differs.md`):
+
+- The five metal blocks play 26.3's stone place and break sounds at pitch 1.5 (`c694c18`; the pitch is code, not
+  observed).
+- Heaven Arrow Punch is applied after an accepted hit, as Java's impulse (`f96f899`, `7c24ace`).
+- Immortal Item drops are killed only by the void (`82fc1e8`).
+- The Infinity Catalyst advancement is granted by a craft, not by `/give` or pickup (`bd0f300`).
+- The recipe panel takes the dedicated server's compressor costs and catalyst entries through a configuration payload
+  that is cleared on disconnect and on a join that reaches configuration (`d2b0d77`, `f70f18b`).
+- The Gaping Void is world geometry: a depth-tested sphere and a halo billboard replace the atlas disc and the
+  hemisphere mesh (`fbed26d`).
+- The Longbow's release works (`7a61e30`); rapid fire and release run in game.
+
+Reverted: the Cluster Opener's input-only hoppers (`2ff061f`, reverted by `cf45f3e`): on 26.3 one item capability
+serves hoppers and pipes alike, and a hopper below pulled clusters back out unopened. Every face feeds clusters in and
+gives the output out; that Differs row stays. The Differs that stay, and the universium on dropped items (a faint
+camera-facing patch offset from the item, not on its mask; now a Differs row), are in `PARITY.md`.
+
+Added:
+
+- `tests/ingame-round3.sh` and `tests/ingame-round4.sh`, with their logs, screenshots (`tests/results/screens/round3/`
+  and `round4/`) and evidence notes.
+- `tools/compare_extreme.py`: every extreme recipe is read out of the Java `Grinder` and `Mincer` and compared item by
+  item with the 21 recipe files (21 of 21 match, no differences); `make_content.py --check` runs it when `ref/` exists
+  (`a244de8`).
+- Break drops of the Neutron Collector, the Neutronium Compressor and the Dire Crafting Table scatter in pieces of
+  10-30 with `nextGaussian() * 0.05` motion, as Java's `breakBlock` (`src/scatter.rs`, `2ae43c8`; unit tests only).
+- Immortal Item asks its tag on the join and when the item changes, not every tick, and decides again after a tag
+  reload (`65b0278`).
+
+Not yet: the break drops' scatter in game, the Ender Dragon, the sound pitch, a protected drop spawned as loot, and
+the Engine-blocked rows (the cosmic shader on inventory, hand and worn items; distinct Heaven Arrow entities).
+
 # 1.100.0-alpha.2
 
-Unreleased: no release is published. The manifests (`Cargo.toml`, `sunrise-mod.toml`) are stamped `1.100.0-alpha.2`.
+Unreleased: no release is published; the manifests have moved on to `1.100.0-alpha.3` (above), and what follows is what alpha.2 held.
 Targets Sunrise Dev `dev-2026-12-02-814d486`. Parity is 67% (133 of 199 rows Same, 20 Differs, 39 Untested, 3 Missing,
 4 Engine-blocked; see `PARITY.md`).
 
