@@ -80,6 +80,8 @@ pub(crate) struct CompressedTable;
 /// The machines' blocks.
 pub(crate) struct Machine;
 
+struct MetalBlock;
+
 /// The machines' block entities.
 pub(crate) struct Collector;
 pub(crate) struct Compressor;
@@ -120,6 +122,10 @@ impl Hooks for Mod {
         r.menu_part(compressed::MENU, CompressedTable);
         let _ = r.register_menu_screen(compressed::MENU, Arc::new(compressed::create));
 
+        for id in ["avaritia:neutronium_block", "avaritia:infinity_block"] {
+            let key = r.block_key(id);
+            r.block_part(key, MetalBlock);
+        }
         for id in machines::MACHINES {
             let key = r.block_key(id);
             r.block_part(key, Machine);
@@ -415,7 +421,19 @@ impl MenuPart for CompressedTable {
 }
 
 #[mod_api::sunrise_part]
+impl BlockPart for MetalBlock {
+    fn sound_type(&self, _level: LevelSide<'_>, event: &mut SoundTypeEvent<'_>) {
+        // 1.7's soundTypeMetal selects stone with base volume 1 and pitch 1.5.
+        event.sound.pitch = 1.5;
+    }
+}
+
+#[mod_api::sunrise_part]
 impl BlockPart for Machine {
+    fn sound_type(&self, level: LevelSide<'_>, event: &mut SoundTypeEvent<'_>) {
+        MetalBlock.sound_type(level, event);
+    }
+
     fn state_for_placement(&self, level: LevelSide<'_>, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         machines::state_for_placement(level, event)
     }

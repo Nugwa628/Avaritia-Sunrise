@@ -229,11 +229,11 @@ BLOCKS_INFO="double_craft 4 axe wood
 triple_craft 8 axe wood
 dire_crafting 50 pick glass
 crystal_matrix 50 pick glass
-neutronium_block 50 pick iron
-infinity_block 50 pick iron
-neutron_collector 20 pick iron
-neutronium_compressor 20 pick iron
-cluster_opener 20 pick iron"
+neutronium_block 50 pick stone
+infinity_block 50 pick stone
+neutron_collector 20 pick stone
+neutronium_compressor 20 pick stone
+cluster_opener 20 pick stone"
 ticks_for(){ python3 -c 'import math, sys; h, m, s = map(float, sys.argv[1:]); print(math.ceil(h * m / s))' "$@"; }
 mine(){ # BLOCK TOOL: place BLOCK by hand at (X, 100, 12) from the south, then mine it with TOOL ("-" bare hand)
   local b=$1 tool=$2
