@@ -105,11 +105,30 @@ struct HaloDrawArg {
     pulse_scale: Option<f32>,
 }
 
-/// Deterministic pulse scale around 0.95 (mirroring `FancyHaloRenderer.java:91`:
-/// `xs = rand.nextGaussian() * 0.15 + 0.95`, clamped so the pulse stays within the slot).
+/// `FancyHaloRenderer.java:100`: `t.setColorRGBA_F(1.0f, 1.0f, 1.0f, 0.6f)`.
+pub(crate) const PULSE_COLOR: u32 = 0x99_FFFFFF;
+/// `FancyHaloRenderer.java:91`: `xs = rand.nextGaussian() * 0.15 + 0.95`.
+pub(crate) const PULSE_MEAN: f64 = 0.95;
+pub(crate) const PULSE_STDDEV: f64 = 0.15;
+pub(crate) const PULSE_MIN_SCALE: f32 = 0.65;
+pub(crate) const PULSE_MAX_SCALE: f32 = 1.25;
+
+/// Deterministic Box-Muller Gaussian sample matching `FancyHaloRenderer.java:91`:
+/// `xs = rand.nextGaussian() * 0.15 + 0.95`, stepped at 60 Hz so each frame draws an independent
+/// jitter around 0.95 (with ~37% of frames exceeding 1.0 and visibly peeking past the 16 px icon),
+/// clamped to `[0.65, 1.25]` so the pulse stays within the slot's halo bounds.
 pub(crate) fn compute_pulse_scale(time_secs: f64) -> f32 {
-    let s = (time_secs * 14.0).sin() * 0.06 + (time_secs * 23.3).cos() * 0.04;
-    (0.95 + s as f32).clamp(0.82, 1.08)
+    let step = (time_secs * 60.0).floor() as i64 as u64;
+    let hash = |mut x: u64| -> u64 {
+        x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^ (x >> 31)
+    };
+    let u1 = (((hash(step.wrapping_mul(2)) >> 11) as f64) + 0.5) / ((1u64 << 53) as f64);
+    let u2 = ((hash(step.wrapping_mul(2).wrapping_add(1)) >> 11) as f64) / ((1u64 << 53) as f64);
+    let z = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+    ((PULSE_MEAN + z * PULSE_STDDEV) as f32).clamp(PULSE_MIN_SCALE, PULSE_MAX_SCALE)
 }
 
 /// The pulse copy's pose: scaled by `s` about the slot centre (`glTranslated(ox, ox, 1)`,
@@ -180,7 +199,7 @@ impl SpecialModelRenderer for HaloItemRenderer {
         if let Some(s) = arg.pulse_scale {
             let pose = pulse_pose(s);
             collector.with_pose(pose, |child| {
-                child.submit_model(&self.base, SpecialModelTints::Uniform(0x99_FFFFFF), overlay_opts)
+                child.submit_model(&self.base, SpecialModelTints::Uniform(PULSE_COLOR), overlay_opts)
             })?;
         }
 
@@ -319,10 +338,34 @@ mod tests {
     }
 
     #[test]
-    fn pulse_scale_stays_within_slot_bounds() {
-        for i in 0..100 {
-            let s = compute_pulse_scale(i as f64 * 0.07);
-            assert!((0.82..=1.08).contains(&s), "out of bounds: {s}");
+    fn pulse_scale_matches_java_gaussian_distribution_and_alpha() {
+        // FancyHaloRenderer.java:100: alpha = 0.6f -> round(0.6 * 255) = 153 = 0x99.
+        assert_eq!(PULSE_COLOR >> 24, (0.6_f64 * 255.0).round() as u32);
+        assert_eq!(PULSE_COLOR & 0x00FF_FFFF, 0x00FF_FFFF);
+
+        let n = 1000usize;
+        let samples: Vec<f32> = (0..n).map(|i| compute_pulse_scale(i as f64 / 60.0)).collect();
+        for &s in &samples {
+            assert!(
+                (PULSE_MIN_SCALE..=PULSE_MAX_SCALE).contains(&s),
+                "out of bounds: {s}"
+            );
         }
+        let mean = samples.iter().map(|&s| f64::from(s)).sum::<f64>() / n as f64;
+        let var = samples
+            .iter()
+            .map(|&s| (f64::from(s) - mean).powi(2))
+            .sum::<f64>()
+            / n as f64;
+        let stddev = var.sqrt();
+        let over_one = samples.iter().filter(|&&s| s > 1.0).count() as f64 / n as f64;
+        let max_s = samples.iter().copied().fold(0.0f32, f32::max);
+        assert!((mean - PULSE_MEAN).abs() < 0.03, "mean {mean}");
+        assert!((stddev - PULSE_STDDEV).abs() < 0.03, "stddev {stddev}");
+        assert!(
+            (0.25..=0.50).contains(&over_one),
+            "expected ~37% of frames > 1.0 so pulse peeks past icon, got {over_one}"
+        );
+        assert!(max_s > 1.15, "pulse must visibly exceed icon size, max was {max_s}");
     }
 }

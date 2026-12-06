@@ -9,12 +9,19 @@
 
 use mod_api::*;
 use std::ops::ControlFlow;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const PIPELINE_ID: &str = "avaritia:universium";
 const SHADER_ID: &str = "avaritia:core/universium";
 const COSMIC_STARS_ID: &str = "avaritia:misc/cosmic_stars";
+const ITEM_ENTITY_KIND: &str = "minecraft:item";
+/// Vertical offset from an item entity's feet to the visual centre of its bobbing 0.5-block sprite.
+const DROP_CENTER_Y: f64 = 0.35;
+/// Camera-ward depth nudge so the translucent cosmic mask sits cleanly in front of the spinning 3D item
+/// without z-fighting, while remaining depth-tested against world blocks.
+const DROP_CAMERA_NUDGE: f32 = 0.22;
 
 /// Std140 uniform block matching `UniversiumParams` in `shaders/universium.fsh` (5 x vec4 = 80 bytes).
 #[derive(Clone, Copy, Debug)]
@@ -105,14 +112,75 @@ pub(crate) fn cosmic_world_mask(item_id: &str, cluster_total: i32) -> Option<(&'
     }
 }
 
+/// Extracts `(item_id, cluster_total)` from a client-side `minecraft:item` entity's NBT compound.
+///
+/// Sunrise at pin `814d486` returns `None` from `ClientHost::item_entity(entity)` (`client_item_entity`),
+/// whereas `EntityRef::client_nbt(host)` encodes `Target::Item` via `item_entity_to_nbt`, exposing `Item.id`
+/// and `Item.components["minecraft:custom_data"].clusteritems.total`.
+pub(crate) fn parse_dropped_item_nbt(entity_nbt: &Compound) -> Option<(String, i32)> {
+    let Tag::Compound(item) = entity_nbt.get(&JavaString::from("Item"))? else {
+        return None;
+    };
+    let Tag::String(id_raw) = item.get(&JavaString::from("id"))? else {
+        return None;
+    };
+    let id = id_raw.to_string().ok()?;
+    let cluster_total = if id == crate::cluster::ITEM {
+        item.get(&JavaString::from("components"))
+            .and_then(|t| match t {
+                Tag::Compound(c) => c.get(&JavaString::from(crate::cluster::CUSTOM_DATA)),
+                _ => None,
+            })
+            .and_then(|t| match t {
+                Tag::Compound(c) => c.get(&JavaString::from(crate::cluster::MAINTAG)),
+                _ => None,
+            })
+            .and_then(|t| match t {
+                Tag::Compound(c) => c.get(&JavaString::from(crate::cluster::MAINCOUNTTAG)),
+                _ => None,
+            })
+            .and_then(|t| match t {
+                Tag::Int(n) => Some(*n),
+                _ => None,
+            })
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    Some((id, cluster_total))
+}
+
+/// Camera-relative centre of a dropped cosmic item's billboard, nudged slightly toward the camera
+/// so it clears the spinning 3D item mesh while staying depth-tested against world geometry.
+pub(crate) fn dropped_billboard_center(
+    entity_pos: [f64; 3],
+    cam_pos: [f64; 3],
+    cam_forward: [f32; 3],
+) -> [f32; 3] {
+    let rel = [
+        (entity_pos[0] - cam_pos[0]) as f32,
+        (entity_pos[1] + DROP_CENTER_Y - cam_pos[1]) as f32,
+        (entity_pos[2] - cam_pos[2]) as f32,
+    ];
+    let dist = (rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]).sqrt();
+    let nudge = (dist * 0.5).min(DROP_CAMERA_NUDGE);
+    [
+        rel[0] - cam_forward[0] * nudge,
+        rel[1] - cam_forward[1] * nudge,
+        rel[2] - cam_forward[2] * nudge,
+    ]
+}
+
 pub(crate) struct UniversiumState {
     pipeline: Mutex<Option<RenderPipelineRef>>,
+    warned_draw_err: AtomicBool,
 }
 
 impl Default for UniversiumState {
     fn default() -> Self {
         Self {
             pipeline: Mutex::new(None),
+            warned_draw_err: AtomicBool::new(false),
         }
     }
 }
@@ -162,36 +230,43 @@ impl UniversiumState {
         let Some(level) = player.entity().level(host) else { return };
         let Ok(stars_id) = Identifier::parse(COSMIC_STARS_ID) else { return };
 
-        let cam_pos = camera.position;
+        let cam_pos = event.view.camera_position();
+        let cam_forward = event.view.camera_forward();
+        let left = event.view.camera_left();
+        let right = [-left[0], -left[1], -left[2]];
+        let up = event.view.camera_up();
         let radius = 32.0;
         let min = [cam_pos[0] - radius, cam_pos[1] - radius, cam_pos[2] - radius];
         let max = [cam_pos[0] + radius, cam_pos[1] + radius, cam_pos[2] + radius];
 
         let mut drops = Vec::new();
         let _ = level.visit_entities_in(host, min, max, &mut |entity| {
-            let Some(item_ent) = host.item_entity(entity) else {
+            let is_item = entity
+                .kind(host)
+                .and_then(|k| k.id(host))
+                .is_some_and(|id| id == ITEM_ENTITY_KIND);
+            if !is_item {
+                return ControlFlow::Continue(());
+            }
+            let Some(nbt) = entity.client_nbt(host) else {
                 return ControlFlow::Continue(());
             };
-            let found = item_ent
-                .with_stack(host, |stack| {
-                    let id = stack.item().id(host)?;
-                    let (total, opacity) = if id == crate::cluster::ITEM {
-                        let total = crate::cluster::total(&stack.project()?);
-                        (total, crate::cluster::mask_opacity(total))
-                    } else {
-                        (0, 1.0)
-                    };
-                    let (mask, frames) = cosmic_world_mask(id, total)?;
-                    (opacity > 0.0).then_some((mask, frames, opacity))
-                })
-                .flatten();
-            if let (Some((mask_id, frames, opacity)), Some(pos)) = (found, entity.position(host)) {
-                let rel = [
-                    (pos[0] - cam_pos[0]) as f32,
-                    (pos[1] - cam_pos[1]) as f32 + 0.35,
-                    (pos[2] - cam_pos[2]) as f32,
-                ];
-                drops.push((rel, mask_id, frames, opacity));
+            let Some((item_id, total)) = parse_dropped_item_nbt(&nbt) else {
+                return ControlFlow::Continue(());
+            };
+            let opacity = if item_id == crate::cluster::ITEM {
+                crate::cluster::mask_opacity(total)
+            } else {
+                1.0
+            };
+            let Some((mask_id, frames)) = cosmic_world_mask(&item_id, total) else {
+                return ControlFlow::Continue(());
+            };
+            if opacity > 0.0
+                && let Some(pos) = entity.position(host)
+            {
+                let center = dropped_billboard_center(pos, cam_pos, cam_forward);
+                drops.push((center, mask_id, frames, opacity));
             }
             ControlFlow::Continue(())
         });
@@ -204,13 +279,8 @@ impl UniversiumState {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis())
             .unwrap_or(0);
-        let params = UniversiumParams::for_world_frame(sys_ms, camera.yaw, camera.pitch);
-        let uniform_bytes = params.to_bytes();
+        let base_params = UniversiumParams::for_world_frame(sys_ms, camera.yaw, camera.pitch);
 
-        // Camera-facing basis vectors for a billboard quad over each dropped cosmic item.
-        let yaw_rad = camera.yaw.to_radians();
-        let right = [-yaw_rad.cos(), 0.0, -yaw_rad.sin()];
-        let up = [0.0f32, 1.0, 0.0];
         let half = 0.25f32;
         let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
         let mut idx_bytes = [0u8; 12];
@@ -224,6 +294,10 @@ impl UniversiumState {
             let f = if frame_count > 1 { tick_frame % frame_count } else { 0 };
             let v0 = f as f32 / frame_count as f32;
             let v1 = (f + 1) as f32 / frame_count as f32;
+
+            let mut params = base_params;
+            params.opacity = opacity;
+            let uniform_bytes = params.to_bytes();
 
             let corners = [
                 (
@@ -263,7 +337,7 @@ impl UniversiumState {
             let mut vbytes = [0u8; 4 * 36];
             for (vi, (p, uv)) in corners.iter().enumerate() {
                 let base = vi * 36;
-                let vals: [f32; 9] = [p[0], p[1], p[2], uv[0], uv[1], 1.0, 1.0, 1.0, opacity];
+                let vals: [f32; 9] = [p[0], p[1], p[2], uv[0], uv[1], 1.0, 1.0, 1.0, 1.0];
                 for (fi, val) in vals.iter().enumerate() {
                     vbytes[base + fi * 4..base + (fi + 1) * 4].copy_from_slice(&val.to_le_bytes());
                 }
@@ -274,13 +348,16 @@ impl UniversiumState {
                 .texture("maskTexture", TextureSource::StandaloneTexture(&mask_id))
                 .texture("cosmicTexture", TextureSource::StandaloneTexture(&stars_id));
 
-            let _ = event.draw.draw_vertices(
+            if let Err(err) = event.draw.draw_vertices(
                 pipeline,
                 &[&vbytes],
                 Some((IndexFormat::Uint16, &idx_bytes)),
                 MeshDraw::indexed(0..6, 0),
                 &bindings,
-            );
+            ) && !self.warned_draw_err.swap(true, Ordering::Relaxed)
+            {
+                eprintln!("[avaritia] universium draw_vertices failed: {err:?}");
+            }
         }
     }
 }
@@ -291,17 +368,78 @@ mod tests {
 
     #[test]
     fn universium_params_pack_to_80_std140_bytes() {
-        let p = UniversiumParams::for_world_frame(5_000, 90.0, 45.0);
+        let mut p = UniversiumParams::for_world_frame(5_000, 90.0, 45.0);
+        p.opacity = 0.65;
         let bytes = p.to_bytes();
         assert_eq!(bytes.len(), UniversiumParams::BYTE_LEN as usize);
-        let time = f32::from_le_bytes(bytes[12..16].try_into().unwrap());
-        let yaw = f32::from_le_bytes(bytes[16..20].try_into().unwrap());
-        let pitch = f32::from_le_bytes(bytes[20..24].try_into().unwrap());
-        let opacity = f32::from_le_bytes(bytes[44..48].try_into().unwrap());
-        assert!((time - 100.0).abs() < 1e-4);
-        assert!((yaw - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
-        assert!((pitch + std::f32::consts::FRAC_PI_4).abs() < 1e-4);
-        assert!((opacity - 1.0).abs() < 1e-6);
+        let f = |slot: usize| f32::from_le_bytes(bytes[slot * 4..(slot + 1) * 4].try_into().unwrap());
+        // vec4 lightAndTime (0..16)
+        assert_eq!([f(0), f(1), f(2)], [1.0, 1.0, 1.0]);
+        assert!((f(3) - 100.0).abs() < 1e-4);
+        // vec4 cameraAndScale (16..32)
+        assert!((f(4) - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+        assert!((f(5) + std::f32::consts::FRAC_PI_4).abs() < 1e-4);
+        assert!((f(6) - 1.0).abs() < 1e-6);
+        assert!((f(7) - 0.2).abs() < 1e-6);
+        // vec4 starColorMulAndOp (32..48)
+        assert!((f(8) - 0.3).abs() < 1e-6);
+        assert!((f(9) - 0.4).abs() < 1e-6);
+        assert!((f(10) - 0.3).abs() < 1e-6);
+        assert!((f(11) - 0.65).abs() < 1e-6);
+        // vec4 starColorBase (48..64)
+        assert!((f(12) - 0.4).abs() < 1e-6);
+        assert!((f(13) - 0.6).abs() < 1e-6);
+        assert!((f(14) - 0.7).abs() < 1e-6);
+        assert_eq!(f(15), 0.0);
+        // vec4 bgColor (64..80): at sys_ms = 5_000, pulse = 0.25 -> sin(pi/2) = 1, cos(pi/2) = 0
+        assert!((f(16) - 0.1).abs() < 1e-6);
+        assert!((f(17) - 0.3).abs() < 1e-5);
+        assert!((f(18) - 0.3).abs() < 1e-5);
+        assert_eq!(f(19), 0.0);
+    }
+
+    #[test]
+    fn parse_dropped_item_nbt_reads_cosmic_items_and_cluster_totals() {
+        let sword = Compound::from([(
+            "Item".into(),
+            Tag::Compound(Compound::from([(
+                "id".into(),
+                Tag::String("avaritia:infinity_sword".into()),
+            )])),
+        )]);
+        assert_eq!(parse_dropped_item_nbt(&sword), Some(("avaritia:infinity_sword".into(), 0)));
+
+        let cluster = Compound::from([(
+            "Item".into(),
+            Tag::Compound(Compound::from([
+                ("id".into(), Tag::String(crate::cluster::ITEM.into())),
+                (
+                    "components".into(),
+                    Tag::Compound(Compound::from([(
+                        crate::cluster::CUSTOM_DATA.into(),
+                        Tag::Compound(Compound::from([(
+                            crate::cluster::MAINTAG.into(),
+                            Tag::Compound(Compound::from([(
+                                crate::cluster::MAINCOUNTTAG.into(),
+                                Tag::Int(4096),
+                            )])),
+                        )])),
+                    )])),
+                ),
+            ])),
+        )]);
+        assert_eq!(parse_dropped_item_nbt(&cluster), Some((crate::cluster::ITEM.into(), 4096)));
+
+        assert_eq!(parse_dropped_item_nbt(&Compound::new()), None);
+    }
+
+    #[test]
+    fn dropped_billboard_center_nudges_toward_camera_without_overshooting() {
+        let c = dropped_billboard_center([0.0, 0.0, 5.0], [0.0, 0.35, 0.0], [0.0, 0.0, 1.0]);
+        assert!((c[2] - (5.0 - DROP_CAMERA_NUDGE)).abs() < 1e-5);
+        // Very close entity: clamped to half the distance so it stays in front of the camera.
+        let near = dropped_billboard_center([0.0, 0.0, 0.2], [0.0, 0.35, 0.0], [0.0, 0.0, 1.0]);
+        assert!((near[2] - 0.1).abs() < 1e-5);
     }
 
     #[test]

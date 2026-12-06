@@ -32,16 +32,9 @@ pub(crate) fn shot(use_remaining: i32, power: i32, punch: i32, flame: i32) -> cr
 
 #[mod_api::sunrise_part]
 impl ItemPart for InfinityBow {
-    /// `onItemRightClick`: `setItemInUse` (no arrows needed).
-    fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        if let HostSide::Server(h) = host
-            && let Some(e) = h.entity(event.player_entity_id as u32)
-        {
-            super::note_use_click(event.player_entity_id as u32);
-            let _ = LivingRef::new(e).start_using_item(h, event.hand);
-        }
-        Some(InteractionResult::Consume)
-    }
+    // No `use_item` override: returning `None` lets Sunrise's `start_mod_use` run on both client and
+    // server (since `use_duration` > 0), so the client sets `using_item`, animates `UseAnimation::Bow`,
+    // drives `minecraft:use_duration` through all 3 pulling frames, and sends `ReleaseUseItem` on release.
 
     fn use_duration(&self, _host: &dyn Host, event: &mut UseDurationEvent<'_>) {
         event.duration = RAPID_FIRE;
@@ -51,22 +44,17 @@ impl ItemPart for InfinityBow {
         *event.animation = UseAnimation::Bow;
     }
 
-    /// `onUsingTick`: on the last tick of a draw, fire and draw again.
+    /// `onUsingTick`: on the last tick of a 13-tick draw (`remaining == 1`), fire a heaven arrow.
+    /// Both client and server finish the 13-tick use together on the next tick; if right-click is
+    /// still held the client immediately starts the next rapid-fire draw.
     fn on_use_tick(&self, host: HostSide, event: &mut OnUseTickEvent<'_>) {
         let HostSide::Server(h) = host else { return };
         let Some(id) = event.entity else { return };
         let Some(e) = h.entity(id as u32) else { return };
-        // The client doesn't know of this use (only the server starts it), so it never sends the release: the use
-        // ends here once its clicks stop. Without this the bow fired on until the hotbar slot changed.
-        if !super::use_still_held(id as u32) {
-            let _ = LivingRef::new(e).release_using_item(h);
-            return;
-        }
         if event.remaining != 1 {
             return;
         }
         fire(h, e, event.stack, event.remaining);
-        let _ = LivingRef::new(e).set_item_use_remaining(h, RAPID_FIRE);
     }
 }
 
@@ -104,12 +92,40 @@ mod tests {
         assert_eq!(shot(0, 0, 0, 0).draw_ticks, 13);
     }
 
+    /// Java `ItemBowInfinity.getIcon` / `getDrawFrame` frame selection for elapsed ticks `0..=13`.
+    fn java_bow_model(elapsed: i32) -> &'static str {
+        let pull = elapsed.clamp(0, RAPID_FIRE) as f64;
+        if pull >= (RAPID_FIRE as f64 * 2.0) / 3.0 {
+            "avaritia:item/infinity_bow_pulling_2"
+        } else if pull > (RAPID_FIRE as f64) / 3.0 {
+            "avaritia:item/infinity_bow_pulling_1"
+        } else if pull > 0.0 {
+            "avaritia:item/infinity_bow_pulling_0"
+        } else {
+            "avaritia:item/infinity_bow"
+        }
+    }
+
     #[test]
-    fn a_use_counts_as_let_go_after_eight_silent_ticks() {
-        // Clicks come every 4 ticks while the button is down.
-        assert!(super::super::held_after(4));
-        assert!(super::super::held_after(super::super::HELD_USE_SILENCE));
-        assert!(!super::super::held_after(super::super::HELD_USE_SILENCE + 1));
+    fn bow_item_model_thresholds_match_java_get_icon_and_draw_frame() {
+        let def: mod_api::serde_json::Value =
+            mod_api::serde_json::from_str(include_str!("../../assets/avaritia/items/infinity_bow.json"))
+                .unwrap();
+        let on_true = &def["model"]["on_true"];
+        assert_eq!(on_true["type"], "minecraft:range_dispatch");
+        assert_eq!(on_true["property"], "minecraft:use_duration");
+        let entries = on_true["entries"].as_array().unwrap();
+        let fallback = on_true["fallback"]["model"].as_str().unwrap();
+
+        for elapsed in 0..=RAPID_FIRE {
+            let mut chosen = fallback;
+            for entry in entries {
+                if (elapsed as f64) >= entry["threshold"].as_f64().unwrap() {
+                    chosen = entry["model"]["model"].as_str().unwrap();
+                }
+            }
+            assert_eq!(chosen, java_bow_model(elapsed), "mismatch at elapsed={elapsed}");
+        }
     }
 
     #[test]

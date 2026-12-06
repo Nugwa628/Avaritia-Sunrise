@@ -594,6 +594,11 @@ def write_all(w):
     # Ported GTNHLib universium core shaders (LGPL-3.0, header preserved).
     w.copy_repo("shaders/universium.vsh", f"assets/{ID}/shaders/core/universium.vsh")
     w.copy_repo("shaders/universium.fsh", f"assets/{ID}/shaders/core/universium.fsh")
+    # Gaping Void core sphere and halo billboard shaders.
+    w.copy_repo("shaders/void_core.vsh", f"assets/{ID}/shaders/core/void_core.vsh")
+    w.copy_repo("shaders/void_core.fsh", f"assets/{ID}/shaders/core/void_core.fsh")
+    w.copy_repo("shaders/void_halo.vsh", f"assets/{ID}/shaders/core/void_halo.vsh")
+    w.copy_repo("shaders/void_halo.fsh", f"assets/{ID}/shaders/core/void_halo.fsh")
     w.copy("sounds/gapingVoid.ogg", f"assets/{ID}/sounds/gaping_void.ogg")
     w.json(f"assets/{ID}/sounds.json",
            {"gaping_void": {"category": "hostile", "sounds": [f"{ID}:gaping_void"]}})
