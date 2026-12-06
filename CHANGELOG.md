@@ -28,7 +28,7 @@ holds only what the game and the launcher's build need (633 files, 910 KB); page
 In game at `4c04ae0` on `814d486`, offscreen, none failed: `ingame` 202, `ingame-next` 95, `ingame-coverage` 254,
 `ingame-round2` 86, `ingame-round3` 130 (1 skipped), `ingame-round4` 64 (1 skipped), `ingame-round5` 34,
 `ingame-universium` 13, `ingame-fractured-look` 30, `ingame-jei` 33, `ingame-standalone` 80. The skips are the
-Ender Dragon (sunrise#8279, fixed upstream by PR #8280). 178 unit tests pass.
+Ender Dragon (sunrise#8279; our fix, PR #8280, awaits review). 178 unit tests pass.
 
 # 1.100.0-alpha.3
 
