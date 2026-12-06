@@ -1,0 +1,124 @@
+== Avaritia alpha.2-5 in game: commit 36157ce, 2026-12-06T03:16Z, world AvaritiaNext in /home/sirus/code/avaritia-port/run/game-next
+PASS no missing textures for avaritia: at load
+== Neutron Collector (a pile every 7111 ticks, a hopper below takes it)
+PASS its Progress counts up (6 -> 27 over 20 ticks)
+PASS after 7200 sprinted ticks the hopper below holds one Neutron Pile
+PASS the count restarted after the pile (Progress 100)
+PASS the collector holds no Items
+== Neutronium Compressor (default cost 7296 for iron; the count is saved; another material waits)
+PASS 64 iron blocks poured in, then 2 from a hopper on top: Progress 66
+PASS processing the Iron Singularity
+PASS ingredient Block of Iron
+PASS the input is used up
+PASS 5 gold blocks wait in the input while iron is in progress
+PASS Progress stays 66
+== Matter Cluster pickup merge (no duplication: the totals are conserved)
+PASS one cluster in the inventory
+PASS it holds 1000 + 350 = 1350
+PASS 1050 stone in it
+PASS 300 dirt in it
+PASS nothing left on the ground, nothing extra held (ground, held)
+PASS a near-full cluster is filled to 16384
+PASS the rest (616) is picked up as a second cluster
+PASS 17000 in all, nothing on the ground (ground, held)
+== Cluster Opener (a stack at a time; nothing lost while the output is full; a hopper empties it)
+PASS one stack of stone came out
+PASS the cluster keeps the rest (43)
+PASS the output still full: nothing more taken, 64 + 43 = 107 kept
+PASS the hopper took all 100 stone and 7 diamonds
+PASS the opener is empty (the used-up cluster went)
+== World Breaker, hammer mode, in survival: 16 x 15 x 16 from a side face, drops as one cluster
+PASS the box holds 3840 - 14 = 3826 stone
+PASS the block hit breaks
+PASS every stone of the box is gone
+PASS the clusters hold 3826 cobblestone, one per block (ground + held)
+PASS no loose cobblestone dropped
+PASS sneak-use toggles hammer mode off
+PASS   (it was on before: hammer: 1b)
+== Planet Eater, destroyer mode: the same area, dirt and cobblestone (trash) discarded, iron ore kept
+PASS stone and dirt gone
+PASS the 256 iron ore stay (a shovel can't harvest them)
+PASS no drops at all (cobblestone and dirt are trash)
+== Nature's Ruin: felling a tree
+PASS all 6 logs felled
+PASS leaves near the logs felled (202 -> 68)
+PASS a leaf 12 out along the branch stays (the step budget)
+PASS a crown leaf next to the trunk is gone
+== Nature's Ruin: a 64 x 2 x 64 log/leaf checkerboard stops at 35 blocks (taxicab) and 4097 blocks
+PASS 8192 blocks laid
+PASS 4097 blocks felled, at most 4097 (the visit cap + the origin)
+PASS the farthest felled block is 33 blocks (taxicab) from the origin, within 35
+PASS all 3374 cells beyond 35 blocks are still there
+PASS the felling has finished (the same blocks 100 ticks later)
+== Skullfire Sword: a skeleton killed with it drops a wither skull
+PASS the skeleton died
+PASS a wither skull was picked up from its drops
+== Sword of the Cosmos
+PASS one hit kills a zombie holding a totem of undying
+PASS no zombie is left (the totem did not save it)
+PASS an Invulnerable zombie is not hurt (as in Java: hitEntity runs only after attackEntityFrom succeeded)
+  (the sword on a creative player, its creative-kill advancement and a player in full Infinity: two clients on a dedicated server, tests/ingame-round2.sh phase 4)
+PASS blocking with the sword (use held): /damage refused
+PASS let go: the block ends, /damage applies
+== Infinity armour: full set immunity, chestplate flight
+PASS full set: /damage 30 generic refused
+PASS full set: /damage 30 lava refused
+PASS full set: /damage 30 out_of_world refused
+PASS full set: /damage 30 fall refused
+PASS health still 20
+PASS without the helmet: /damage 8 generic applies
+PASS health went down (12.0)
+PASS the chestplate grant is recorded (avaritia:armor_flight)
+PASS with the chestplate (survival) a double jump flies
+PASS taking it off ends the flight
+PASS without it a double jump does not fly
+PASS the grant record is gone
+PASS creative keeps its own flight when the chestplate comes off
+== Longbow of the Heavens: heaven arrows, a 35-arrow barrage per embedded shot, stops on release
+PASS a 0.7 s hold (14 ticks) fires one heaven arrow (on the 13th tick)
+PASS the embedded primary rained one barrage of 35 sub-arrows
+PASS the sub-arrows' owner is the shooter
+PASS the primaries carry 60 damage and creative-only pickup
+PASS let go: no more arrows come
+== Endest Pearl and the Gaping Void
+PASS the player was not teleported to the impact
+PASS one pearl thrown (4 -> 3 in survival)
+PASS one Gaping Void
+PASS the void pulls a dropped item toward it ([64.5d, 100.0d, 66.5d] -> [69.54723579042164d, 101.69878667340612d, 59.37005064823632d])
+PASS it breaks blocks (165 -> 124 stone)
+PASS it collapses and goes 202 ticks after the throw (age 186 + the flight)
+== Immortal items: an Infinity Ingot survives lava and never despawns; a diamond burns
+PASS the ingot is still there after 60 ticks in lava
+PASS the diamond in lava burned
+PASS the ingot's Age is the never-despawn sentinel
+PASS after 6100 more ticks the ingot is still there
+PASS an ordinary diamond on the ground despawned
+== Rendering: screenshots (described in tests/results/PARITY-evidence-next.md)
+  screenshot tests/results/screens/inventory-slot.png
+  screenshot tests/results/screens/both-hands.png
+  screenshot tests/results/screens/both-hands-night.png
+  screenshot tests/results/screens/dropped-item.png
+  screenshot tests/results/screens/dropped-item-turned.png
+PASS no universium pipeline or shader errors in the game log
+  screenshot tests/results/screens/third-person-armor.png
+PASS flying for the wings screenshots
+  screenshot tests/results/screens/third-person-flying-wings.png
+  screenshot tests/results/screens/front-flying-wings.png
+== left for phase 2: the chestplate on, flying granted
+PASS compressor before the restart: Progress 66, gold waiting
+== phase 2: relaunched, same config
+PASS after the restart: the compressor's Progress is still 66
+PASS after the restart: still processing the Iron Singularity
+PASS after the restart: the chestplate grant is still recorded
+PASS after the restart: the chestplate still lets a survival player fly
+PASS after the restart: taking it off still ends the flight
+== phase 3: relaunched with costMultiplier = -1 (every compressor cost 1) and endestGriefing = false
+PASS the saved count (66) at the new target (1): one Iron Singularity a tick, the output full at 64 (Java's progress -= target)
+PASS the other 2 stay counted (64 made + 2 = 66)
+PASS the gold still waits (the output holds iron)
+PASS the output emptied: the last 2 Iron Singularities
+PASS and the iron is done
+PASS 5 gold blocks at cost 1: 5 Gold Singularities
+PASS endestGriefing = false: a void appears
+PASS endestGriefing = false: no block broken (165 stone)
+RESULT pass=95 fail=0 skip=0
