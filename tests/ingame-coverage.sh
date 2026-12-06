@@ -168,16 +168,23 @@ import json, sys
 d = json.load(sys.stdin); want = sys.argv[1]
 st = d.get("carried") if want == "carried" else next((s for s in d.get("slots", []) if s["slot"] == int(want)), None)
 print(st["item"], st["count"]) if st and st.get("item") else print("-", 0)' "$1"; }
-# Put one of each `<cell> <item>` line's item into grid slot BASE + cell by clicks: a stack of the item in the
-# last inventory slot (35), picked up, right-clicked into each cell, put back, cleared.
+# Wait (up to 40 ticks) until the open screen's SLOT holds ITEM ("-" for empty): an `item replace` reaches the
+# client's open menu a few ticks later, more under load, and a click on the stale slot moves the old item.
+wait_slot(){ # SLOT ITEM
+  local _; for _ in $(seq 1 20); do [ "$(slot_of "$1" | cut -d' ' -f1)" = "$2" ] && return 0; w 2; done; return 1
+}
+# Put one of each `<cell> <item>` line's item into grid slot BASE + cell by clicks: as many of the item as it has
+# cells (so a disc, which stacks to 1, works) in the last inventory slot (35), picked up, right-clicked into each
+# cell, the (empty) cursor put back, the slot cleared.
 click_fill(){ # BASE < lines
-  local base=$1 lines it cell
+  local base=$1 lines it cell n
   lines=$(cat)
   for it in $(echo "$lines" | awk '{print $2}' | sort -u); do
-    cmd "item replace entity @s inventory.26 with $it 64"; w 2
+    n=$(echo "$lines" | awk -v i="$it" '$2 == i' | wc -l)
+    cmd "item replace entity @s inventory.26 with $it $n"; wait_slot 35 "$it"
     c click-slot 35 >/dev/null
     for cell in $(echo "$lines" | awk -v i="$it" '$2 == i {print $1}'); do c click-slot $((base + cell)) right >/dev/null; done
-    c click-slot 35 >/dev/null; cmd "item replace entity @s inventory.26 with minecraft:air"
+    c click-slot 35 >/dev/null; cmd "item replace entity @s inventory.26 with minecraft:air"; wait_slot 35 -
   done
   w 3
 }

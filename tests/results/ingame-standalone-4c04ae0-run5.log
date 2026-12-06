@@ -1,0 +1,242 @@
+== Avaritia standalone defaults in game: commit 4c04ae0, 2026-12-06T15:02Z, world AvaritiaStandalone in /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone, phases 1 2 3
+== phase 1: defaults
+  config: craftingOnly = false endStone = true boringFood = false endestGriefing = false fractured = false costModifier = 0 costMultiplier = 0 copper = true tin = true silver = true lead = true steel = true nickel = true enderium = true 
+PASS the stand-in tag pack is enabled
+== (1) Neutronium Compressor targets per material (Progress cost - 2, then one block at a time)
+PASS iron: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:iron_block)
+PASS gold: 199 blocks leave the output empty, block 200 makes the singularity (minecraft:gold_block)
+PASS lapis: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:lapis_block)
+PASS redstone: 499 blocks leave the output empty, block 500 makes the singularity (minecraft:redstone_block)
+PASS quartz: 299 blocks leave the output empty, block 300 makes the singularity (minecraft:quartz_block)
+PASS copper: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:copper_block)
+PASS tin: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:coal_block)
+PASS lead: 299 blocks leave the output empty, block 300 makes the singularity (minecraft:dried_kelp_block)
+PASS silver: 299 blocks leave the output empty, block 300 makes the singularity (minecraft:bone_block)
+PASS nickel: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:hay_block)
+PASS enderium: 607 blocks leave the output empty, block 608 makes the singularity (minecraft:slime_block)
+PASS   one iron block into an empty compressor: Progress 1 toward the Iron Singularity
+  screenshot tests/results/screens/standalone/compressor-screen-iron.png
+  (by eye: compressor-screen-iron shows 1 / 400)
+-- the JEI compressor cards' cost text (read glyph by glyph off the screenshot)
+  screenshot tests/results/screens/standalone/card-iron.png
+PASS the iron card shows x400 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-gold.png
+PASS the gold card shows x200 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-lapis.png
+PASS the lapis card shows x400 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-redstone.png
+PASS the redstone card shows x500 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-quartz.png
+PASS the quartz card shows x300 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-copper.png
+PASS the copper card shows x400 (not GTNH's count)
+PASS the stand-in tag pack disabled again
+== (6) a compressor saved above the lowered target (Progress 5000, target 400)
+PASS after 20 ticks: 12 Iron Singularities out, Progress 200 (5000 - 12 x 400)
+PASS   the next 64 iron blocks bring it to 264
+PASS with the output full (64) it waits at 5000
+PASS   one taken: it makes one more and continues (4600)
+== (3) a music disc makes 8 Record Fragments
+PASS the crafting table opens (a 3x3 grid)
+FAIL music_disc_13 alone in a crafting table: 8 Record Fragments: got [- - - - - - - - - | - 0], want [music_disc_13:1 - - - - - - - - | avaritia:record_fragment 8]
+  screenshot tests/results/screens/standalone/disc-13-missed.png
+  screen: {'screen': 'inventory', 'craft_size': 3, 'recipe_book': {'filtering': False, 'known': 1, 'open': False, 'targets': [[184.0, 101.0, 20.0, 18.0]]}, 'container': None, 'carried': None}
+  the last clicks' replies: 
+  the last agent input:
+    1026 command <redacted>
+    1027 close
+    1027 wait 5
+    1032 close
+    1033 wait 5
+    1038 close
+    1038 wait 5
+    1043 close
+    1043 wait 5
+    1048 command <redacted>
+    1048 wait 3
+    1051 look-at block 10 100 2
+    1051 interact 10 100 2
+    1053 wait 10
+    1065 command <redacted>
+    1066 wait 2
+    1068 wait 2
+    1070 click-slot 35
+    1070 click-slot 100 right
+    1070 click-slot 35
+    1070 command <redacted>
+    1071 wait 2
+    1073 command <redacted>
+    1074 wait 2
+    1076 wait 2
+    1078 click-slot 35
+    1078 click-slot 100 right
+    1078 click-slot 35
+    1078 command <redacted>
+    1079 wait 2
+    1081 command <redacted>
+    1082 wait 2
+    1084 wait 2
+    1086 click-slot 35
+    1086 click-slot 100 right
+    1086 click-slot 35
+    1086 command <redacted>
+    1087 wait 2
+    1089 wait 3
+    1093 screenshot /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone/std-raw/disc-13-missed.png
+FAIL   shift-taken: 8 fragments in the inventory, the disc used: 
+FAIL music_disc_pigstep alone in a crafting table: 8 Record Fragments: got [- - - - - - - - - | - 0], want [music_disc_pigstep:1 - - - - - - - - | avaritia:record_fragment 8]
+  screenshot tests/results/screens/standalone/disc-pigstep-missed.png
+  screen: {'screen': 'inventory', 'craft_size': 3, 'recipe_book': {'filtering': False, 'known': 1, 'open': False, 'targets': [[184.0, 101.0, 20.0, 18.0]]}, 'container': None, 'carried': None}
+  the last clicks' replies: 
+  the last agent input:
+    1081 command <redacted>
+    1082 wait 2
+    1084 wait 2
+    1086 click-slot 35
+    1086 click-slot 100 right
+    1086 click-slot 35
+    1086 command <redacted>
+    1087 wait 2
+    1089 wait 3
+    1093 screenshot /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone/std-raw/disc-13-missed.png
+    1099 click-slot 200 shift
+    1099 wait 3
+    1102 command <redacted>
+    1102 wait 3
+    1105 command <redacted>
+    1106 wait 2
+    1108 wait 2
+    1110 click-slot 35
+    1110 click-slot 100 right
+    1110 click-slot 35
+    1110 command <redacted>
+    1111 wait 2
+    1113 command <redacted>
+    1114 wait 2
+    1116 wait 2
+    1118 click-slot 35
+    1118 click-slot 100 right
+    1118 click-slot 35
+    1118 command <redacted>
+    1119 wait 2
+    1122 command <redacted>
+    1122 wait 2
+    1124 wait 2
+    1126 click-slot 35
+    1126 click-slot 100 right
+    1126 click-slot 35
+    1126 command <redacted>
+    1127 wait 2
+    1129 wait 3
+    1133 screenshot /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone/std-raw/disc-pigstep-missed.png
+FAIL   shift-taken: 8 fragments in the inventory, the disc used: 
+FAIL music_disc_lava_chicken alone in a crafting table: 8 Record Fragments: got [- - - - - - - - - | - 0], want [music_disc_lava_chicken:1 - - - - - - - - | avaritia:record_fragment 8]
+  screenshot tests/results/screens/standalone/disc-lava_chicken-missed.png
+  screen: {'screen': 'inventory', 'craft_size': 3, 'recipe_book': {'filtering': False, 'known': 1, 'open': False, 'targets': [[184.0, 101.0, 20.0, 18.0]]}, 'container': None, 'carried': None}
+  the last clicks' replies: 
+  the last agent input:
+    1122 command <redacted>
+    1122 wait 2
+    1124 wait 2
+    1126 click-slot 35
+    1126 click-slot 100 right
+    1126 click-slot 35
+    1126 command <redacted>
+    1127 wait 2
+    1129 wait 3
+    1133 screenshot /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone/std-raw/disc-pigstep-missed.png
+    1140 click-slot 200 shift
+    1140 wait 3
+    1143 command <redacted>
+    1144 wait 3
+    1147 command <redacted>
+    1148 wait 2
+    1150 wait 2
+    1152 click-slot 35
+    1152 click-slot 100 right
+    1153 click-slot 35
+    1153 command <redacted>
+    1153 wait 2
+    1156 command <redacted>
+    1156 wait 2
+    1158 wait 2
+    1160 click-slot 35
+    1160 click-slot 100 right
+    1160 click-slot 35
+    1160 command <redacted>
+    1161 wait 2
+    1163 command <redacted>
+    1164 wait 2
+    1166 wait 2
+    1168 click-slot 35
+    1168 click-slot 100 right
+    1168 click-slot 35
+    1169 command <redacted>
+    1169 wait 2
+    1171 wait 3
+    1175 screenshot /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone/std-raw/disc-lava_chicken-missed.png
+FAIL   shift-taken: 8 fragments in the inventory, the disc used: 
+FAIL two discs in the grid make nothing (one ingredient): got [- music_disc_cat:1 - - - - - - - | avaritia:record_fragment 8], want [music_disc_13:1 music_disc_cat:1 - - - - - - - | - 0]
+FAIL a disc in the Double Compressed Crafting Table: 8 Record Fragments: got [- 0], want [avaritia:record_fragment 8]
+  screenshot tests/results/screens/standalone/fragment-r.png
+PASS R on the Record Fragment opens the recipe screen (by eye: the Crafting card with the disc)
+== (4) the Infinity Catalyst needs the Record Fragment
+PASS the Dire Crafting Table opens
+  the plain-install layout: 11 inputs (emerald_block iron_singularity gold_singularity lapis_singularity redstone_singularity quartz_singularity ultimate_stew cosmic_meatballs endest_pearl record_fragment copper_singularity)
+PASS   the Record Fragment is one of them
+PASS the full layout without the Record Fragment makes nothing
+PASS with it: the Infinity Catalyst
+  screenshot tests/results/screens/standalone/catalyst-r.png
+PASS R on the Infinity Catalyst opens the recipe screen (by eye: the fragment among the inputs)
+== (7) extras/datapacks/gtnh-costs: GTNH's counts, then the standalone ones again
+PASS /reload picks up and enables the copied pack (datapack list: file/gtnh-costs)
+PASS   datapack list enabled shows file/gtnh-costs
+PASS iron: 7295 blocks leave the output empty, block 7296 makes it
+PASS gold: 1214 blocks leave the output empty, block 1215 makes it
+  screenshot tests/results/screens/standalone/card-iron-gtnh.png
+PASS the JEI iron card shows x7296
+  screenshot tests/results/screens/standalone/card-gold-gtnh.png
+PASS the JEI gold card shows x1215
+PASS a compressor at Progress 5000 under the pack makes nothing (5000 < 7296)
+PASS the pack disabled
+PASS   that compressor completes against 400: 12 Iron Singularities, Progress 200
+PASS   iron counts 400 again
+  screenshot tests/results/screens/standalone/card-iron-after.png
+PASS   the JEI iron card shows x400 again
+== phase 2: craftingOnly = true, survival, from 160 diamonds, 16 Nether Stars and 81 crafting tables
+  config: craftingOnly = true endStone = true boringFood = false endestGriefing = false fractured = false costModifier = 0 costMultiplier = 0 copper = true tin = true silver = true lead = true steel = true nickel = true enderium = true 
+PASS the inventory: only those
+PASS 5 x 32 diamonds in an X
+PASS Diamond Lattice: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS DSD / DSD, 8 each
+PASS Crystal Matrix Ingot: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS Compressed Crafting Table: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS Double Compressed Crafting Table: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS Dire Crafting Table: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS the Dire Crafting Table places
+PASS   and opens
+PASS   with its 9x9 grid and result (82 menu slots)
+PASS still gone: an extreme recipe (the Infinity Catalyst)
+PASS still gone: an extreme recipe (the Neutron Collector)
+PASS still gone: a disc makes no Record Fragment
+PASS still gone: nine Crystal Matrix Ingots make no Crystal Matrix block
+PASS still gone: the compressor takes no iron (no recipe)
+== phase 3: a dedicated server (costMultiplier 1) and a JEI client whose own config is costModifier 4
+  config: craftingOnly = false endStone = true boringFood = false endestGriefing = false fractured = false costModifier = 0 costMultiplier = 0 copper = true tin = true silver = true lead = true steel = true nickel = true enderium = true 
+  screenshot tests/results/screens/standalone/std-local-iron.png
+PASS the client's own world: its card shows its own cost, (400 + 4) x 1
+PASS the client joined the server
+  screenshot tests/results/screens/standalone/std-server-iron.png
+PASS on the server the card shows the server's cost, (400 + 0) x 2
+PASS the server's compressor makes the Iron Singularity at 800 blocks, not at 799
+RESULT pass=72 fail=8 skip=0

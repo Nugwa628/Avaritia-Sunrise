@@ -1,0 +1,118 @@
+== Avaritia standalone defaults in game: commit 4c04ae0, 2026-12-06T15:06Z, world AvaritiaStandalone in /home/sirus/code/avaritia-port/run/game-a4/ingame-standalone, phases 1 2 3
+== phase 1: defaults
+  config: craftingOnly = false endStone = true boringFood = false endestGriefing = false fractured = false costModifier = 0 costMultiplier = 0 copper = true tin = true silver = true lead = true steel = true nickel = true enderium = true 
+PASS the stand-in tag pack is enabled
+== (1) Neutronium Compressor targets per material (Progress cost - 2, then one block at a time)
+PASS iron: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:iron_block)
+PASS gold: 199 blocks leave the output empty, block 200 makes the singularity (minecraft:gold_block)
+PASS lapis: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:lapis_block)
+PASS redstone: 499 blocks leave the output empty, block 500 makes the singularity (minecraft:redstone_block)
+PASS quartz: 299 blocks leave the output empty, block 300 makes the singularity (minecraft:quartz_block)
+PASS copper: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:copper_block)
+PASS tin: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:coal_block)
+PASS lead: 299 blocks leave the output empty, block 300 makes the singularity (minecraft:dried_kelp_block)
+PASS silver: 299 blocks leave the output empty, block 300 makes the singularity (minecraft:bone_block)
+PASS nickel: 399 blocks leave the output empty, block 400 makes the singularity (minecraft:hay_block)
+PASS enderium: 607 blocks leave the output empty, block 608 makes the singularity (minecraft:slime_block)
+PASS   one iron block into an empty compressor: Progress 1 toward the Iron Singularity
+  screenshot tests/results/screens/standalone/compressor-screen-iron.png
+  (by eye: compressor-screen-iron shows 1 / 400)
+-- the JEI compressor cards' cost text (read glyph by glyph off the screenshot)
+  screenshot tests/results/screens/standalone/card-iron.png
+PASS the iron card shows x400 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-gold.png
+PASS the gold card shows x200 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-lapis.png
+PASS the lapis card shows x400 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-redstone.png
+PASS the redstone card shows x500 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-quartz.png
+PASS the quartz card shows x300 (not GTNH's count)
+  screenshot tests/results/screens/standalone/card-copper.png
+PASS the copper card shows x400 (not GTNH's count)
+PASS the stand-in tag pack disabled again
+== (6) a compressor saved above the lowered target (Progress 5000, target 400)
+PASS after 20 ticks: 12 Iron Singularities out, Progress 200 (5000 - 12 x 400)
+PASS   the next 64 iron blocks bring it to 264
+PASS with the output full (64) it waits at 5000
+PASS   one taken: it makes one more and continues (4600)
+== (3) a music disc makes 8 Record Fragments
+PASS the crafting table opens (a 3x3 grid)
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS music_disc_13 alone in a crafting table: 8 Record Fragments
+PASS   shift-taken: 8 fragments in the inventory, the disc used
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS music_disc_pigstep alone in a crafting table: 8 Record Fragments
+PASS   shift-taken: 8 fragments in the inventory, the disc used
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS music_disc_lava_chicken alone in a crafting table: 8 Record Fragments
+PASS   shift-taken: 8 fragments in the inventory, the disc used
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS two discs in the grid make nothing (one ingredient)
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS a disc in the Double Compressed Crafting Table: 8 Record Fragments
+  screenshot tests/results/screens/standalone/fragment-r.png
+PASS R on the Record Fragment opens the recipe screen (by eye: the Crafting card with the disc)
+== (4) the Infinity Catalyst needs the Record Fragment
+PASS the Dire Crafting Table opens
+  the plain-install layout: 11 inputs (emerald_block iron_singularity gold_singularity lapis_singularity redstone_singularity quartz_singularity ultimate_stew cosmic_meatballs endest_pearl record_fragment copper_singularity)
+PASS   the Record Fragment is one of them
+PASS the full layout without the Record Fragment makes nothing
+PASS with it: the Infinity Catalyst
+  screenshot tests/results/screens/standalone/catalyst-r.png
+PASS R on the Infinity Catalyst opens the recipe screen (by eye: the fragment among the inputs)
+== (7) extras/datapacks/gtnh-costs: GTNH's counts, then the standalone ones again
+PASS /reload picks up and enables the copied pack (datapack list: file/gtnh-costs)
+PASS   datapack list enabled shows file/gtnh-costs
+PASS iron: 7295 blocks leave the output empty, block 7296 makes it
+PASS gold: 1214 blocks leave the output empty, block 1215 makes it
+  screenshot tests/results/screens/standalone/card-iron-gtnh.png
+PASS the JEI iron card shows x7296
+  screenshot tests/results/screens/standalone/card-gold-gtnh.png
+PASS the JEI gold card shows x1215
+PASS a compressor at Progress 5000 under the pack makes nothing (5000 < 7296)
+PASS the pack disabled
+PASS   that compressor completes against 400: 12 Iron Singularities, Progress 200
+PASS   iron counts 400 again
+  screenshot tests/results/screens/standalone/card-iron-after.png
+PASS   the JEI iron card shows x400 again
+== phase 2: craftingOnly = true, survival, from 160 diamonds, 16 Nether Stars and 81 crafting tables
+  config: craftingOnly = true endStone = true boringFood = false endestGriefing = false fractured = false costModifier = 0 costMultiplier = 0 copper = true tin = true silver = true lead = true steel = true nickel = true enderium = true 
+PASS the inventory: only those
+PASS 5 x 32 diamonds in an X
+PASS Diamond Lattice: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS DSD / DSD, 8 each
+PASS Crystal Matrix Ingot: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS Compressed Crafting Table: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS Double Compressed Crafting Table: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS Dire Crafting Table: the result
+PASS   shift-crafted: the inventory
+PASS   the grid is empty
+PASS the Dire Crafting Table places
+PASS   and opens
+PASS   with its 9x9 grid and result (82 menu slots)
+PASS still gone: an extreme recipe (the Infinity Catalyst)
+PASS still gone: an extreme recipe (the Neutron Collector)
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS still gone: a disc makes no Record Fragment
+tests/ingame-standalone.sh: line 172: base + : syntax error: operand expected (error token is "+ ")
+PASS still gone: nine Crystal Matrix Ingots make no Crystal Matrix block
+PASS still gone: the compressor takes no iron (no recipe)
+== phase 3: a dedicated server (costMultiplier 1) and a JEI client whose own config is costModifier 4
+  config: craftingOnly = false endStone = true boringFood = false endestGriefing = false fractured = false costModifier = 0 costMultiplier = 0 copper = true tin = true silver = true lead = true steel = true nickel = true enderium = true 
+  screenshot tests/results/screens/standalone/std-local-iron.png
+PASS the client's own world: its card shows its own cost, (400 + 4) x 1
+PASS the client joined the server
+  screenshot tests/results/screens/standalone/std-server-iron.png
+PASS on the server the card shows the server's cost, (400 + 0) x 2
+PASS the server's compressor makes the Iron Singularity at 800 blocks, not at 799
+RESULT pass=80 fail=0 skip=0

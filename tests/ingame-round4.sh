@@ -740,30 +740,18 @@ s = next(x for x in d["widgets"] if x.get("id") == "slot-0")
 print(int(W / 2), int(H - 4), int(s["bounds"][0] + 8), int(s["bounds"][1] + 8))')"
   "$cl" drag-at "$gx" "$gy" "$sx" "$sy" >/dev/null; "$cl" wait 20 >/dev/null
   "$cl" key "$3" tap >/dev/null; "$cl" wait 30 >/dev/null
+  "$cl" ui | python3 -c 'import json, sys; print(*(int(v) for v in json.load(sys.stdin)["gui_size"]))' > "$GAME_DIR/$4.gui"
   "$cl" screenshot "$SHOTS/$4.png" >/dev/null && echo "  screenshot tests/results/screens/round4/$4.png"
   "$cl" screen | python3 -c 'import json, sys; print("  screen:", json.load(sys.stdin).get("screen"))'
   "$cl" close >/dev/null; "$cl" wait 5 >/dev/null; "$cl" close >/dev/null; "$cl" wait 3 >/dev/null
 }
-# The compressor card's input count, cut out of a screenshot: the light grey card is found, the input slot and its
-# count sit at GUI (40..72, 12..38) from its top left (JEI's card is 166 GUI px wide).
-cost_crop(){ # NAME
-  "$PY" - "$SHOTS/$1.png" "$SHOTS/$1-cost.png" <<'PY'
-import sys
-from PIL import Image
-a = Image.open(sys.argv[1]).convert("RGB"); W, H = a.size
-pts = [(x, y) for y in range(0, H, 2) for x in range(0, W, 2) if all(abs(c - 198) <= 2 for c in a.getpixel((x, y)))]
-xs = sorted(p[0] for p in pts); ys = sorted(p[1] for p in pts)
-x0, x1 = xs[len(xs) // 100], xs[-len(xs) // 100 - 1]; y0 = ys[len(ys) // 100]
-s = (x1 - x0) / 166.0
-a.crop((int(x0 + 40 * s), int(y0 + 12 * s), int(x0 + 72 * s), int(y0 + 38 * s))).resize((96, 78), Image.NEAREST).save(sys.argv[2])
-print(round(s, 2))
-PY
+# The compressor card's cost text as read from screenshot NAME (`x400`; `?` when unreadable), by
+# tests/ingame-card-cost.py at the GUI size the lookup saved beside the game dir. Before alpha-4's native JEI cards
+# this cut the count out by the NEI texture's grey, which the native card no longer has.
+cost(){ # NAME
+  # shellcheck disable=SC2046
+  "$PY" tests/ingame-card-cost.py "$SHOTS/$1.png" $(cat "$GAME_DIR/$1.gui" 2>/dev/null || echo 0 0) 2>&1 | tail -1
 }
-crop_diff(){ "$PY" -c '
-import sys
-from PIL import Image, ImageChops
-a, b = (Image.open(p).convert("L") for p in sys.argv[1:3])
-print(sum(1 for v in ImageChops.difference(a, b).getdata() if v > 40))' "$SHOTS/$1-cost.png" "$SHOTS/$2-cost.png"; }
 phase3(){
 echo "== phase 3: a dedicated server (costMultiplier 1, copper off, JEI on) and two JEI clients: $OP (local config: defaults) and $GUEST (local: costModifier 4)"
 APP=$SERVER_DIR/app
@@ -808,8 +796,7 @@ echo "== Recipe panel values from the server (iron: 400 by default; server (400 
 # reconnect the same; back in a local world each shows its own config again, different from each other.
 lookup_on c avaritia:iron_singularity r a-server-iron; lookup_on c2 avaritia:iron_singularity r b-server-iron
 lookup_on c avaritia:infinity_catalyst r a-server-catalyst; lookup_on c2 avaritia:infinity_catalyst r b-server-catalyst
-sa=$(cost_crop a-server-iron); sb=$(cost_crop b-server-iron)
-same "on the server both clients' compressor cards show the same cost (cut-out count px differing: scale $sa / $sb)" "$(crop_diff a-server-iron b-server-iron)" 0
+same "on the server both clients' compressor cards show the server's cost (A, B)" "$(cost a-server-iron) $(cost b-server-iron)" "x800 x800"
 echo "== The compressor's actual cost on the server (the panel's 800): Progress 798, then one block at a time"
 con "setblock 30 -60 30 avaritia:neutronium_compressor"; con "item replace block 30 -60 30 container.0 with minecraft:iron_block 1"
 con "data merge block 30 -60 30 {Progress:798}"; con "item replace block 30 -60 30 container.0 with minecraft:iron_block 1"; sleep 1
@@ -819,8 +806,8 @@ if echo "$k1" | grep -q "Progress: 799" && ! echo "$k1" | grep -q "Slot: 1b" && 
 else no "the server's compressor costs 800" "at 799: $(echo "$k1" | grep -o 'Progress: [0-9]*\|iron_singularity' | xargs) | at 800: $(echo "$k2" | grep -o 'Progress: [0-9]*\|iron_singularity' | xargs)"; fi
 echo "-- $GUEST reconnects"
 c2 disconnect >/dev/null; sleep 3; c2 connect "127.0.0.1:$PORT" >/dev/null; c2 --timeout 240 wait-ready >/dev/null; c2 wait 40 >/dev/null
-lookup_on c2 avaritia:iron_singularity r b-reconnect-iron; cost_crop b-reconnect-iron >/dev/null
-same "after a reconnect $GUEST's card shows the server's cost again" "$(crop_diff a-server-iron b-reconnect-iron)" 0
+lookup_on c2 avaritia:iron_singularity r b-reconnect-iron
+same "after a reconnect $GUEST's card shows the server's cost again" "$(cost b-reconnect-iron)" x800
 
 echo "== Heaven Arrow Punch on a player, and a shield ($OP shoots $GUEST from 10 blocks; $GUEST in survival, absorption 255)"
 # Pass criterion (lane/differs): Punch II pushes the player further than no Punch (the push reaches the remote client:
@@ -859,23 +846,24 @@ d = json.load(sys.stdin); W, H = d["gui_size"]
 s = next(x for x in d["widgets"] if x.get("id") == "slot-0")
 print(int(W / 2), int(H - 4), int(s["bounds"][0] + 8), int(s["bounds"][1] + 8))')"
   "$1" drag-at "$gx" "$gy" "$sx" "$sy" >/dev/null; "$1" wait 20 >/dev/null; "$1" key r tap >/dev/null; "$1" wait 30 >/dev/null
+  "$1" ui | python3 -c 'import json, sys; print(*(int(v) for v in json.load(sys.stdin)["gui_size"]))' > "$GAME_DIR/$3.gui"
   "$1" screenshot "$SHOTS/$3.png" >/dev/null && echo "  screenshot tests/results/screens/round4/$3.png"
   "$1" close >/dev/null; "$1" wait 5 >/dev/null; "$1" close >/dev/null; "$1" wait 3 >/dev/null
 }
 lookup_local c avaritia:iron_singularity a-local-iron; lookup_local c2 avaritia:iron_singularity b-local-iron
 lookup_local c avaritia:infinity_catalyst a-local-catalyst
-cost_crop a-local-iron >/dev/null; cost_crop b-local-iron >/dev/null
-# Coloured pixels in the catalyst card's second grid row, where the tenth entry (the Copper Singularity, the
-# only optional entry with members by default) sits; with nine entries the row is empty grey slots.
+# Coloured pixels in the catalyst card's eleventh cell (second row, second column), where the Copper Singularity (the
+# only optional entry with members by default) sits after the ten fixed entries (the tenth, the Record Fragment, is
+# the row's first cell). Only that cell: the native JEI card is narrower than the old one, so the whole row's band
+# (.28-.60 of the width) reached the sky beside the card. The cell's box is a share of the screenshot's own size.
 orange(){ "$PY" -c '
 import sys
 from PIL import Image
 a = Image.open(sys.argv[1]).convert("RGB"); W, H = a.size
-print(sum(1 for y in range(int(H * .305), int(H * .35)) for x in range(int(W * .28), int(W * .60)) for p in [a.getpixel((x, y))] if max(p) - min(p) > 30))' "$SHOTS/$1.png"; }
+print(sum(1 for y in range(int(H * .305), int(H * .35)) for x in range(int(W * .398), int(W * .424)) for p in [a.getpixel((x, y))] if max(p) - min(p) > 30))' "$SHOTS/$1.png"; }
 oa=$(orange a-server-catalyst); ob=$(orange b-server-catalyst); ol=$(orange a-local-catalyst)
-cond "the catalyst card: no Copper Singularity on the server (copper = false there) for either client, one in $OP's local world (coloured px in its second row: $oa / $ob server, $ol local)" "$oa < 20 and $ob < 20 and $ol >= 60"
-da=$(crop_diff a-local-iron a-server-iron); db=$(crop_diff b-local-iron a-server-iron); dab=$(crop_diff a-local-iron b-local-iron)
-cond "in local worlds the cards differ from the server's and from each other (px: A-local vs server $da, B-local vs server $db, A vs B $dab)" "$da > 20 and $db > 20 and $dab > 20"
+cond "the catalyst card: no Copper Singularity on the server (copper = false there) for either client, one in $OP's local world (coloured px in its eleventh cell: $oa / $ob server, $ol local)" "$oa < 20 and $ob < 20 and $ol >= 60"
+same "in local worlds each card shows its own config again (A defaults, B costModifier 4)" "$(cost a-local-iron) $(cost b-local-iron)" "x400 x404"
 echo "  (read by eye: a-server-iron / b-server-iron / b-reconnect-iron show 800, a-local-iron 400, b-local-iron 404;"
 echo "   a/b-server-catalyst no Copper Singularity, a-local-catalyst with it)"
 for cl in c c2; do "$cl" options-set chatVisibility 0 >/dev/null; done
