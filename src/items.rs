@@ -54,13 +54,16 @@ pub(crate) fn tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>, f
     }
     let Some(key) = tooltip_key(id) else { return };
     let Some(line) = host.translate(key) else { return };
+    // `addInformation` runs right after the name, before the attribute lines (`ItemStack.getTooltip`), so the
+    // Skullfire Sword's line goes above its "When in Main Hand" block.
+    let at = event.lines.len().min(1);
     if id == "avaritia:clay_singularity" {
-        let _ = event.lines.push(text::make_fabulous(&line), 0xFF_FFFFFF);
+        let _ = event.lines.insert(at, text::make_fabulous(&line), 0xFF_FFFFFF);
     } else {
         // EnumChatFormatting.DARK_GRAY + ITALIC.
         let mut t = Text::literal(line);
         t.style.italic = Some(true);
-        let _ = event.lines.push(t, 0xFF_555555);
+        let _ = event.lines.insert(at, t, 0xFF_555555);
     }
 }
 

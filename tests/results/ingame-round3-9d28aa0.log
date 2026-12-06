@@ -1,0 +1,171 @@
+== Avaritia round 3 in game: commit 9d28aa0, 2026-12-06T04:28Z, world AvaritiaRound3 in /home/sirus/code/avaritia-port/run/game-r3, phases 1
+== phase 1: defaults (endestGriefing on), JEI off, a data pack giving the empty material tags a member
+  config: craftingOnly = false endStone = true bedrockBreaker = true boringFood = false endestGriefing = true endestTileGriefing = true fractured = false fast = true stepUp = true flashyAnimations = true copper = true costModifier = 0 costMultiplier = 0 
+PASS the test data pack is enabled
+PASS the launch's enabled mods list Avaritia
+== Neutronium Compressor: the 11 recipe counts (Progress set to cost - 2, then one block at a time)
+PASS iron: 7295 blocks leave the output empty, block 7296 makes the Iron Singularity (minecraft:iron_block)
+PASS gold: 1214 blocks leave the output empty, block 1215 makes the Gold Singularity (minecraft:gold_block)
+PASS lapis: 1214 blocks leave the output empty, block 1215 makes the Lapis Singularity (minecraft:lapis_block)
+PASS redstone: 7295 blocks leave the output empty, block 7296 makes the Redstone Singularity (minecraft:redstone_block)
+PASS quartz: 1214 blocks leave the output empty, block 1215 makes the Quartz Singularity (minecraft:quartz_block)
+PASS copper: 3647 blocks leave the output empty, block 3648 makes the Copper Singularity (minecraft:copper_block)
+PASS tin: 3647 blocks leave the output empty, block 3648 makes the Tin Singularity (minecraft:coal_block)
+PASS lead: 3647 blocks leave the output empty, block 3648 makes the Lead Singularity (minecraft:dried_kelp_block)
+PASS silver: 7295 blocks leave the output empty, block 7296 makes the Silver Singularity (minecraft:bone_block)
+PASS nickel: 3647 blocks leave the output empty, block 3648 makes the Nickel Singularity (minecraft:hay_block)
+PASS enderium: 607 blocks leave the output empty, block 608 makes the Enderium Singularity (minecraft:slime_block)
+  screenshot tests/results/screens/round3/compressor-screen-iron.png
+PASS the compressor's menu opens (screen title)
+== Neutronium Compressor: hoppers (the top feeds the input, the bottom drains the output, a side push is refused)
+PASS the top hopper's gold went in (Progress 5, Gold Singularity in progress)
+PASS the bottom hopper drained both singularities
+PASS the side hopper's dirt stayed (a side face reaches the output only)
+PASS   and none reached the compressor
+== Neutronium Compressor and Neutron Collector broken in survival: the drops
+PASS   (before: 7 dirt waiting, 3 singularities out, iron in progress)
+PASS the compressor drops itself, its input and its output (ground + picked up)
+PASS a new compressor in its place has no progress (the old count went with the block)
+PASS the collector drops itself and its 37 neutron piles
+  ground after the collector: avaritia:neutron_collectorx1 avaritia:neutron_pilex8
+== The Neutron Collector's and the Matter Cluster Decompressor's menus, the three machine screens
+  screenshot tests/results/screens/round3/collector-screen.png
+PASS collector-screen: the menu opens (title has "Neutron")
+PASS collector-screen: the panel is drawn (vanilla grey pixels) (131175 pixels)
+  screenshot tests/results/screens/round3/decompressor-screen.png
+PASS decompressor-screen: the menu opens (title has "Decompressor")
+PASS decompressor-screen: the panel is drawn (vanilla grey pixels) (124047 pixels)
+  screenshot tests/results/screens/round3/compressor-screen.png
+PASS compressor-screen: the menu opens (title has "Compressor")
+PASS compressor-screen: the panel is drawn (vanilla grey pixels) (124920 pixels)
+PASS the collector's slot shows its 5 neutron piles in the menu
+== World Breaker: sneak-use turns hammer mode on (Fortune X, the hammer icon)
+  screenshot tests/results/screens/round3/pickaxe-icon-off.png
+PASS hammer: 1b in custom_data
+PASS Fortune X added
+PASS custom_model_data flags [1b] (the item model's hammer condition)
+  screenshot tests/results/screens/round3/pickaxe-icon-on.png
+PASS the hotbar icon changes with hammer mode, the rest of the hotbar does not (slot 1: 854 px, slots 2-9: 0 px)
+== World Breaker: hammer knockback (a 500-health cow, hit once)
+FAIL in hammer mode the cow flies ((-sin yaw * 5, 2, cos yaw * 5) per hit): moved 3.8 across, 0.0 up in 4 ticks
+FAIL out of hammer mode: vanilla knockback only: moved 4.0 across, 0.0 up
+== World Breaker: bedrock (bedrockBreaker = true) and x4 on rock drops that are not blocks
+PASS a survival left click breaks the bedrock (server)
+PASS   and the client shows air
+PASS   dropping one bedrock
+PASS coal_ore drops minecraft:coal in fours (x4, no fortune: vanilla's count x 4) (4)
+PASS diamond_ore drops minecraft:diamond in fours (x4, no fortune: vanilla's count x 4) (4)
+PASS lapis_ore drops minecraft:lapis_lazuli in fours (x4, no fortune: vanilla's count x 4) (28)
+PASS stone drops one cobblestone (a block item: no x4)
+== Planet Eater, destroyer mode: cobblestone and netherrack (canHarvest) broken in an area, as trash
+  the break: {"block":"minecraft:cobblestone","error":"timed out before the block broke","held":{"components":"{\"minecraft:custom_data\":{destroyer:1b}}","count":1,"item":"avaritia:infinity_shovel"},"pos":[100,10
+FAIL the destroyer broke every cobblestone and netherrack in its 16 x 15 x 16 box: cobblestone 1778 -> 1778, netherrack 2048 -> 2048
+PASS no drops (cobblestone and netherrack are trash)
+== Nature's Ruin: sneak-use clears plants and wood around the player; grass becomes dirt
+  blocks after: {'minecraft:dirt': 674, 'minecraft:grass_block': 287, 'minecraft:oak_log': 1, 'minecraft:stone': 1}
+PASS the logs, leaves and short grass within 13 are gone
+PASS the stone stays (not wood or plant)
+PASS a log 13 east of the player (outside the 26-wide box) stays
+FAIL a log 22 above stays (the box ends at 22 above, exclusive): {"block":"minecraft:air","loaded":true,"pos":[145,122,55],"state":"minecraft:air"}
+PASS grass under the player turned to dirt (server)
+PASS   and on the client
+PASS grass 15 out stays grass
+PASS the 26 x 26 grass under the box is dirt on the client (670 dirt)
+PASS the drops came out as one Matter Cluster
+== Skullfire Sword: tooltip (screenshot)
+  screenshot tests/results/screens/round3/skullfire-tooltip.png
+PASS the tooltip has dark grey (0x555555) text (9063 pixels)
+== Infinity armour
+FAIL helmet: night vision, ambient, 419 ticks re-applied (418 left after this tick): night_vision:417
+FAIL   still 418-419 forty ticks later: night_vision:417
+PASS helmet: fed to 20 / 20 (food was 20)
+FAIL   (the food had dropped first): 20
+PASS helmet: under water the air stays full (299-300 after 200 ticks; 196s after 100 without it) (with 299s, without 196s)
+FAIL leggings: fire put out every tick (Fire -20s without, -20s with): -20s / -20s
+PASS full set: /kill leaves the player alive (no death event, health 20.0)
+-- boots (fast = true, stepUp = true)
+PASS boots (fast): 2 s forward goes further (8.37 -> 20.86 blocks) (8.37 -> 20.86)
+PASS boots: jump_strength 0.42 + 0.8
+PASS boots: the jump climbs higher (peak 101.25220334025373 -> 108.43402258239199) (101.25220334025373 -> 108.43402258239199)
+PASS boots (stepUp): step height 1.001
+PASS boots: walk over a 1-block ledge (stopped at z 154.69999998807907 without, z 167.40987961573822 with) (154.69999998807907 -> 167.40987961573822)
+PASS boots off with stepUp = true: step height back to 0.6
+== Gaping Void: damage to mobs, its sound and orbit particles; block entities broken (endestTileGriefing = true)
+  cows (south to north) before: 1000 1000 1000
+PASS a Gaping Void formed
+PASS its sound was heard (status heard avaritia:gaping_void) (0 -> 1)
+FAIL the client spawns its orbit portal particles (about 50 a tick): portal particles 0 -> 100 -> 250
+  screenshot tests/results/screens/round3/void-orbit-particles.png
+  cows mid-void: 1000 970 973
+  cows after: 997 873 872
+PASS the cows by the void took damage (3 per hit inside 95% of the radius), the far one did not (far 997, near 873 872)
+PASS the void is gone
+PASS endestTileGriefing = true: the chest is broken
+== Heaven Arrows: children, cleanup, no rain on a mob hit or from a vanilla arrow
+PASS a child carries the primary's 60 damage
+PASS   is a critical
+PASS   and cannot be picked up (pickup 0)
+PASS   and is not itself a primary (no rain from it)
+FAIL the children are gone 20 embedded ticks after landing (35 had landed by then): got [3], want [0]
+PASS the primary is still there
+PASS the primary is gone 100 embedded ticks after landing
+  (first child seen after ~6 ticks)
+PASS a heaven arrow that hits a mob rains nothing (children 0, golem health 843.0)
+PASS a plain bow's arrow lands and rains nothing (arrows 1, max 1)
+-- a heaven primary left embedded for the save (read again in phase 2)
+PASS   one primary embedded before the save
+  its life: 28s
+== Sword of the Cosmos on bosses
+PASS one hit kills the Wither
+FAIL the Wither is gone: got [1], want [0]
+FAIL the Ender Dragon was summoned: {"entities":[{"baby":false,"distance":6.0,"health":300.0,"hurt_time":0,"id":141,"kind":"mob","pos":[120.5,100.0,116.5],"type":"minecraft:wither"}],"loaded_chunks":132,"radius":32.0,"tracked":{"items":0,"mobs":1,"orbs":0},"type":null}
+== Rendering: the universium overlay on dropped cosmic items (world draws)
+  screenshot tests/results/screens/round3/universium-1.png
+  screenshot tests/results/screens/round3/universium-2.png
+PASS the frozen dropped Sword of the Cosmos changes between frames, the diamond sword does not (cosmic half 149 px, diamond half 0 px)
+  screenshot tests/results/screens/round3/universium-close.png
+== Rendering: halo and pulse in inventory slots (flashyAnimations = true)
+  screenshot tests/results/screens/round3/halo-a.png
+  screenshot tests/results/screens/round3/halo-b.png
+  screenshot tests/results/screens/round3/halo-c.png
+  slot corner-mean changed-px: slot-9 82 616
+  slot corner-mean changed-px: slot-10 133 1072
+  slot corner-mean changed-px: slot-11 139 9
+  slot corner-mean changed-px: slot-12 139 234
+  slot corner-mean changed-px: slot-13 133 288
+  slot corner-mean changed-px: slot-14 82 36
+FAIL halo: dark corners behind the catalyst, the Iron Singularity, the Endest Pearl and the ingot, none behind the diamond: corner means 82 133 133 82 vs diamond 139
+FAIL pulse: the catalyst, pearl and ingot slots change between shots; the diamond and the Iron Singularity do not: changed px: catalyst 616 pearl 288 ingot 36 / diamond 9 iron 1072
+== Rendering: rainbow (Clay Singularity) and SANIC (Infinity Boots) tooltip lines animate
+  File "<string>", line 1
+    import sys; sys.exit(0 if (  screenshot tests/results/screens/round3/tooltip-clay-1.png
+                                                                                       ^
+SyntaxError: invalid decimal literal
+FAIL the Clay Singularity's rainbow line changes colour between shots:   screenshot tests/results/screens/round3/tooltip-clay-1.png
+  screenshot tests/results/screens/round3/tooltip-clay-2.png
+7332 px
+  File "<string>", line 1
+    import sys; sys.exit(0 if (  screenshot tests/results/screens/round3/tooltip-sanic-1.png
+                                                                                        ^
+SyntaxError: invalid decimal literal
+FAIL the Infinity Boots' SANIC line animates between shots (fast = true):   screenshot tests/results/screens/round3/tooltip-sanic-1.png
+  screenshot tests/results/screens/round3/tooltip-sanic-2.png
+1621 px
+== Rendering: the armour model, its pulsing gems and the full set's rainbow eyes; wings; bow pull frames
+  screenshot tests/results/screens/round3/armor-helm-1.png
+  screenshot tests/results/screens/round3/armor-helm-2.png
+  screenshot tests/results/screens/round3/armor-full-1.png
+  screenshot tests/results/screens/round3/armor-full-2.png
+PASS full set: the head area changes between shots (rainbow eyes), more than with the helmet alone (full 1431 px, helmet 1401 px)
+PASS flying with the chestplate
+  screenshot tests/results/screens/round3/wings-flying-back.png
+  screenshot tests/results/screens/round3/wings-flying-front.png
+PASS the local player's wings show while flying (teal pixels, back view) (18522 px)
+  screenshot tests/results/screens/round3/bow-rest.png
+  screenshot tests/results/screens/round3/bow-pull-a.png
+  screenshot tests/results/screens/round3/bow-pull-b.png
+  screenshot tests/results/screens/round3/bow-pull-c.png
+PASS the held bow's model changes as the draw goes on (rest -> a -> b -> c) (rest-a 123163, a-b 58079, b-c 101870 px)
+== Leaving an iron compressor in progress for phase 2 (its recipe is removed there); a gold one as the control
+PASS iron in progress (Progress 9)
+RESULT pass=80 fail=16 skip=0

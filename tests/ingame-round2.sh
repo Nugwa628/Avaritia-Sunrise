@@ -118,7 +118,7 @@ ground_stacks(){ c entities 32 item | python3 -c '
 import json, sys
 print(" ".join(sorted("%sx%s" % (e["item"]["item"], e["item"]["count"]) for e in json.load(sys.stdin).get("entities", []) if e.get("item"))))'; }
 # Right-click with the held item, then step 8 blocks east at once, before the spill's 10-tick pickup delay ends.
-use_away(){ c use-item >/dev/null; cmd "tp @s ~8 ~ ~"; w 5; }
+use_away(){ c use-item >/dev/null; w 2; cmd "tp @s ~8 ~ ~"; w 5; } # the wait: the use packet reaches the server before the tp
 hover_slot(){ # SLOT_WIDGET [shift]: hover a slot of the open screen (moving there from off the slot)
   read -r gx gy sx sy <<< "$(c ui | python3 -c '
 import json, sys
@@ -424,7 +424,9 @@ tint_shots ""
 echo "== Fractured Ores off (default): the World Breaker on Ancient Debris drops Ancient Debris"
 fractured_mine(){ # the drops of one ancient debris mined with the World Breaker in survival
   cmd "gamemode creative"; cmd "kill @e[type=item]"; cmd "clear @s"
-  cmd "fill 60 100 10 66 104 16 minecraft:air"; cmd "setblock 63 100 13 minecraft:ancient_debris"; w 3
+  # A barrier floor: the World Breaker mines instantly (getDigSpeed 9999, x5 dry), so while the break is held the
+  # client goes on into the blocks behind the debris; barriers are unbreakable and outside the bedrock breaker's tag.
+  cmd "fill 60 100 10 66 104 16 minecraft:air"; cmd "fill 60 99 10 66 99 16 minecraft:barrier"; cmd "setblock 63 100 13 minecraft:ancient_debris"; w 3
   cmd "gamemode survival"; tpp 63.5 100 15.5 180 30
   hand avaritia:infinity_pickaxe
   c look-at block 63 100 13 >/dev/null; w 3

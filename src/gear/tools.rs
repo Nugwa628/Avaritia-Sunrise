@@ -28,6 +28,12 @@ struct Hammering {
 
 static HAMMERING: Mutex<Option<Hammering>> = Mutex::new(None);
 
+/// Java's `World.setBlock(x, y, z, block)` flags (3): neighbours notified and the change sent to clients.
+/// `BlockUpdateFlags::default()` is none of them, which left the clients showing the old block.
+fn set_block_flags() -> BlockUpdateFlags {
+    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS
+}
+
 /// `ItemAxeInfinity.blockSwappers`: fellings waiting for their level's next tick.
 static FELLINGS: Mutex<Vec<(LevelRef, u128, Felling)>> = Mutex::new(Vec::new());
 
@@ -221,7 +227,7 @@ fn remove_block(
             return None;
         }
         if let Some(dirt) = host.block_state_default(k.dirt) {
-            let _ = level.set_block(host, pos, dirt, BlockUpdateFlags::default());
+            let _ = level.set_block(host, pos, dirt, set_block_flags());
         }
         return None;
     }
@@ -399,8 +405,8 @@ pub(crate) fn block_drops(host: &dyn LevelHost, event: &mut BlockDropsEvent<'_>)
 pub(crate) fn break_speed(host: &dyn Host, event: &mut PlayerBreakSpeedEvent) {
     let Some(k) = keys() else { return };
     let Some(entity) = host.entity(event.player) else { return };
-    let Some(player) = host.living(entity).and_then(|l| l.player(host)) else { return };
-    let Some(stack) = held(host, player) else { return };
+    // Through the living entity, not `PlayerRef`: the client, which times the break, has no `PlayerRef` for itself.
+    let Some(stack) = LivingRef::new(entity).with_hand_item(host, Hand::Main, |s| s.project()).flatten() else { return };
     let Some((tool, mode)) = tool_of(&stack) else { return };
     let Some(level) = entity.level(host) else { return };
     let Some(state) = level.block_state(host, event.pos) else { return };
@@ -421,8 +427,8 @@ pub(crate) fn break_speed(host: &dyn Host, event: &mut PlayerBreakSpeedEvent) {
 pub(crate) fn harvest_check(host: &dyn Host, event: &mut PlayerHarvestCheckEvent) {
     let Some(k) = keys() else { return };
     let Some(entity) = host.entity(event.player) else { return };
-    let Some(player) = host.living(entity).and_then(|l| l.player(host)) else { return };
-    let Some(stack) = held(host, player) else { return };
+    // Through the living entity, not `PlayerRef`: the client, which times the break, has no `PlayerRef` for itself.
+    let Some(stack) = LivingRef::new(entity).with_hand_item(host, Hand::Main, |s| s.project()).flatten() else { return };
     if stack.item() != k.shovel || !stack_flag(&stack, "destroyer") {
         return;
     }
@@ -469,7 +475,7 @@ pub(crate) fn left_click_block(host: &mut dyn ServerHost, event: &mut LeftClickB
         drop_item(host, level, pos, ItemStack::of(item));
     }
     if let Some(air) = host.block_state_id("minecraft:air") {
-        let _ = level.set_block(host, pos, air, BlockUpdateFlags::default());
+        let _ = level.set_block(host, pos, air, set_block_flags());
     }
     let _ = level.block_break_effect(host, pos, state);
     Flow::Continue
