@@ -405,8 +405,8 @@ pub(crate) fn block_drops(host: &dyn LevelHost, event: &mut BlockDropsEvent<'_>)
 pub(crate) fn break_speed(host: &dyn Host, event: &mut PlayerBreakSpeedEvent) {
     let Some(k) = keys() else { return };
     let Some(entity) = host.entity(event.player) else { return };
-    let Some(player) = host.living(entity).and_then(|l| l.player(host)) else { return };
-    let Some(stack) = held(host, player) else { return };
+    // Through the living entity, not `PlayerRef`: the client, which times the break, has no `PlayerRef` for itself.
+    let Some(stack) = LivingRef::new(entity).with_hand_item(host, Hand::Main, |s| s.project()).flatten() else { return };
     let Some((tool, mode)) = tool_of(&stack) else { return };
     let Some(level) = entity.level(host) else { return };
     let Some(state) = level.block_state(host, event.pos) else { return };
@@ -427,8 +427,8 @@ pub(crate) fn break_speed(host: &dyn Host, event: &mut PlayerBreakSpeedEvent) {
 pub(crate) fn harvest_check(host: &dyn Host, event: &mut PlayerHarvestCheckEvent) {
     let Some(k) = keys() else { return };
     let Some(entity) = host.entity(event.player) else { return };
-    let Some(player) = host.living(entity).and_then(|l| l.player(host)) else { return };
-    let Some(stack) = held(host, player) else { return };
+    // Through the living entity, not `PlayerRef`: the client, which times the break, has no `PlayerRef` for itself.
+    let Some(stack) = LivingRef::new(entity).with_hand_item(host, Hand::Main, |s| s.project()).flatten() else { return };
     if stack.item() != k.shovel || !stack_flag(&stack, "destroyer") {
         return;
     }
