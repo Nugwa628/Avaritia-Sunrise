@@ -1,7 +1,7 @@
 //! `BlockMatterClusterOpener` and `TileMatterClusterOpener`: the Matter Cluster Decompressor.
 //!
-//! - Slot 0 takes one Matter Cluster, from any side; slot 1 holds what comes out of it, taken from any side (Java
-//!   offers it through GTNHLib's `ItemSource`, which on 26.3 is the block's `ITEMS` capability, hoppers included).
+//! - Every hopper face inserts or extracts from the Matter Cluster input only, as in Java's ISidedInventory.
+//!   The menu exposes the processed output.
 //! - Each tick with slot 1 empty, the cluster's first kind that still exists comes out (`cluster::take_first`), at
 //!   most a stack (by that stack's own limit) at a time; a used-up cluster goes. Kinds whose item no longer exists
 //!   are dropped, as Java's `getClusterData` skips them.
@@ -25,9 +25,9 @@ pub(crate) static CLUSTER: OnceLock<ItemKey> = OnceLock::new();
 pub(crate) fn container() -> ModContainer {
     ModContainer {
         slots: 2,
-        faces: std::array::from_fn(|_| vec![INPUT, OUTPUT]),
+        faces: std::array::from_fn(|_| vec![INPUT]),
         inputs: vec![INPUT],
-        outputs: vec![OUTPUT],
+        outputs: vec![INPUT],
         // `getInventoryStackLimit` 1: one cluster at a time.
         insert_rules: vec![ModContainerInsertRule::OnlyWhenEmpty],
         menu: Some(MENU.to_owned()),
@@ -143,11 +143,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_side_feeds_clusters_and_takes_the_output() {
+    fn every_hopper_face_exposes_only_the_cluster_input() {
         let c = container();
-        assert!(c.faces.iter().all(|f| f == &vec![INPUT, OUTPUT]));
+        assert!(c.faces.iter().all(|f| f == &[INPUT]));
         assert_eq!(c.inputs, vec![INPUT]);
-        assert_eq!(c.outputs, vec![OUTPUT]);
+        assert_eq!(c.outputs, vec![INPUT]);
         assert_eq!(c.insert_rules[INPUT], ModContainerInsertRule::OnlyWhenEmpty);
     }
 }

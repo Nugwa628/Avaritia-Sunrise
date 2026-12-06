@@ -1,12 +1,14 @@
 //! Longbow of the Heavens projectiles, using vanilla arrows on the pinned SDK.
 
 use mod_api::*;
+use std::collections::HashMap;
 use std::f64::consts::TAU;
 
 const ARROW: &str = "minecraft:arrow";
 const PRIMARY: &str = "avaritia:heaven_arrow";
 const RAIN_PENDING: &str = "avaritia:heaven_rain_pending";
 const CHILD: &str = "avaritia:heaven_sub_arrow";
+const PUNCH: &str = "avaritia:heaven_punch_";
 const BARRAGE_COUNT: usize = 35;
 const MAX_DRAW_TICKS: u32 = 13;
 
@@ -62,15 +64,9 @@ pub fn fire(host: &mut dyn ServerHost, shooter: LivingRef, shot: Shot) -> Option
         nbt.insert("Fire".into(), Tag::Short(100 * 20));
     }
     if shot.punch > 0 {
-        // Modern arrows read Punch from the saved weapon, rather than a standalone field.
-        let enchantments = nbt_compound([("minecraft:punch", Tag::Int(i32::from(shot.punch)))]);
-        let components = nbt_compound([("minecraft:enchantments", enchantments)]);
-        let weapon = nbt_compound([
-            ("id", Tag::String("minecraft:bow".into())),
-            ("count", Tag::Int(1)),
-            ("components", components),
-        ]);
-        nbt.insert("weapon".into(), weapon);
+        if let Some(Tag::List(tags)) = nbt.get_mut(&"Tags".into()) {
+            tags.push(Tag::String(format!("{PUNCH}{}", shot.punch).as_str().into()));
+        }
     }
 
     let arrow = level.summon(host, ARROW, origin, nbt).ok().flatten()?;
@@ -183,10 +179,77 @@ fn arrow_nbt(
     nbt
 }
 
-fn nbt_compound<const N: usize>(fields: [(&str, Tag); N]) -> Tag {
-    Tag::Compound(Compound::from(
-        fields.map(|(key, value)| (key.into(), value)),
-    ))
+/// A projectile impact supplies the arrow's motion, but only the later damage hook
+/// can tell whether the target accepted the hit. The latter has no movement writer.
+#[derive(Default)]
+pub(crate) struct PunchHits {
+    pending: HashMap<u32, PunchHit>,
+    landed: Vec<PunchHit>,
+}
+
+struct PunchHit {
+    level: LevelRef,
+    target: EntityRef,
+    impulse: [f64; 3],
+    player: bool,
+}
+
+impl PunchHits {
+    pub(crate) fn impact(&mut self, host: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
+        if event.kind != ARROW {
+            return;
+        }
+        let Some(target) = event.entity.and_then(|id| host.entity(id)) else { return };
+        let Some(arrow) = host.entity(event.projectile) else { return };
+        let Some(tags) = arrow.tags(host) else { return };
+        if !tags.contains(PRIMARY) {
+            return;
+        }
+        let Some(punch) = tags.iter_utf16().find_map(|tag| punch_level(&String::from_utf16_lossy(tag))) else { return };
+        let (Some(level), Some(nbt)) = (arrow.level(host), arrow.nbt(host)) else { return };
+        let Some(Tag::List(motion)) = nbt.get(&"Motion".into()) else { return };
+        let [Tag::Double(x), _, Tag::Double(z)] = motion.as_slice() else { return };
+        let Some(impulse) = punch_impulse(punch, f64::from_bits(*x), f64::from_bits(*z)) else { return };
+        self.pending.insert(event.projectile, PunchHit { level, target, impulse, player: event.entity_kind == "minecraft:player" });
+    }
+
+    pub(crate) fn damage_post(&mut self, host: &dyn HitHost, event: &LivingDamagePostEvent<'_>) {
+        if event.source.damage_type != "minecraft:arrow" {
+            return;
+        }
+        let Some(hit) = self.pending.remove(&(event.source.direct as u32)) else { return };
+        if host.victim().is_some_and(|victim| victim.entity() == hit.target)
+            && (event.container.blocked() == 0.0 || event.container.blocked() < event.container.original())
+        {
+            self.landed.push(hit);
+        }
+    }
+
+    pub(crate) fn flush(&mut self, host: &mut dyn ServerHost, level: LevelRef) {
+        self.pending.retain(|_, hit| hit.level != level);
+        self.landed.retain(|hit| {
+            if hit.level != level {
+                return true;
+            }
+            if hit.target.level(host) == Some(level) && hit.target.push(host, hit.impulse).is_ok() && hit.player {
+                let _ = hit.target.sync_velocity(host);
+            }
+            false
+        });
+    }
+}
+
+fn punch_level(tag: &str) -> Option<u8> {
+    tag.strip_prefix(PUNCH)?.parse::<u8>().ok().filter(|&level| level > 0)
+}
+
+fn punch_impulse(level: u8, x: f64, z: f64) -> Option<[f64; 3]> {
+    let horizontal = x.hypot(z);
+    if level == 0 || horizontal == 0.0 || !horizontal.is_finite() {
+        return None;
+    }
+    let push = f64::from(0.6_f32) * f64::from(level);
+    Some([x / horizontal * push, 0.1, z / horizontal * push])
 }
 
 /// The arrow's damage: 60, and with Power `+ level + 1` (Avaritia's own sum, not vanilla's half steps).
@@ -228,6 +291,25 @@ fn embedded_actions(primary: bool, pending: bool, in_ground: bool, life: i16) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn punch_uses_the_java_horizontal_direction_and_adds_a_vertical_impulse() {
+        let [x, y, z] = punch_impulse(2, 3.0, -4.0).unwrap();
+        let push = f64::from(0.6_f32) * 2.0;
+        assert!((x - 0.6 * push).abs() < 1e-12);
+        assert_eq!(y, 0.1);
+        assert!((z + 0.8 * push).abs() < 1e-12);
+        assert_eq!(punch_impulse(1, 0.0, 0.0), None);
+        assert_eq!(punch_impulse(0, 1.0, 0.0), None);
+    }
+
+    #[test]
+    fn only_a_nonzero_punch_marker_is_read() {
+        assert_eq!(punch_level("avaritia:heaven_punch_2"), Some(2));
+        assert_eq!(punch_level("avaritia:heaven_punch_0"), None);
+        assert_eq!(punch_level("avaritia:heaven_punch_256"), None);
+        assert_eq!(punch_level(CHILD), None);
+    }
 
     #[test]
     fn draw_matches_java_threshold_and_full_charge() {

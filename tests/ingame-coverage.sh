@@ -229,11 +229,11 @@ BLOCKS_INFO="double_craft 4 axe wood
 triple_craft 8 axe wood
 dire_crafting 50 pick glass
 crystal_matrix 50 pick glass
-neutronium_block 50 pick iron
-infinity_block 50 pick iron
-neutron_collector 20 pick iron
-neutronium_compressor 20 pick iron
-cluster_opener 20 pick iron"
+neutronium_block 50 pick stone
+infinity_block 50 pick stone
+neutron_collector 20 pick stone
+neutronium_compressor 20 pick stone
+cluster_opener 20 pick stone"
 ticks_for(){ python3 -c 'import math, sys; h, m, s = map(float, sys.argv[1:]); print(math.ceil(h * m / s))' "$@"; }
 mine(){ # BLOCK TOOL: place BLOCK by hand at (X, 100, 12) from the south, then mine it with TOOL ("-" bare hand)
   local b=$1 tool=$2
@@ -359,7 +359,7 @@ for a in collector catalyst infinity; do
   cmd "clear @s"
 done
 cmd "advancement revoke @s only avaritia:catalyst"; w 3; cmd "give @s avaritia:infinity_catalyst"; w 5
-same "a given catalyst grants it too (26.3's inventory_changed; Java's ItemCraftedEvent wanted a craft)" "$(adv catalyst)" 1
+same "a given catalyst does not grant the craft advancement" "$(adv catalyst)" 0
 dire_try "boringFood = false: the plain Ultimate Stew makes nothing" - ultimate_stew_boring
 dire_try "boringFood = false: the Mincer's stew does" avaritia:ultimate_stew ultimate_stew
 c close >/dev/null; w 3; cmd "clear @s"

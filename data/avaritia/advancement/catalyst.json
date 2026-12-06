@@ -12,14 +12,7 @@
   },
   "criteria": {
     "has": {
-      "trigger": "minecraft:inventory_changed",
-      "conditions": {
-        "items": [
-          {
-            "items": "avaritia:infinity_catalyst"
-          }
-        ]
-      }
+      "trigger": "minecraft:impossible"
     }
   },
   "parent": "avaritia:singularity"

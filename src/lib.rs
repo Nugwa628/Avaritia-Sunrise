@@ -39,6 +39,7 @@ mod machine_screens;
 mod machines;
 mod opener;
 mod panel;
+mod panel_sync;
 mod protection;
 mod render;
 mod screen;
@@ -55,6 +56,8 @@ struct Mod {
     portal: Mutex<Option<ParticleOptions>>,
     universium: render::universium::UniversiumState,
     fast_boots: AtomicBool,
+    punch_hits: Mutex<heaven::PunchHits>,
+    immortal_drops: immortal::ImmortalDrops,
 }
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
@@ -80,6 +83,8 @@ pub(crate) struct CompressedTable;
 /// The machines' blocks.
 pub(crate) struct Machine;
 
+struct MetalBlock;
+
 /// The machines' block entities.
 pub(crate) struct Collector;
 pub(crate) struct Compressor;
@@ -93,9 +98,10 @@ impl Hooks for Mod {
         render::halo::set_flashy_animations(cfg.flashy_animations);
         self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
+        panel_sync::register(r);
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
-        r.item_part_tag("avaritia:immortal_items", immortal::Immortal);
+        self.immortal_drops.register(r);
 
         // ExtremeCraftingManager's recipes and CompressorManager's: Avaritia's own types, read by this mod.
         r.register_recipe_type(dire::RECIPE_TYPE);
@@ -120,6 +126,10 @@ impl Hooks for Mod {
         r.menu_part(compressed::MENU, CompressedTable);
         let _ = r.register_menu_screen(compressed::MENU, Arc::new(compressed::create));
 
+        for id in ["avaritia:neutronium_block", "avaritia:infinity_block"] {
+            let key = r.block_key(id);
+            r.block_part(key, MetalBlock);
+        }
         for id in machines::MACHINES {
             let key = r.block_key(id);
             r.block_part(key, Machine);
@@ -170,6 +180,20 @@ impl Hooks for Mod {
             if !event.recipe_types.iter().any(|t| t == kind) {
                 event.recipe_types.push(kind.to_owned());
             }
+        }
+    }
+
+    fn register_configuration_tasks(&self, host: &mut dyn ServerHost, event: &mut RegisterConfigurationTasksEvent<'_>) {
+        panel_sync::register_task(host, event);
+    }
+
+    fn client_player_logging_out(&self, _host: &mut dyn ClientHost, _event: &mut ClientPlayerLoggingOutEvent) {
+        panel_sync::disconnect();
+    }
+
+    fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
+        if let Some(player) = host.player(event.player) {
+            dire::award_catalyst(host, player, event.stack);
         }
     }
 
@@ -249,6 +273,7 @@ impl Hooks for Mod {
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = host {
             gear::tools::level_tick(h, event.level);
+            self.punch_hits.lock().unwrap().flush(h, event.level);
         }
     }
 
@@ -317,12 +342,55 @@ impl Hooks for Mod {
             if let Some(portal) = portal {
                 gaping_void::impact(host, event, &portal);
             }
+        } else if !event.cancelled {
+            self.punch_hits.lock().unwrap().impact(host, event);
         }
         Flow::Continue
     }
 
+    fn living_damage_post(&self, host: &mut dyn HitHost, event: &mut LivingDamagePostEvent<'_>) {
+        self.punch_hits.lock().unwrap().damage_post(host, event);
+    }
+
     fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
         gaping_void::filter_collapse(host, event);
+    }
+
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        if event.kind == immortal::ITEM {
+            self.immortal_drops.refresh(host, event.subject);
+        }
+        Flow::Continue
+    }
+
+    fn entity_leave_level(&self, side: HostSide<'_>, event: &mut EntityLeaveLevelEvent<'_>) {
+        if matches!(side, HostSide::Server(_)) && event.kind == immortal::ITEM {
+            self.immortal_drops.leave(event.entity);
+        }
+    }
+
+    fn entity_tick_pre(&self, side: HostSide<'_>, event: &mut EntityTickPreEvent<'_>) -> Flow {
+        // Commands and mods may replace a resident drop's stack without respawning it.
+        if event.kind == immortal::ITEM
+            && let HostSide::Server(host) = side
+            && let Some(entity) = host.entity(event.entity)
+        {
+            self.immortal_drops.refresh(host, entity);
+        }
+        Flow::Continue
+    }
+
+    fn entity_invulnerability_check(&self, level: LevelSide<'_>, event: &mut EntityInvulnerabilityCheckEvent<'_>) {
+        if event.kind == immortal::ITEM
+            && matches!(level, LevelSide::Server(_))
+            && self.immortal_drops.blocks_damage(event.entity as u32, event.source.damage_type)
+        {
+            event.invulnerable = true;
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        self.immortal_drops.clear();
     }
 
     fn entity_tick_post(&self, side: HostSide<'_>, event: &mut EntityTickPostEvent<'_>) {
@@ -415,7 +483,19 @@ impl MenuPart for CompressedTable {
 }
 
 #[mod_api::sunrise_part]
+impl BlockPart for MetalBlock {
+    fn sound_type(&self, _level: LevelSide<'_>, event: &mut SoundTypeEvent<'_>) {
+        // 1.7's soundTypeMetal selects stone with base volume 1 and pitch 1.5.
+        event.sound.pitch = 1.5;
+    }
+}
+
+#[mod_api::sunrise_part]
 impl BlockPart for Machine {
+    fn sound_type(&self, level: LevelSide<'_>, event: &mut SoundTypeEvent<'_>) {
+        MetalBlock.sound_type(level, event);
+    }
+
     fn state_for_placement(&self, level: LevelSide<'_>, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         machines::state_for_placement(level, event)
     }
