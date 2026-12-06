@@ -1,24 +1,37 @@
-//! `compat/nei`: `ExtremeShapedRecipeHandler`, `ExtremeShapelessRecipeHandler`, `CompressionHandler` and
-//! `NEIAvaritiaConfig`, as categories of the built-in JEI this Sunrise build ships (`.sunrise/sdk/api/builtin/jei`,
-//! mod id `jei`, 26.3.0, off until the player switches it on).
+//! Avaritia's integration with the JEI built into this Sunrise build (`.sunrise/sdk/api/builtin/jei`, mod id `jei`,
+//! 26.3.0), as a native JEI addon has it. A required dependency in `sunrise-mod.toml`, so JEI loads with Avaritia.
 //!
-//! - Xtreme Crafting (`crafting.extreme`) and Xtreme Shapeless (`crafting.extreme.shapeless`), NEI's two handlers:
-//!   the 9x9 grid and the result where NEI puts them, on `extreme_nei.png` as NEI draws it. The Dire Crafting Table
-//!   is their workstation, and the screen's arrow (NEI's transfer rect, (166, 74, 24, 18) on the card) opens both.
-//! - Neutronium Compressor (`crafting.extreme_compression`): the input with the cost as its count, the arrow filling
-//!   over 48 ticks and the singularity, on `compressor.png`'s region NEI draws. The compressor is its workstation, and
-//!   its screen's arrow area opens it.
+//! - Categories. Xtreme Crafting (`avaritia:extreme_crafting`) and Xtreme Shapeless (`avaritia:extreme_shapeless`),
+//!   from `compat/nei`'s two handlers: a 9x9 grid, an arrow and the result, from JEI's vanilla crafting card
+//!   (`vanilla.rs`: a slot for every cell, on an 18-pixel pitch from the card's corner, then the arrow and the
+//!   result), with the arrow and the result under the grid rather than beside it so the card stays 162 wide and
+//!   clear of the ingredient list (see [`EXTREME_SIZE`]). Neutronium
+//!   Compressor (`avaritia:compressor`), from `CompressionHandler`: the input, an arrow filling over 48 ticks (NEI's
+//!   `drawProgressBar`), the singularity, and the cost under the arrow, laid out as JEI's cooking categories are.
+//!   JEI draws the cards, the slot backgrounds, the items, the hover and the tooltips; `draw` adds only the arrows and
+//!   the cost text, in card space no slot covers.
+//! - The Dire Crafting Table and the compressor are the categories' workstations; their screens' arrows open them.
+//! - The recipes are the ones in force (`recipes_of_type`: load conditions held, so a config-gated recipe shows only
+//!   when it loaded; the server sends its own, see `datapack_sync` in `lib.rs`), with the server's costs and material
+//!   switches (`panel_sync`). A catalyst's optional entries are kept as the table keeps them
+//!   (`RecipeData::keep_entries`), and a recipe with an ingredient nothing fills (an empty tag) is left out, as NEI
+//!   left it out. A tag ingredient's slot cycles through all its members.
+//! - "+" on an extreme card over an open Dire Crafting Table moves the recipe from the inventory into the grid
+//!   (`transfer.rs`): on Avaritia's `avaritia:dire_transfer` payload, because the built-in recipe screen replaces the
+//!   table's screen and the game's `transfer_recipe_id` then refuses; the table's `menu_transfer` part answers the
+//!   game's route too, for the check and for a JEI that keeps the container screen. The compressor's input has no "+": the
+//!   machine takes its thousands of blocks over time through its slot, not as one placement.
+//! - Fractured Ore is one ingredient-list entry per ore (a subtype interpreter on its `custom_data` `ore`, and one
+//!   extra stack per `#c:ores` item); lookups still treat them as one item (see [`fractured_subtype_in`]). The other
+//!   items (the singularities, the Matter Cluster, the Infinity Catalyst) carry their identity in their ids, and a
+//!   cluster's contents are its load, not a kind.
+//! - Short information pages (JEI's `jei:information`) for the Neutron Collector, the Matter Cluster, the Endest
+//!   Pearl's Gaping Void and the Matter Cluster Decompressor.
 //!
-//! The recipes are the ones in force (`recipes_of_type`: load conditions held, so a config-gated recipe shows only
-//! when it loaded; the server sends its own, see `datapack_sync` in `lib.rs`). The catalyst's optional entries are
-//! kept as the table keeps them (`RecipeData::keep_entries`), and a recipe with an ingredient nothing fills (an
-//! empty tag, NEI's "ore handler, no ores") is left out, as NEI leaves it out. R on a result finds its recipes, U on
-//! an ingredient the recipes that use it, U on the table or the compressor its categories (JEI's own lookups over
-//! the slots set here).
-//!
-//! The positions are worked out without the game below, for `cargo test`.
+//! The positions and the card building are worked out without the game below, for `cargo test`.
 
-use crate::crafting::{RecipeData, Shape, SIDE};
+use crate::crafting::{RecipeData, SIDE};
+use crate::transfer::{Target, targets};
 use mod_api::serde_json::Value;
 
 /// JEI category ids. NEI's handlers had none; these are the recipe types' own where there is one.
@@ -26,68 +39,60 @@ pub(crate) const EXTREME: &str = "avaritia:extreme_crafting";
 pub(crate) const EXTREME_SHAPELESS: &str = "avaritia:extreme_shapeless";
 pub(crate) const COMPRESSION: &str = "avaritia:compressor";
 
-/// NEI's `PositionedStack` is an item's corner; JEI's slot is the 18-pixel frame around it.
-pub(crate) const fn frame(item: [i32; 2]) -> [i32; 2] {
-    [item[0] - 1, item[1] - 1]
-}
+/// A JEI slot is the 18-pixel frame at its (x, y); the item sits one pixel inside.
+pub(crate) const SLOT: i32 = 18;
+/// The arrow `draw` paints: 24 by 16, as the furnace's and NEI's.
+pub(crate) const ARROW_SIZE: [i32; 2] = [24, 16];
 
-// ---- Xtreme Crafting.
+// ---- Xtreme Crafting: vanilla's crafting card for a 9x9 grid.
 
-/// `drawBackground`: `extreme_nei.png`'s 256 by 208 drawn at (-9, -20) of NEI's card. The JEI card starts at the
-/// texture's corner, so every NEI position moves by this much.
-pub(crate) const EXTREME_SHIFT: [i32; 2] = [9, 20];
-pub(crate) const EXTREME_SIZE: [i32; 2] = [256, 208];
-pub(crate) const EXTREME_TEXTURE: &str = "avaritia:gui/extreme_nei";
-/// `new PositionedStack(out, 201, 75)`.
-pub(crate) const EXTREME_RESULT: [i32; 2] = [201 + EXTREME_SHIFT[0], 75 + EXTREME_SHIFT[1]];
+/// The grid's side in pixels.
+const GRID: i32 = SIDE as i32 * SLOT;
+/// Vanilla's card is the grid, the arrow and the result in one row (116 by 54 for the 3x3: 41 from the grid to the
+/// result, 3 of margin). Here that row would make the card 224 wide, and the built-in JEI lays its ingredient list out
+/// as if every card were 140 wide (`gui.rs` `compute_layouts`), so on the usual GUI sizes (427 to 534 wide) a card
+/// wider than 180 runs under the list and the result is hidden. So the row turns: the grid fills the card's width and
+/// the arrow and the result sit under it, centred, four pixels down (vanilla's gap from grid to arrow, less the
+/// arrow's own margin). JEI's "+" keeps the bottom-right corner (see the tests).
+pub(crate) const EXTREME_SIZE: [i32; 2] = [GRID, GRID + 4 + SLOT];
+pub(crate) const EXTREME_RESULT: [i32; 2] = [(GRID - SLOT) / 2, GRID + 4];
+/// The arrow, left of the result and pointing at it, on its row.
+pub(crate) const EXTREME_ARROW: [i32; 2] = [EXTREME_RESULT[0] - 4 - ARROW_SIZE[0], GRID + 5];
 
-/// `new PositionedStack(item, 3 + x * 18, 3 + y * 18)`, on the JEI card.
+/// The slot frame of grid cell (col, row).
 pub(crate) const fn extreme_cell(col: usize, row: usize) -> [i32; 2] {
-    [3 + col as i32 * 18 + EXTREME_SHIFT[0], 3 + row as i32 * 18 + EXTREME_SHIFT[1]]
+    [col as i32 * SLOT, row as i32 * SLOT]
 }
 
-/// Where each ingredient goes, as (item corner, ingredient index):
-/// - shaped (`CachedExtremeRecipe.setIngredients`): the pattern from the grid's top left, as written (not mirrored),
-///   empty cells left out;
-/// - shapeless (`CachedExtremeShapelessRecipe.setIngredients`): the entries in order, nine to a row.
-pub(crate) fn extreme_cells(shape: &Shape) -> Vec<([i32; 2], usize)> {
-    match shape {
-        Shape::Shaped { width, height, cells } => {
-            let mut out = Vec::new();
-            for row in 0..*height {
-                for col in 0..*width {
-                    if let Some(Some(i)) = cells.get(col + row * width) {
-                        out.push((extreme_cell(col, row), *i));
-                    }
-                }
-            }
-            out
-        }
-        Shape::Shapeless(order) => {
-            order.iter().take(SIDE * SIDE).enumerate().map(|(n, &i)| (extreme_cell(n % SIDE, n / SIDE), i)).collect()
-        }
-    }
+/// The frame of a transfer target's grid cell.
+fn target_frame(t: &Target) -> [i32; 2] {
+    extreme_cell(t.grid % SIDE, t.grid / SIDE)
 }
 
-// ---- Neutronium Compressor.
+// ---- Neutronium Compressor: a cooking card.
 
-/// `TemplateRecipeHandler.drawBackground`: the GUI texture's (5, 11, 166, 65) at the card's corner.
-pub(crate) const COMPRESSOR_UV: [i32; 4] = [5, 11, 166, 65];
-pub(crate) const COMPRESSOR_SIZE: [i32; 2] = [COMPRESSOR_UV[2], COMPRESSOR_UV[3]];
-pub(crate) const COMPRESSOR_TEXTURE: &str = "avaritia:gui/compressor";
-/// `new PositionedStack(ingredient, 51, 16)` and `(output, 111, 16)`.
-pub(crate) const COMPRESSOR_INPUT: [i32; 2] = [51, 16];
-pub(crate) const COMPRESSOR_OUTPUT: [i32; 2] = [111, 16];
-/// `drawProgressBar(74, 15, 176, 14, 24, 16, 48, 0)`: at (74, 15), from the texture's (176, 14), 24 by 16, filling
-/// left to right over 48 ticks.
-pub(crate) const COMPRESSOR_ARROW: [i32; 2] = [74, 15];
-pub(crate) const COMPRESSOR_ARROW_UV: [i32; 4] = [176, 14, 24, 16];
+/// Input, arrow and output in one row, the cost under the arrow.
+pub(crate) const COMPRESSOR_SIZE: [i32; 2] = [82, 36];
+pub(crate) const COMPRESSOR_INPUT: [i32; 2] = [0, 4];
+pub(crate) const COMPRESSOR_OUTPUT: [i32; 2] = [60, 4];
+pub(crate) const COMPRESSOR_ARROW: [i32; 2] = [(SLOT + 60 - ARROW_SIZE[0]) / 2, 5];
+/// The cost's text baseline row: under both slots.
+pub(crate) const COMPRESSOR_COST_Y: i32 = 4 + SLOT + 4;
+/// `drawProgressBar(..., 48, 0)`: the arrow fills left to right over 48 ticks.
 pub(crate) const COMPRESSOR_ARROW_TICKS: i64 = 48;
 
 /// The arrow's width `ticks` into the cycle: `(int) (w * ((cycleticks % ticks) / (float) ticks))`.
 pub(crate) fn compressor_arrow_width(ticks: i64) -> i32 {
-    let w = i64::from(COMPRESSOR_ARROW_UV[2]);
+    let w = i64::from(ARROW_SIZE[0]);
     (w * ticks.rem_euclid(COMPRESSOR_ARROW_TICKS) / COMPRESSOR_ARROW_TICKS) as i32
+}
+
+/// The arrow as runs of pixels, column by column: (x, y, height). A 4-pixel shaft over x 0 to 14, then a head
+/// narrowing from the full 16 pixels to 2, as the furnace arrow's outline.
+pub(crate) fn arrow_columns() -> Vec<(i32, i32, i32)> {
+    let mut out: Vec<(i32, i32, i32)> = (0..15).map(|x| (x, 6, 4)).collect();
+    out.extend((0..8).map(|i| (15 + i, i, ARROW_SIZE[1] - 2 * i)));
+    out
 }
 
 // ---- The screens' areas that open the categories.
@@ -95,7 +100,6 @@ pub(crate) fn compressor_arrow_width(ticks: i64) -> i32 {
 /// NEI offsets a handler's transfer rects by the GUI's recipe offset, (5, 11) unless a mod registers another (Avaritia
 /// registers none): card (x, y) is GUI (x + 5, y + 11).
 pub(crate) const GUI_OFFSET: [i32; 2] = [5, 11];
-
 /// `new Rectangle(166, 74, 24, 18)` in both extreme handlers, on `GUIExtremeCrafting`.
 pub(crate) const DIRE_CLICK: [i32; 4] = [166 + GUI_OFFSET[0], 74 + GUI_OFFSET[1], 24, 18];
 /// `new Rectangle(74, 23, 24, 18)` in `CompressionHandler`, on `GUICompressor`.
@@ -103,12 +107,50 @@ pub(crate) const COMPRESSOR_CLICK: [i32; 4] = [74 + GUI_OFFSET[0], 23 + GUI_OFFS
 
 // ---- What a card holds, built without the game.
 
-/// One recipe card: each input slot's item corner and the stacks it cycles through, and the result.
+/// One recipe card: each input slot's frame and the stacks it cycles through, the transfer check's cell id of each
+/// input slot (same order), the result, and the compressor's cost.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Card<S> {
     pub shapeless: bool,
     pub inputs: Vec<([i32; 2], Vec<S>)>,
+    pub cells: Vec<u32>,
     pub output: ([i32; 2], S),
+    pub cost: Option<u32>,
+}
+
+impl<S> Card<S> {
+    /// An extreme card: JEI gets a slot for every grid cell, as its vanilla crafting card has one for each of its 9.
+    pub(crate) fn full_grid(&self) -> bool {
+        self.cost.is_none()
+    }
+
+    /// The JEI input slots in `set_card`'s order: (frame, index into `inputs` of what the slot holds). An extreme
+    /// card has all 81 cells, row-major, empty ones holding nothing; the compressor's its one input.
+    pub(crate) fn slot_list(&self) -> Vec<([i32; 2], Option<usize>)> {
+        if !self.full_grid() {
+            return self.inputs.iter().enumerate().map(|(k, (at, _))| (*at, Some(k))).collect();
+        }
+        (0..SIDE * SIDE)
+            .map(|n| {
+                let at = extreme_cell(n % SIDE, n / SIDE);
+                (at, self.inputs.iter().position(|(a, _)| *a == at))
+            })
+            .collect()
+    }
+
+    /// JEI's slot indices for the transfer check's missing cells (input slots come first, in [`Card::slot_list`]'s
+    /// order). A cell the card has no slot for is dropped.
+    pub(crate) fn slots_of_cells(&self, cells: &[u32]) -> Vec<usize> {
+        let list = self.slot_list();
+        let mut out: Vec<usize> = cells
+            .iter()
+            .filter_map(|c| self.cells.iter().position(|x| x == c))
+            .filter_map(|k| list.iter().position(|(_, held)| *held == Some(k)))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
 }
 
 /// An extreme recipe's card. `resolve` gives the stacks an ingredient's JSON stands for; a recipe with an ingredient
@@ -116,69 +158,119 @@ pub(crate) struct Card<S> {
 /// empty ore list).
 pub(crate) fn extreme_card<S: Clone>(data: &RecipeData, result: S, resolve: impl Fn(&Value) -> Option<Vec<S>>) -> Option<Card<S>> {
     let mut resolved: Vec<Option<Vec<S>>> = vec![None; data.ingredients.len()];
-    let mut inputs = Vec::new();
-    for (at, i) in extreme_cells(&data.shape) {
+    let (mut inputs, mut cells) = (Vec::new(), Vec::new());
+    for t in targets(&data.shape) {
+        let i = t.ingredient;
         if resolved[i].is_none() {
             resolved[i] = Some(resolve(&data.ingredients[i]).filter(|s| !s.is_empty())?);
         }
-        inputs.push((at, resolved[i].clone()?));
+        inputs.push((target_frame(&t), resolved[i].clone()?));
+        cells.push(t.cell);
     }
-    Some(Card { shapeless: matches!(data.shape, Shape::Shapeless(_)), inputs, output: (EXTREME_RESULT, result) })
+    Some(Card {
+        shapeless: matches!(data.shape, crate::crafting::Shape::Shapeless(_)),
+        inputs,
+        cells,
+        output: (EXTREME_RESULT, result),
+        cost: None,
+    })
 }
 
-/// A compressor recipe's card: the input's stacks (each already `cost` items: `computeVisuals`), the singularity.
-/// None when the ingredient gives no stacks (`safeOre`).
-pub(crate) fn compressor_card<S>(inputs: Vec<S>, result: S) -> Option<Card<S>> {
+/// A compressor recipe's card: the input's stacks, the singularity and the cost (`getPrice`, after the config's
+/// modifier and multiplier). None when the ingredient gives no stacks (`safeOre`).
+pub(crate) fn compressor_card<S>(inputs: Vec<S>, result: S, cost: u32) -> Option<Card<S>> {
     if inputs.is_empty() {
         return None;
     }
-    Some(Card { shapeless: false, inputs: vec![(COMPRESSOR_INPUT, inputs)], output: (COMPRESSOR_OUTPUT, result) })
+    Some(Card {
+        shapeless: false,
+        inputs: vec![(COMPRESSOR_INPUT, inputs)],
+        cells: vec![0],
+        output: (COMPRESSOR_OUTPUT, result),
+        cost: Some(cost),
+    })
 }
 
-/// The stack a slot shows `gui_ticks` (twentieths of a second) in: JEI turns its slots once a second, and the card's
-/// background is drawn over JEI's slots, so the items are drawn again with the same choice.
-pub(crate) fn cycled<S>(stacks: &[S], gui_ticks: i32) -> Option<&S> {
-    if stacks.is_empty() {
-        return None;
-    }
-    let n = (gui_ticks.max(0) / 20) as usize;
-    stacks.get(n % stacks.len())
+/// The cost under the compressor's arrow: `x7296`.
+pub(crate) fn cost_text(cost: u32) -> String {
+    format!("x{cost}")
 }
 
-/// Whether `mouse` (card pixels) is over the 16-pixel item at `item`.
-pub(crate) fn over(item: [i32; 2], mouse: [f32; 2]) -> bool {
-    let (x, y) = (item[0] as f32, item[1] as f32);
-    mouse[0] >= x && mouse[0] < x + 16.0 && mouse[1] >= y && mouse[1] < y + 16.0
+/// The Fractured Ore subtype: the ore its `custom_data` names, or none for the bare item.
+pub(crate) fn fractured_subtype(custom_data: Option<&mod_api::Compound>) -> Option<String> {
+    crate::fractured::extract_ore_id(custom_data?)
+}
+
+/// The subtype as JEI asks for it: in the ingredient list and bookmarks (`UidContext::Ingredient`) each ore is its own
+/// entry; in recipe lookups (`UidContext::Recipe`) every Fractured Ore is one, because the smelting recipes' input is
+/// the `avaritia:fractured_ore` ingredient kind, which JEI sees as the bare item, and R/U on Fractured Iron Ore must
+/// still find them.
+pub(crate) fn fractured_subtype_in(ingredient_list: bool, custom_data: Option<&mod_api::Compound>) -> Option<String> {
+    if ingredient_list { fractured_subtype(custom_data) } else { None }
+}
+
+/// The information pages: item and translation key (`jei.avaritia.info.<path>`).
+pub(crate) const INFO: [&str; 4] = [
+    "avaritia:neutron_collector",
+    "avaritia:matter_cluster",
+    "avaritia:endest_pearl",
+    "avaritia:cluster_opener",
+];
+
+pub(crate) fn info_key(item: &str) -> String {
+    format!("jei.avaritia.info.{}", item.split_once(':').map_or(item, |(_, p)| p))
 }
 
 // ---- The JEI plugin.
 
 mod jei_plugin {
     use super::*;
+    use crate::gear::CustomData;
+    use jei::vanilla::SimpleRecipeData;
     use jei::{
-        CatalystRegistration, CategoryRegistration, FocusGroup, GuiHandlerRegistration, JeiPlugin, RecipeCategory,
-        RecipeLayoutBuilder, RecipeRegistration, RecipeSlot, RecipeTypeId, Rect2i, RegisteredRecipe,
+        CatalystRegistration, CategoryRegistration, ExtraIngredientRegistration, FocusGroup, GuiHandlerRegistration,
+        JeiPlugin, RecipeCategory, RecipeLayoutBuilder, RecipeRegistration, RecipeSlot, RecipeTransferError,
+        RecipeTransferHandler, RecipeTypeId, Rect2i, RegisteredRecipe, SubtypeInterpreter, SubtypeRegistration,
+        TransferRegistration, TypedIngredient, UidContext, recipe_types,
     };
     use mod_api::*;
     use std::sync::Arc;
 
-    /// The workstations, resolved when JEI asks for plugins.
+    /// What the plugin needs from the game, resolved when JEI asks for plugins.
     pub(crate) struct Plugin {
         pub dire: Option<ItemKey>,
         pub compressor: Option<ItemKey>,
+        /// One Fractured Ore per `#c:ores` item it can stand for.
+        pub fractured: Vec<ItemStack>,
     }
 
     fn key(host: &dyn Host, id: &str) -> Option<ItemKey> {
         host.item_key(&Identifier::parse(id).ok()?)
     }
 
-    pub(crate) fn plugin(host: &dyn Host) -> Plugin {
-        Plugin { dire: key(host, crate::dire::BLOCK), compressor: key(host, crate::compressor::BLOCK) }
+    fn fractured_stacks(host: &dyn Host) -> Vec<ItemStack> {
+        let Some(fractured) = key(host, crate::fractured::ITEM) else { return Vec::new() };
+        let ores = crate::dire::ingredient(host, &Value::String("#c:ores".into())).and_then(|i| i.item_keys(host).ok());
+        let mut ids: Vec<String> =
+            ores.unwrap_or_default().iter().filter_map(|k| k.id(host).map(str::to_owned)).filter(|id| crate::fractured::is_fracturable_ore_id(id)).collect();
+        ids.sort();
+        ids.dedup();
+        ids.iter()
+            .map(|id| {
+                let mut stack = ItemStack::of(fractured);
+                let _ = stack.set(&CustomData, crate::fractured::make_ore_custom_data(id));
+                stack
+            })
+            .collect()
     }
 
-    fn stacks(host: &dyn Host, json: &Value, count: u32) -> Option<Vec<ItemStack>> {
+    pub(crate) fn plugin(host: &dyn Host) -> Plugin {
+        Plugin { dire: key(host, crate::dire::BLOCK), compressor: key(host, crate::compressor::BLOCK), fractured: fractured_stacks(host) }
+    }
+
+    fn stacks(host: &dyn Host, json: &Value) -> Option<Vec<ItemStack>> {
         let keys = crate::dire::ingredient(host, json)?.item_keys(host).ok()?;
-        Some(keys.iter().filter_map(|&k| ItemStack::new(k, count)).collect())
+        Some(keys.iter().map(|&k| ItemStack::of(k)).collect())
     }
 
     /// `ExtremeCraftingManager.getRecipeList()` as cards, by category.
@@ -188,29 +280,63 @@ mod jei_plugin {
             let Ok(data) = crate::crafting::parse(recipe.json.as_ref()) else { continue };
             let data = data.keep_entries(|tag| crate::config::material_enabled(cfg, tag) && crate::dire::has_members(host, tag));
             let Some(result) = host.recipe_result(&data.result.to_string()).ok().flatten() else { continue };
-            let Some(card) = extreme_card(&data, result, |j| stacks(host, j, 1)) else { continue };
+            let Some(card) = extreme_card(&data, result, |j| stacks(host, j)) else { continue };
             let list = if card.shapeless { &mut shapeless } else { &mut shaped };
             list.push(RegisteredRecipe::new(Some(recipe.id.clone()), card));
         }
         (shaped, shapeless)
     }
 
-    /// `CompressorManager.getRecipes()` as cards, the input's count the cost the compressor asks (`getPrice`).
+    /// `CompressorManager.getRecipes()` as cards, with the cost the compressor asks (`getPrice`).
     fn compression(host: &dyn Host, cfg: &crate::config::Config) -> Vec<RegisteredRecipe> {
         let mut out = Vec::new();
         for recipe in host.recipes_of_type(crate::compressor::RECIPE_TYPE).iter() {
             let Some((ingredient, cost, result)) = crate::compressor::parse(recipe.json.as_ref()) else { continue };
             let cost = u32::try_from(cfg.compressor_cost(cost)).unwrap_or(1).max(1);
             let Some(result) = host.recipe_result(&result.to_string()).ok().flatten() else { continue };
-            let Some(card) = compressor_card(stacks(host, ingredient, cost).unwrap_or_default(), result) else { continue };
+            let Some(card) = compressor_card(stacks(host, ingredient).unwrap_or_default(), result, cost) else { continue };
             out.push(RegisteredRecipe::new(Some(recipe.id.clone()), card));
         }
         out
     }
 
+    /// JEI's information pages. The built-in information category draws its note's plain text, so the note is
+    /// translated here, once per rebuild.
+    fn info(host: &dyn ClientHost) -> Vec<RegisteredRecipe> {
+        INFO.iter()
+            .filter_map(|&id| {
+                let item = key(host, id)?;
+                let note = host.text_string(&Text::translate(info_key(id), vec![]));
+                let page = format!("avaritia:info/{}", id.split_once(':').map_or(id, |(_, p)| p));
+                Some(RegisteredRecipe::new(
+                    Some(page.clone()),
+                    SimpleRecipeData {
+                        id: Some(page),
+                        inputs: vec![vec![ItemStack::of(item)]],
+                        outputs: Vec::new(),
+                        shapeless: false,
+                        width: 1,
+                        height: 1,
+                        experience: None,
+                        cooking_time: None,
+                        note: Some(Text::literal(note)),
+                    },
+                ))
+            })
+            .collect()
+    }
+
     impl JeiPlugin for Plugin {
         fn plugin_uid(&self) -> String {
-            "avaritia:nei".to_owned()
+            "avaritia:jei".to_owned()
+        }
+
+        fn register_item_subtypes(&self, reg: &mut SubtypeRegistration<'_>) {
+            reg.register_item_subtype(crate::fractured::ITEM, Arc::new(FracturedSubtypes));
+        }
+
+        fn register_extra_ingredients(&self, reg: &mut ExtraIngredientRegistration) {
+            reg.add_extra_item_stacks(self.fractured.iter().cloned());
         }
 
         fn register_categories(&self, reg: &mut CategoryRegistration) {
@@ -225,6 +351,7 @@ mod jei_plugin {
             reg.add_registered_recipes(RecipeTypeId::new(EXTREME), shaped);
             reg.add_registered_recipes(RecipeTypeId::new(EXTREME_SHAPELESS), shapeless);
             reg.add_registered_recipes(RecipeTypeId::new(COMPRESSION), compression(host, &cfg));
+            reg.add_registered_recipes(recipe_types::id(recipe_types::INFORMATION), info(host));
         }
 
         fn register_recipe_catalysts(&self, reg: &mut CatalystRegistration) {
@@ -235,6 +362,11 @@ mod jei_plugin {
             if let Some(compressor) = self.compressor {
                 reg.add_item_catalyst(RecipeTypeId::new(COMPRESSION), ItemStack::of(compressor));
             }
+        }
+
+        fn register_recipe_transfer_handlers(&self, reg: &mut TransferRegistration) {
+            reg.add_transfer_handler(Arc::new(DireTransfer { id: EXTREME }));
+            reg.add_transfer_handler(Arc::new(DireTransfer { id: EXTREME_SHAPELESS }));
         }
 
         fn register_gui_handlers(&self, reg: &mut GuiHandlerRegistration) {
@@ -248,43 +380,86 @@ mod jei_plugin {
         }
     }
 
+    /// Fractured Ores differ by the ore their `custom_data` names, in the ingredient list and in lookups.
+    struct FracturedSubtypes;
+
+    impl SubtypeInterpreter for FracturedSubtypes {
+        fn subtype_uid(&self, ingredient: &TypedIngredient, context: UidContext) -> Option<String> {
+            fractured_subtype_in(context == UidContext::Ingredient, ingredient.as_item()?.get(&CustomData).as_ref())
+        }
+    }
+
+    /// "+" over an open Dire Crafting Table. The check is the game's route (`transfer_recipe_check`, which the server
+    /// hands to the table's `menu_transfer` part); the move goes on Avaritia's payload (see `transfer`).
+    struct DireTransfer {
+        id: &'static str,
+    }
+
+    impl RecipeTransferHandler for DireTransfer {
+        fn menu_type(&self) -> Option<&str> {
+            Some(crate::dire::MENU)
+        }
+
+        fn recipe_type(&self) -> RecipeTypeId {
+            RecipeTypeId::new(self.id)
+        }
+
+        fn check_transfer(&self, host: &mut dyn ClientHost, recipe: &RegisteredRecipe, _slots: &[RecipeSlot]) -> Result<(), RecipeTransferError> {
+            let Some(id) = recipe.id.as_deref() else { return Err(RecipeTransferError::Internal) };
+            let Some(check) = host.transfer_recipe_check(id) else { return Err(RecipeTransferError::Internal) };
+            match check.result {
+                RecipeTransferResult::Moves => Ok(()),
+                RecipeTransferResult::Missing => Err(RecipeTransferError::MissingSlots {
+                    message: Box::new(Text::translate("jei.tooltip.error.recipe.transfer.missing", vec![])),
+                    missing_slot_indices: recipe
+                        .downcast_ref::<Card<ItemStack>>()
+                        .map(|card| card.slots_of_cells(&check.missing_cells))
+                        .unwrap_or_default(),
+                }),
+                RecipeTransferResult::NoRoom => Err(RecipeTransferError::UserFacing(Box::new(Text::translate(
+                    "jei.tooltip.error.recipe.transfer.inventory.full",
+                    vec![],
+                )))),
+                _ => Err(RecipeTransferError::Internal),
+            }
+        }
+
+        /// The built-in JEI's recipe screen replaces the table's screen, and `transfer_recipe_id` refuses with no
+        /// container screen open (the built-in's own vanilla "+" fails the same way at this pin), so the transfer goes
+        /// on Avaritia's payload to the table the player last opened, which reopens its menu.
+        fn transfer(&self, host: &mut dyn ClientHost, recipe: &RegisteredRecipe, _slots: &[RecipeSlot], max: bool) -> Result<(), RecipeTransferError> {
+            let Some(id) = recipe.id.as_deref() else { return Err(RecipeTransferError::Internal) };
+            if crate::dire::send_transfer(host, id, max) { Ok(()) } else { Err(RecipeTransferError::Internal) }
+        }
+    }
+
     fn set_card(builder: &mut RecipeLayoutBuilder, recipe: &RegisteredRecipe) {
         let Some(card) = recipe.downcast_ref::<Card<ItemStack>>() else { return };
         if card.shapeless {
             builder.set_shapeless();
         }
-        for (at, stacks) in &card.inputs {
-            let [x, y] = frame(*at);
-            builder.add_input_slot(x, y).add_item_stacks(stacks.iter().cloned()).set_background(false);
-        }
-        let [x, y] = frame(card.output.0);
-        builder.add_output_slot(x, y).add_item_stack(card.output.1.clone()).set_background(false);
-    }
-
-    fn draw_stack(draw: &mut dyn DrawContext, stack: &ItemStack, at: [f32; 2]) {
-        if stack.count() > 1 {
-            draw.gui_draw_item_with(stack, at, Some(&stack.count().to_string()));
-        } else {
-            draw.item_stack(stack, at, 16.0);
-        }
-    }
-
-    /// The card's items, drawn again over its background, with vanilla's highlight under the pointer.
-    fn draw_items(card: &Card<ItemStack>, draw: &mut dyn DrawContext, origin: [f32; 2], mouse: [f32; 2], gui_ticks: i32) {
-        let slots = card.inputs.iter().map(|(at, s)| (*at, cycled(s, gui_ticks))).chain(std::iter::once((card.output.0, Some(&card.output.1))));
-        for (at, stack) in slots {
-            let pos = [origin[0] + at[0] as f32, origin[1] + at[1] as f32];
-            if let Some(stack) = stack {
-                draw_stack(draw, stack, pos);
-            }
-            if over(at, mouse) {
-                draw.fill([pos[0], pos[1], 16.0, 16.0], 0x80FF_FFFF);
+        for ([x, y], held) in card.slot_list() {
+            let slot = builder.add_input_slot(x, y);
+            if let Some(k) = held {
+                slot.add_item_stacks(card.inputs[k].1.iter().cloned());
             }
         }
+        let [x, y] = card.output.0;
+        builder.add_output_slot(x, y).add_item_stack(card.output.1.clone());
     }
 
-    fn size_f(size: [i32; 2]) -> [f32; 2] {
-        [size[0] as f32, size[1] as f32]
+    /// Arrow colours on JEI's dark card: the outline JEI's muted text uses, and the fill.
+    const ARROW_BACK: u32 = 0xFF55555E;
+    const ARROW_FILL: u32 = 0xFFD0D0D8;
+    const COST_TEXT: u32 = 0xFFAAAAAA;
+
+    /// The arrow at `at` (card pixels), its first `fill` pixels in `color`.
+    fn draw_arrow(draw: &mut dyn DrawContext, origin: [f32; 2], at: [i32; 2], fill: i32, color: u32) {
+        for (x, y, h) in arrow_columns() {
+            if x < fill {
+                draw.fill([origin[0] + (at[0] + x) as f32, origin[1] + (at[1] + y) as f32, 1.0, h as f32], color);
+            }
+        }
     }
 
     struct Extreme {
@@ -308,11 +483,8 @@ mod jei_plugin {
         fn set_recipe(&self, builder: &mut RecipeLayoutBuilder, recipe: &RegisteredRecipe, _focuses: &FocusGroup) {
             set_card(builder, recipe);
         }
-        fn draw(&self, recipe: &RegisteredRecipe, _slots: &[RecipeSlot], draw: &mut dyn DrawContext, origin: [f32; 2], mouse: [f32; 2], gui_ticks: i32) {
-            let Some(card) = recipe.downcast_ref::<Card<ItemStack>>() else { return };
-            let [w, h] = size_f(EXTREME_SIZE);
-            draw.sprite(EXTREME_TEXTURE, [0.0, 0.0, w, h], [origin[0], origin[1], w, h], None);
-            draw_items(card, draw, origin, mouse, gui_ticks);
+        fn draw(&self, _recipe: &RegisteredRecipe, _slots: &[RecipeSlot], draw: &mut dyn DrawContext, origin: [f32; 2], _mouse: [f32; 2], _gui_ticks: i32) {
+            draw_arrow(draw, origin, EXTREME_ARROW, ARROW_SIZE[0], ARROW_BACK);
         }
     }
 
@@ -334,17 +506,15 @@ mod jei_plugin {
         fn set_recipe(&self, builder: &mut RecipeLayoutBuilder, recipe: &RegisteredRecipe, _focuses: &FocusGroup) {
             set_card(builder, recipe);
         }
-        fn draw(&self, recipe: &RegisteredRecipe, _slots: &[RecipeSlot], draw: &mut dyn DrawContext, origin: [f32; 2], mouse: [f32; 2], gui_ticks: i32) {
-            let Some(card) = recipe.downcast_ref::<Card<ItemStack>>() else { return };
-            let [u, v, w, h] = COMPRESSOR_UV.map(|n| n as f32);
-            draw.sprite(COMPRESSOR_TEXTURE, [u, v, w, h], [origin[0], origin[1], w, h], None);
-            let fill = compressor_arrow_width(i64::from(gui_ticks));
-            if fill > 0 {
-                let [u, v, _, h] = COMPRESSOR_ARROW_UV.map(|n| n as f32);
-                let at = [origin[0] + COMPRESSOR_ARROW[0] as f32, origin[1] + COMPRESSOR_ARROW[1] as f32];
-                draw.sprite(COMPRESSOR_TEXTURE, [u, v, fill as f32, h], [at[0], at[1], fill as f32, h], None);
+        fn draw(&self, recipe: &RegisteredRecipe, _slots: &[RecipeSlot], draw: &mut dyn DrawContext, origin: [f32; 2], _mouse: [f32; 2], gui_ticks: i32) {
+            draw_arrow(draw, origin, COMPRESSOR_ARROW, ARROW_SIZE[0], ARROW_BACK);
+            draw_arrow(draw, origin, COMPRESSOR_ARROW, compressor_arrow_width(i64::from(gui_ticks)), ARROW_FILL);
+            if let Some(cost) = recipe.downcast_ref::<Card<ItemStack>>().and_then(|c| c.cost) {
+                let text = cost_text(cost);
+                // Centred under the arrow; the font is 6 pixels a digit, counting the gap.
+                let x = COMPRESSOR_ARROW[0] + ARROW_SIZE[0] / 2 - text.len() as i32 * 3;
+                draw.text(&text, [origin[0] + x as f32, origin[1] + COMPRESSOR_COST_Y as f32], COST_TEXT, false);
             }
-            draw_items(card, draw, origin, mouse, gui_ticks);
         }
     }
 }
@@ -354,37 +524,160 @@ pub(crate) use jei_plugin::plugin;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::crafting::parse;
+    use crate::crafting::{Shape, parse};
     use mod_api::serde_json::json;
 
+    /// JEI's "+" button: 13 by 13, two pixels in from the card's bottom-right corner (`gui.rs`, the recipe cards).
+    fn transfer_button(card: [i32; 2]) -> [i32; 4] {
+        [card[0] - 15, card[1] - 15, 13, 13]
+    }
+
+    fn rect(at: [i32; 2], size: [i32; 2]) -> [i32; 4] {
+        [at[0], at[1], size[0], size[1]]
+    }
+
+    fn overlaps(a: [i32; 4], b: [i32; 4]) -> bool {
+        a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+    }
+
+    fn inside(a: [i32; 4], size: [i32; 2]) -> bool {
+        a[0] >= 0 && a[1] >= 0 && a[0] + a[2] <= size[0] && a[1] + a[3] <= size[1]
+    }
+
     #[test]
-    fn the_grid_and_result_sit_where_nei_draws_them_on_the_texture() {
-        // NEI's (3, 3) and (201, 75), moved by the texture's (-9, -20): the first cell's item lands at the texture's
-        // (12, 23), one pixel inside the slot frame at (11, 22); the result in the big slot.
-        assert_eq!(extreme_cell(0, 0), [12, 23]);
-        assert_eq!(extreme_cell(8, 8), [12 + 8 * 18, 23 + 8 * 18]);
-        assert_eq!(EXTREME_RESULT, [210, 95]);
-        assert_eq!(frame(extreme_cell(0, 0)), [11, 22]);
-        // Everything fits on the card.
-        let [x, y] = extreme_cell(8, 8);
-        assert!(x + 16 <= EXTREME_SIZE[0] && y + 16 <= EXTREME_SIZE[1]);
-        assert!(EXTREME_RESULT[0] + 16 <= EXTREME_SIZE[0]);
+    fn the_extreme_card_is_the_grid_with_the_arrow_and_result_under_it() {
+        assert_eq!(EXTREME_SIZE, [162, 184]);
+        assert_eq!(EXTREME_RESULT, [72, 166]);
+        assert_eq!(extreme_cell(0, 0), [0, 0]);
+        assert_eq!(extreme_cell(8, 8), [144, 144]);
+        assert_eq!(EXTREME_ARROW, [44, 167]);
+    }
+
+    #[test]
+    fn the_extreme_card_clears_the_ingredient_list() {
+        // The built-in JEI puts its ingredient list 2 pixels right of a 176-wide recipe panel centred on the screen
+        // (it lays out for a 140 x 64 card); our card is centred the same way. At every common GUI width the card
+        // ends left of the list.
+        for screen_w in [427, 480, 534, 640, 960] {
+            let list_left = (screen_w + 176) / 2 + 2;
+            let card_right = (screen_w - EXTREME_SIZE[0]) / 2 + EXTREME_SIZE[0];
+            assert!(card_right < list_left, "{screen_w}: card to {card_right}, list from {list_left}");
+        }
+        // The compressor's too.
+        assert!((480 + COMPRESSOR_SIZE[0]) / 2 < (480 + 176) / 2);
+    }
+
+    #[test]
+    fn nothing_drawn_or_slotted_overlaps_on_the_extreme_card() {
+        let result = rect(EXTREME_RESULT, [SLOT, SLOT]);
+        let arrow = rect(EXTREME_ARROW, ARROW_SIZE);
+        let plus = transfer_button(EXTREME_SIZE);
+        let mut slots: Vec<[i32; 4]> = (0..81).map(|n| rect(extreme_cell(n % 9, n / 9), [SLOT, SLOT])).collect();
+        slots.push(result);
+        for s in &slots {
+            assert!(inside(*s, EXTREME_SIZE), "{s:?}");
+            assert!(!overlaps(*s, arrow), "{s:?} under the arrow");
+            assert!(!overlaps(*s, plus), "{s:?} under the + button");
+        }
+        assert!(inside(arrow, EXTREME_SIZE) && inside(plus, EXTREME_SIZE));
+        assert!(!overlaps(arrow, plus));
+    }
+
+    #[test]
+    fn nothing_drawn_or_slotted_overlaps_on_the_compressor_card() {
+        let input = rect(COMPRESSOR_INPUT, [SLOT, SLOT]);
+        let output = rect(COMPRESSOR_OUTPUT, [SLOT, SLOT]);
+        let arrow = rect(COMPRESSOR_ARROW, ARROW_SIZE);
+        // The widest cost (a 6-digit count, "x" included) under the arrow, 8 pixels high.
+        let w = cost_text(999_999).len() as i32 * 6;
+        let cost = [COMPRESSOR_ARROW[0] + ARROW_SIZE[0] / 2 - w / 2, COMPRESSOR_COST_Y, w, 8];
+        for r in [input, output, arrow, cost] {
+            assert!(inside(r, COMPRESSOR_SIZE), "{r:?}");
+        }
+        for (a, b) in [(input, arrow), (output, arrow), (input, cost), (output, cost), (arrow, cost), (input, output)] {
+            assert!(!overlaps(a, b), "{a:?} {b:?}");
+        }
+    }
+
+    #[test]
+    fn the_arrow_is_24_by_16() {
+        let cols = arrow_columns();
+        assert_eq!(cols.len(), 23);
+        assert!(cols.iter().all(|&(x, y, h)| x < ARROW_SIZE[0] && y >= 0 && y + h <= ARROW_SIZE[1] && h > 0));
+        assert_eq!(cols[15], (15, 0, 16));
     }
 
     #[test]
     fn a_shaped_pattern_starts_at_the_top_left_and_skips_empty_cells() {
-        let shape = Shape::Shaped { width: 2, height: 2, cells: vec![Some(0), None, None, Some(1)] };
-        assert_eq!(extreme_cells(&shape), vec![(extreme_cell(0, 0), 0), (extreme_cell(1, 1), 1)]);
+        let data = parse(&json!({
+            "type": "avaritia:extreme_shaped",
+            "pattern": ["A ", " B"],
+            "key": {"A": "minecraft:stone", "B": "minecraft:dirt"},
+            "result": {"id": "minecraft:stone"}
+        }))
+        .unwrap();
+        let card = extreme_card(&data, String::new(), |j| Some(vec![j.as_str().unwrap().to_owned()])).unwrap();
+        let at: Vec<_> = card.inputs.iter().map(|(a, s)| (*a, s[0].as_str())).collect();
+        assert_eq!(at, vec![(extreme_cell(0, 0), "minecraft:stone"), (extreme_cell(1, 1), "minecraft:dirt")]);
+        // The transfer check's ids: the pattern's col + row * width.
+        assert_eq!(card.cells, vec![0, 3]);
     }
 
     #[test]
     fn shapeless_entries_fill_rows_of_nine() {
-        let order: Vec<usize> = (0..12).collect();
-        let cells = extreme_cells(&Shape::Shapeless(order));
-        assert_eq!(cells.len(), 12);
-        assert_eq!(cells[8], (extreme_cell(8, 0), 8));
-        assert_eq!(cells[9], (extreme_cell(0, 1), 9));
-        assert_eq!(cells[11], (extreme_cell(2, 1), 11));
+        let shape = Shape::Shapeless((0..12).collect());
+        let frames: Vec<_> = targets(&shape).iter().map(target_frame).collect();
+        assert_eq!(frames[8], extreme_cell(8, 0));
+        assert_eq!(frames[9], extreme_cell(0, 1));
+        assert_eq!(frames[11], extreme_cell(2, 1));
+    }
+
+    #[test]
+    fn an_extreme_card_has_a_slot_for_every_grid_cell() {
+        let data = parse(&json!({
+            "type": "avaritia:extreme_shaped",
+            "pattern": ["A ", " B"],
+            "key": {"A": "minecraft:stone", "B": "minecraft:dirt"},
+            "result": {"id": "minecraft:stone"}
+        }))
+        .unwrap();
+        let card = extreme_card(&data, String::new(), |j| Some(vec![j.as_str().unwrap().to_owned()])).unwrap();
+        let list = card.slot_list();
+        assert_eq!(list.len(), 81);
+        assert_eq!(list[0], (extreme_cell(0, 0), Some(0)));
+        assert_eq!(list[1], (extreme_cell(1, 0), None));
+        assert_eq!(list[10], (extreme_cell(1, 1), Some(1)));
+        assert_eq!(list[80], (extreme_cell(8, 8), None));
+        // The compressor's card has its one input.
+        let card = compressor_card(vec![1], 2, 3).unwrap();
+        assert_eq!(card.slot_list(), vec![(COMPRESSOR_INPUT, Some(0))]);
+    }
+
+    #[test]
+    fn missing_cells_map_onto_the_cards_slots() {
+        // A 2-wide pattern "A.", ".B", "C.": cells 0, 3 and 4 sit in grid cells 0, 10 and 18, JEI's slots 0, 10, 18.
+        let data = parse(&json!({
+            "type": "avaritia:extreme_shaped",
+            "pattern": ["A ", " B", "C "],
+            "key": {"A": "minecraft:stone", "B": "minecraft:dirt", "C": "minecraft:sand"},
+            "result": {"id": "minecraft:stone"}
+        }))
+        .unwrap();
+        let card = extreme_card(&data, String::new(), |j| Some(vec![j.as_str().unwrap().to_owned()])).unwrap();
+        assert_eq!(card.cells, vec![0, 3, 4]);
+        assert_eq!(card.slots_of_cells(&[4, 0]), vec![0, 18]);
+        assert_eq!(card.slots_of_cells(&[1, 255]), Vec::<usize>::new());
+        assert_eq!(card.slots_of_cells(&[3, 3]), vec![10]);
+        // Shapeless: entry n is grid cell n.
+        let card = extreme_card(
+            &parse(&json!({"type": "avaritia:extreme_shapeless", "ingredients": ["minecraft:stone", "minecraft:dirt"], "result": {"id": "minecraft:stone"}})).unwrap(),
+            String::new(),
+            |j| Some(vec![j.as_str().unwrap().to_owned()]),
+        )
+        .unwrap();
+        assert_eq!(card.slots_of_cells(&[1]), vec![1]);
+        // The compressor's one input is slot 0.
+        assert_eq!(compressor_card(vec![1], 2, 3).unwrap().slots_of_cells(&[0]), vec![0]);
     }
 
     #[test]
@@ -400,6 +693,7 @@ mod tests {
         assert!(card.shapeless);
         let shown: Vec<_> = card.inputs.iter().map(|(at, s)| (*at, s[0].as_str())).collect();
         assert_eq!(shown, vec![(extreme_cell(0, 0), "minecraft:diamond"), (extreme_cell(1, 0), "minecraft:emerald")]);
+        assert_eq!(card.cells, vec![0, 1]);
         assert_eq!(card.output, (EXTREME_RESULT, "catalyst".to_owned()));
     }
 
@@ -418,12 +712,11 @@ mod tests {
             None => None,
         };
         assert_eq!(extreme_card(&data, "r".to_owned(), resolve), None);
-        // A refused ingredient (None) is the same.
         assert_eq!(extreme_card(&data, "r".to_owned(), |_| None::<Vec<String>>), None);
     }
 
     #[test]
-    fn a_shaped_card_repeats_an_ingredient_in_each_of_its_cells() {
+    fn a_tag_ingredient_slot_holds_every_member() {
         let data = parse(&json!({
             "type": "avaritia:extreme_shaped",
             "pattern": ["AA", " A"],
@@ -438,17 +731,13 @@ mod tests {
     }
 
     #[test]
-    fn the_compressor_card_is_the_gui_region_nei_draws() {
-        // The card's (51, 16) and (111, 16) are the screen's slots (56, 27) and (116, 27) less the (5, 11) region
-        // corner; the arrow's (74, 15) is the screen's (79, 26).
-        let [u, v, ..] = COMPRESSOR_UV;
-        assert_eq!([COMPRESSOR_INPUT[0] + u, COMPRESSOR_INPUT[1] + v], [56, 27]);
-        assert_eq!([COMPRESSOR_OUTPUT[0] + u, COMPRESSOR_OUTPUT[1] + v], [116, 27]);
-        assert_eq!([COMPRESSOR_ARROW[0] + u, COMPRESSOR_ARROW[1] + v], [79, 26]);
-        assert_eq!(compressor_card(Vec::<u8>::new(), 1), None);
-        let card = compressor_card(vec![7], 9).unwrap();
+    fn the_compressor_card_holds_its_cost() {
+        assert_eq!(compressor_card(Vec::<u8>::new(), 1, 7296), None);
+        let card = compressor_card(vec![7], 9, 7296).unwrap();
         assert_eq!(card.inputs, vec![(COMPRESSOR_INPUT, vec![7])]);
         assert_eq!(card.output, (COMPRESSOR_OUTPUT, 9));
+        assert_eq!(card.cost, Some(7296));
+        assert_eq!(cost_text(7296), "x7296");
     }
 
     #[test]
@@ -463,22 +752,29 @@ mod tests {
     #[test]
     fn click_areas_are_nei_transfer_rects_moved_onto_the_screens() {
         assert_eq!(DIRE_CLICK, [171, 85, 24, 18]);
-        // The Dire screen's arrow, between the grid (ends at x 12 + 9 * 18 = 174) and the result at (210, 80).
         assert!(DIRE_CLICK[0] < 210 && DIRE_CLICK[1] <= 80 + 16 && DIRE_CLICK[1] + DIRE_CLICK[3] >= 80);
         assert_eq!(COMPRESSOR_CLICK, [79, 34, 24, 18]);
-        // NEI's rect overlaps the screen's arrow (79, 26, 24, 16) by its lower half, as on 1.7.10.
         assert!(COMPRESSOR_CLICK[1] < 26 + 16);
     }
 
     #[test]
-    fn slots_turn_once_a_second_as_jei_turns_them() {
-        let s = [1, 2, 3];
-        assert_eq!(cycled(&s, 0), Some(&1));
-        assert_eq!(cycled(&s, 19), Some(&1));
-        assert_eq!(cycled(&s, 20), Some(&2));
-        assert_eq!(cycled(&s, 60), Some(&1));
-        assert_eq!(cycled::<u8>(&[], 5), None);
-        assert!(over([10, 10], [10.0, 25.9]));
-        assert!(!over([10, 10], [26.0, 10.0]));
+    fn fractured_ore_subtypes_are_the_stored_ore() {
+        let iron = crate::fractured::make_ore_custom_data("minecraft:iron_ore");
+        let gold = crate::fractured::make_ore_custom_data("minecraft:gold_ore");
+        assert_eq!(fractured_subtype(Some(&iron)).as_deref(), Some("minecraft:iron_ore"));
+        assert_ne!(fractured_subtype(Some(&iron)), fractured_subtype(Some(&gold)));
+        // The bare item, and an empty ore, are the default subtype.
+        assert_eq!(fractured_subtype(None), None);
+        assert_eq!(fractured_subtype(Some(&crate::fractured::make_ore_custom_data(""))), None);
+        assert_eq!(fractured_subtype(Some(&mod_api::Compound::new())), None);
+        // Lookups group them all, so the smelting recipes (input: the bare item) are found from any of them.
+        assert_eq!(fractured_subtype_in(true, Some(&iron)).as_deref(), Some("minecraft:iron_ore"));
+        assert_eq!(fractured_subtype_in(false, Some(&iron)), None);
+    }
+
+    #[test]
+    fn information_pages_have_their_keys() {
+        assert_eq!(info_key("avaritia:neutron_collector"), "jei.avaritia.info.neutron_collector");
+        assert_eq!(INFO.len(), 4);
     }
 }

@@ -45,6 +45,7 @@ mod scatter;
 mod render;
 mod screen;
 mod text;
+mod transfer;
 
 use mod_api::*;
 use std::path::PathBuf;
@@ -101,6 +102,7 @@ impl Hooks for Mod {
         self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
         panel_sync::register(r);
+        dire::register_transfer(r);
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
         self.immortal_drops.register(r);
@@ -470,6 +472,11 @@ impl MenuPart for DireTable {
 
     fn menu_slot_take(&self, event: &mut MenuSlotTakeEvent<'_>) {
         dire::result_taken(event);
+    }
+
+    /// A recipe viewer's "+" on the table's screen (JEI's recipe transfer into the 9x9 grid).
+    fn menu_transfer(&self, host: &mut dyn ServerHost, event: &mut MenuTransferEvent<'_>) -> Option<RecipeTransferResult> {
+        dire::transfer(host, event)
     }
 }
 
