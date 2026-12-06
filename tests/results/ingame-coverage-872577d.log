@@ -1,0 +1,267 @@
+== Avaritia coverage in game: commit 872577d, 2026-12-06T05:51Z, world AvaritiaCoverage in /home/sirus/code/avaritia-port/run/game-cov
+PASS advancement crystal_matrix not yet granted in a new world
+PASS advancement dire_crafting not yet granted in a new world
+PASS advancement collector not yet granted in a new world
+PASS advancement neutronium not yet granted in a new world
+PASS advancement singularity not yet granted in a new world
+PASS advancement catalyst not yet granted in a new world
+PASS advancement infinity not yet granted in a new world
+== the 9 blocks in survival: placed (sound), mined with the right tool (time, drop, sound) and the wrong one
+PASS double_craft: placing it plays block.wood.place
+PASS double_craft: a diamond_axe breaks it in ceil(4 * 30 / 8) ticks (15, want 15 to 25)
+PASS double_craft: and it drops itself
+PASS double_craft: breaking plays block.wood.break
+PASS double_craft: by hand (any tool harvests wood) in ceil(4 * 30 / 1) ticks (126, want 120 to 130)
+PASS double_craft: and it still drops itself
+PASS triple_craft: placing it plays block.wood.place
+PASS triple_craft: a diamond_axe breaks it in ceil(8 * 30 / 8) ticks (35, want 30 to 40)
+PASS triple_craft: and it drops itself
+PASS triple_craft: breaking plays block.wood.break
+PASS triple_craft: by hand (any tool harvests wood) in ceil(8 * 30 / 1) ticks (246, want 240 to 250)
+PASS triple_craft: and it still drops itself
+PASS dire_crafting: placing it plays block.glass.place
+PASS dire_crafting: a diamond_pickaxe breaks it in ceil(50 * 30 / 8) ticks (193, want 188 to 198)
+PASS dire_crafting: and it drops itself
+PASS dire_crafting: breaking plays block.glass.break
+PASS dire_crafting: an iron pickaxe (below level 3) takes ceil(50 * 100 / 6) ticks (839, want 834 to 844)
+PASS dire_crafting: and it drops nothing
+PASS crystal_matrix: placing it plays block.glass.place
+PASS crystal_matrix: a diamond_pickaxe breaks it in ceil(50 * 30 / 8) ticks (193, want 188 to 198)
+PASS crystal_matrix: and it drops itself
+PASS crystal_matrix: breaking plays block.glass.break
+PASS crystal_matrix: an iron pickaxe (below level 3) takes ceil(50 * 100 / 6) ticks (839, want 834 to 844)
+PASS crystal_matrix: and it drops nothing
+PASS neutronium_block: placing it plays block.iron.place
+PASS neutronium_block: a diamond_pickaxe breaks it in ceil(50 * 30 / 8) ticks (193, want 188 to 198)
+PASS neutronium_block: and it drops itself
+PASS neutronium_block: breaking plays block.iron.break
+PASS neutronium_block: an iron pickaxe (below level 3) takes ceil(50 * 100 / 6) ticks (839, want 834 to 844)
+PASS neutronium_block: and it drops nothing
+PASS infinity_block: placing it plays block.iron.place
+PASS infinity_block: a diamond_pickaxe breaks it in ceil(50 * 30 / 8) ticks (193, want 188 to 198)
+PASS infinity_block: and it drops itself
+PASS infinity_block: breaking plays block.iron.break
+PASS infinity_block: an iron pickaxe (below level 3) takes ceil(50 * 100 / 6) ticks (839, want 834 to 844)
+PASS infinity_block: and it drops nothing
+PASS neutron_collector: placing it plays block.iron.place
+PASS neutron_collector: a diamond_pickaxe breaks it in ceil(20 * 30 / 8) ticks (81, want 75 to 85)
+PASS neutron_collector: and it drops itself
+PASS neutron_collector: breaking plays block.iron.break
+PASS neutron_collector: an iron pickaxe (below level 3) takes ceil(20 * 100 / 6) ticks (339, want 334 to 344)
+PASS neutron_collector: and it drops nothing
+PASS neutronium_compressor: placing it plays block.iron.place
+PASS neutronium_compressor: a diamond_pickaxe breaks it in ceil(20 * 30 / 8) ticks (81, want 75 to 85)
+PASS neutronium_compressor: and it drops itself
+PASS neutronium_compressor: breaking plays block.iron.break
+PASS neutronium_compressor: an iron pickaxe (below level 3) takes ceil(20 * 100 / 6) ticks (339, want 334 to 344)
+PASS neutronium_compressor: and it drops nothing
+PASS cluster_opener: placing it plays block.iron.place
+PASS cluster_opener: a diamond_pickaxe breaks it in ceil(20 * 30 / 8) ticks (81, want 75 to 85)
+PASS cluster_opener: and it drops itself
+PASS cluster_opener: breaking plays block.iron.break
+PASS cluster_opener: an iron pickaxe (below level 3) takes ceil(20 * 100 / 6) ticks (339, want 334 to 344)
+PASS cluster_opener: and it drops nothing
+== explosion resistance: a powered creeper's blast of power 240 beside each blast-proof block and an obsidian
+PASS the blast leaves obsidian standing
+PASS the blast leaves neutronium_block standing
+PASS the blast leaves crystal_matrix standing
+PASS the blast leaves infinity_block standing
+PASS the blast leaves dire_crafting standing
+PASS it breaks the Neutron Collector (resistance 20, as Java's setHardness(20) alone)
+== the compressed crafting tables: 3x3 crafting tables (ContainerCustomWorkbench), compress and decompress
+PASS the Compressed Crafting Table opens a container menu
+PASS   with a 3x3 grid and a result (10 slots)
+  screenshot tests/results/screens/coverage-double-craft-menu.png
+PASS in the Compressed Crafting Table: 9 crafting tables: the result is 1 avaritia:double_craft
+PASS in the Compressed Crafting Table: 9 crafting tables: taken onto the cursor
+PASS in the Compressed Crafting Table: 9 crafting tables: put in the inventory
+PASS in the Compressed Crafting Table: a Double Compressed back to 9 Compressed: the result is 9 avaritia:double_craft
+PASS in the Compressed Crafting Table: a Double Compressed back to 9 Compressed: taken onto the cursor
+PASS in the Compressed Crafting Table: a Double Compressed back to 9 Compressed: put in the inventory
+PASS closing it hands the grid back (5 sticks in the inventory)
+PASS   and the table keeps nothing
+PASS the Double Compressed Crafting Table opens a container menu
+PASS in the Double Compressed Crafting Table: 9 Compressed Crafting Tables: the result is 1 avaritia:triple_craft
+PASS in the Double Compressed Crafting Table: 9 Compressed Crafting Tables: taken onto the cursor
+PASS in the Double Compressed Crafting Table: 9 Compressed Crafting Tables: put in the inventory
+PASS in the Double Compressed Crafting Table: a Compressed back to 9 crafting tables: the result is 9 minecraft:crafting_table
+PASS in the Double Compressed Crafting Table: a Compressed back to 9 crafting tables: taken onto the cursor
+PASS in the Double Compressed Crafting Table: a Compressed back to 9 crafting tables: put in the inventory
+== the vanilla-grid recipes in a crafting table (survival; the advancements on the first of each)
+PASS the crafting table opens
+PASS crystal_matrix_ingot: the result is 1 avaritia:crystal_matrix_ingot
+PASS crystal_matrix_ingot: taken onto the cursor
+PASS crystal_matrix_ingot: put in the inventory
+PASS advancement crystal_matrix granted with the first Crystal Matrix Ingot
+PASS   (dire_crafting not yet)
+PASS dire_crafting: the result is 1 avaritia:dire_crafting
+PASS dire_crafting: taken onto the cursor
+PASS dire_crafting: put in the inventory
+PASS advancement dire_crafting granted with the first Dire Crafting Table
+PASS   (neutronium not yet)
+PASS neutronium_ingot: the result is 1 avaritia:neutronium_ingot
+PASS neutronium_ingot: taken onto the cursor
+PASS neutronium_ingot: put in the inventory
+PASS advancement neutronium granted with the first Neutronium Ingot
+PASS crafting_table_from_double_craft: the result is 9 minecraft:crafting_table
+PASS crafting_table_from_double_craft: taken onto the cursor
+PASS crafting_table_from_double_craft: put in the inventory
+PASS crystal_matrix_ingot_from_block: the result is 9 avaritia:crystal_matrix_ingot
+PASS crystal_matrix_ingot_from_block: taken onto the cursor
+PASS crystal_matrix_ingot_from_block: put in the inventory
+PASS crystal_matrix: the result is 1 avaritia:crystal_matrix
+PASS crystal_matrix: taken onto the cursor
+PASS crystal_matrix: put in the inventory
+PASS diamond_lattice: the result is 1 avaritia:diamond_lattice
+PASS diamond_lattice: taken onto the cursor
+PASS diamond_lattice: put in the inventory
+PASS double_craft_from_triple_craft: the result is 9 avaritia:double_craft
+PASS double_craft_from_triple_craft: taken onto the cursor
+PASS double_craft_from_triple_craft: put in the inventory
+PASS double_craft: the result is 1 avaritia:double_craft
+PASS double_craft: taken onto the cursor
+PASS double_craft: put in the inventory
+PASS infinity_block: the result is 1 avaritia:infinity_block
+PASS infinity_block: taken onto the cursor
+PASS infinity_block: put in the inventory
+PASS infinity_ingot_from_block: the result is 9 avaritia:infinity_ingot
+PASS infinity_ingot_from_block: taken onto the cursor
+PASS infinity_ingot_from_block: put in the inventory
+PASS neutronium_block: the result is 1 avaritia:neutronium_block
+PASS neutronium_block: taken onto the cursor
+PASS neutronium_block: put in the inventory
+PASS neutronium_gear: the result is 1 avaritia:neutronium_gear
+PASS neutronium_gear: taken onto the cursor
+PASS neutronium_gear: put in the inventory
+PASS neutronium_ingot_from_block: the result is 9 avaritia:neutronium_ingot
+PASS neutronium_ingot_from_block: taken onto the cursor
+PASS neutronium_ingot_from_block: put in the inventory
+PASS neutron_nugget_from_ingot: the result is 9 avaritia:neutron_nugget
+PASS neutron_nugget_from_ingot: taken onto the cursor
+PASS neutron_nugget_from_ingot: put in the inventory
+PASS neutron_nugget: the result is 1 avaritia:neutron_nugget
+PASS neutron_nugget: taken onto the cursor
+PASS neutron_nugget: put in the inventory
+PASS neutron_pile_from_nugget: the result is 9 avaritia:neutron_pile
+PASS neutron_pile_from_nugget: taken onto the cursor
+PASS neutron_pile_from_nugget: put in the inventory
+PASS triple_craft: the result is 1 avaritia:triple_craft
+PASS triple_craft: taken onto the cursor
+PASS triple_craft: put in the inventory
+PASS every vanilla-grid recipe file ran
+== Star Fuel and Record Fragment
+PASS Star Fuel does not burn in a furnace (lit_time_remaining 0)
+PASS   and stays in the fuel slot
+PASS no recipe file makes a Record Fragment or Star Fuel (none in Java)
+== the Dire Crafting Table: collector, catalyst, infinity advancements on their first craft
+PASS advancement collector not granted before the craft
+PASS neutron_collector in the table
+PASS advancement collector granted with the first neutron_collector
+PASS advancement catalyst not granted before the craft
+PASS infinity_catalyst in the table
+PASS advancement catalyst granted with the first infinity_catalyst
+PASS advancement infinity not granted before the craft
+PASS infinity_ingot in the table
+PASS advancement infinity granted with the first infinity_ingot
+PASS a given catalyst grants it too (26.3's inventory_changed; Java's ItemCraftedEvent wanted a craft)
+PASS boringFood = false: the plain Ultimate Stew makes nothing
+PASS boringFood = false: the Mincer's stew does
+== Infinity tools: no durability, the instant pick; every gear attribute against Java's
+PASS the World Breaker breaks stone
+PASS   and is not damaged (no damage, no durability)
+PASS the World Breaker mines Cosmic Neutronium (hardness 50) at once (efficiency 9999) (1, want 0 to 3)
+PASS the Planet Eater digs dirt undamaged
+PASS Nature's Ruin chops a log undamaged
+PASS   (the break replies no durability for any of them)
+PASS attack damage with infinity_sword: 2.0
+PASS attack damage with infinity_pickaxe: 9.0
+PASS attack damage with infinity_shovel: 9.0
+PASS attack damage with infinity_axe: 24.0
+PASS attack damage with skull_sword: 8.0
+PASS attack damage with infinity_bow: 1.0
+PASS armour with the set up to the helm: 6 (shown 6.0)
+PASS armour with the set up to the chest: 22 (shown 22.0)
+PASS armour with the set up to the pants: 34 (shown 30.0)
+PASS armour with the set up to the shoes: 40 (shown 30.0)
+PASS no armour toughness (1.7 has none)
+PASS no knockback resistance
+== the 12 singularities in a chest (tinted)
+  screenshot tests/results/screens/coverage-singularities-chest.png
+PASS the chest holds the 12
+== languages: every item's name in de_de, ru_ru and zh_cn (give's reply), tooltips on screen
+PASS en_us: the 46 items are named as assets/avaritia/lang/en_us.json says
+PASS en_us: no name is a raw key
+  screenshot tests/results/screens/coverage-tooltip-catalyst-en_us.png
+  screenshot tests/results/screens/coverage-tooltip-clay-en_us.png
+PASS de_de: the 46 items are named as assets/avaritia/lang/de_de.json says
+PASS de_de: no name is a raw key
+  screenshot tests/results/screens/coverage-tooltip-catalyst-de_de.png
+  screenshot tests/results/screens/coverage-tooltip-clay-de_de.png
+PASS ru_ru: the 46 items are named as assets/avaritia/lang/ru_ru.json says
+PASS ru_ru: no name is a raw key
+  screenshot tests/results/screens/coverage-tooltip-catalyst-ru_ru.png
+  screenshot tests/results/screens/coverage-tooltip-clay-ru_ru.png
+PASS zh_cn: the 46 items are named as assets/avaritia/lang/zh_cn.json says
+PASS zh_cn: no name is a raw key
+  screenshot tests/results/screens/coverage-tooltip-catalyst-zh_cn.png
+  screenshot tests/results/screens/coverage-tooltip-clay-zh_cn.png
+== phase 2: craftingOnly = true (Grinder returns after the tables' recipes; no Mincer, no compressor)
+PASS craftingOnly: double_craft still crafts: the result is 1 avaritia:double_craft
+PASS craftingOnly: double_craft still crafts: taken onto the cursor
+PASS craftingOnly: double_craft still crafts: put in the inventory
+PASS craftingOnly: triple_craft still crafts: the result is 1 avaritia:triple_craft
+PASS craftingOnly: triple_craft still crafts: taken onto the cursor
+PASS craftingOnly: triple_craft still crafts: put in the inventory
+PASS craftingOnly: crafting_table_from_double_craft still crafts: the result is 9 minecraft:crafting_table
+PASS craftingOnly: crafting_table_from_double_craft still crafts: taken onto the cursor
+PASS craftingOnly: crafting_table_from_double_craft still crafts: put in the inventory
+PASS craftingOnly: double_craft_from_triple_craft still crafts: the result is 9 avaritia:double_craft
+PASS craftingOnly: double_craft_from_triple_craft still crafts: taken onto the cursor
+PASS craftingOnly: double_craft_from_triple_craft still crafts: put in the inventory
+PASS craftingOnly: dire_crafting still crafts: the result is 1 avaritia:dire_crafting
+PASS craftingOnly: dire_crafting still crafts: taken onto the cursor
+PASS craftingOnly: dire_crafting still crafts: put in the inventory
+PASS craftingOnly: diamond_lattice is gone
+PASS craftingOnly: crystal_matrix_ingot is gone
+PASS craftingOnly: neutron_nugget is gone
+PASS craftingOnly: neutronium_gear is gone
+PASS craftingOnly: infinity_block is gone
+PASS craftingOnly: the Infinity Ingot's extreme recipe is gone
+PASS craftingOnly: the Mincer's stew is gone
+PASS craftingOnly: the compressor takes no iron blocks (no recipe)
+== phase 3: costMultiplier = -1, boringFood = true, a test data pack giving the empty material tags a member
+PASS the test data pack is enabled
+-- every compressor recipe at cost 1 (one block, one singularity)
+PASS the compressor makes a iron singularity from one block
+PASS the compressor makes a gold singularity from one block
+PASS the compressor makes a lapis singularity from one block
+PASS the compressor makes a redstone singularity from one block
+PASS the compressor makes a quartz singularity from one block
+PASS the compressor makes a copper singularity from one block
+PASS the compressor makes a tin singularity from one block
+PASS the compressor makes a lead singularity from one block
+PASS the compressor makes a silver singularity from one block
+PASS the compressor makes a nickel singularity from one block
+PASS the compressor makes a enderium singularity from one block
+PASS advancement singularity revoked
+PASS the Iron Singularity taken from the compressor
+PASS advancement singularity granted by it
+-- boringFood = true and the catalyst with every material
+PASS boringFood: the plain Ultimate Stew (no Pile of Neutrons)
+PASS boringFood: the plain Cosmic Meatballs
+PASS boringFood: the Mincer's stew is gone
+PASS boringFood: the Mincer's meatballs are gone
+PASS every material on and in its tag: the catalyst takes all six singularities and a steel block
+PASS   (the layout had the Tin Singularity and the steel member)
+PASS   without the Tin Singularity: nothing
+PASS   without the steel block: nothing
+== phase 4: tin, silver, lead, steel, nickel and enderium off (cost 1, the data pack still there)
+PASS copper still on: a copper singularity
+PASS tin = false: its block makes nothing
+PASS lead = false: its block makes nothing
+PASS silver = false: its block makes nothing
+PASS nickel = false: its block makes nothing
+PASS enderium = false: its block makes nothing
+PASS the six off: the catalyst without their singularities and the steel block
+PASS   with a Tin Singularity added: nothing
+RESULT pass=241 fail=0 skip=0
