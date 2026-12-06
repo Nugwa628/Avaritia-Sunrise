@@ -18,7 +18,8 @@
 #     pixels) >= 0.02 where a single tint gives ~0.002, mean colour differs between each pair (meandiff >= 20 per pixel
 #     of the union); (b) the 2x2 GUI-pixel patch in each slot corner is unchanged (0 px differ by > 3) and 30-60% of
 #     the slot is item; (c) the untagged stack has >= 60 yellow question-mark pixels, no other stack has any;
-#     (d) the modded stack: spread < 0.01 (one tint), mean saturation >= 0.25, same silhouette as the debris (IoU >= 0.9).
+#     (d) the modded stack: spread < 0.01 (one tint), mean saturation >= 0.25, its mean colour the hash colour of
+#     foo:bar_ore (chromaticity within 0.02), same silhouette as the debris (IoU >= 0.9).
 #   drop: on a flat white floor, tick frozen, SUNRISE_STILL: each stack summoned alone (NoGravity; the spin offset is
 #     random, so up to 16 tries until the piece is at least 0.6 as wide as tall) against the same scene empty. Piece =
 #     pixels differing by > 10 that are not the soft shadow. Per stack: fill (piece px / bounding box) between 0.3 and
@@ -143,6 +144,16 @@ cond "(b) the three vanilla stacks share the fracture silhouette (IoU $(pv debri
 cond "(c) untagged: question-mark overlay ($(sv untagged yellow) yellow px; the others $(sv debris yellow)/$(sv iron yellow)/$(sv diamond yellow)/$(sv modded yellow))" \
   "$(sv untagged yellow) >= 60 and $(sv debris yellow) + $(sv iron yellow) + $(sv diamond yellow) + $(sv modded yellow) == 0"
 cond "(d) modded: one tint (chroma spread $(sv modded spread), mean saturation $(sv modded sat))" "$(sv modded spread) < 0.01 and $(sv modded sat) >= 0.25"
+# The fallback tint is the FNV-1a hash colour of the ore id (src/fractured.rs hash_ore_rgb; e928087 removed the vanilla
+# colour table, so every id takes this colour): the slot's mean colour has its chromaticity (r, g, b over r + g + b).
+hash_rgb(){ python3 -c '
+import sys
+h = 0x811C9DC5
+for b in sys.argv[1].encode(): h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+print(",".join(str(0x48 + ((h >> s) & 0xFF) % 160) for s in (0, 8, 16)))' "$1"; }
+HM=$(hash_rgb foo:bar_ore)
+cond "(d) modded: the hash colour of foo:bar_ore (mean $(sv modded mean), hash $HM; chromaticity within 0.02)" \
+  "max(abs(a / sum(($(sv modded mean))) - b / sum(($HM))) for a, b in zip(($(sv modded mean)), ($HM))) <= 0.02"
 cond "(d) modded: the same silhouette as the debris (IoU $(pv debris modded iou))" "$(pv debris modded iou) >= 0.9"
 cond "(d) modded differs from the untagged stack (meandiff $(pv untagged modded meandiff))" "$(pv untagged modded meandiff) >= 20"
 for s in inv inv-empty hover-0 hover-1 hover-2 hover-3 hover-4; do small "$s"; done

@@ -1,0 +1,217 @@
+== Avaritia in game: commit 6d66789, 2026-12-06T15:27Z, world AvaritiaIngame in /home/sirus/code/avaritia-port/run/game-ps
+PASS no missing textures for avaritia: at load
+== the 9 blocks, placed by the player (standing south of each)
+PASS place cluster_opener
+PASS cluster_opener faces the player who placed it
+PASS place crystal_matrix
+PASS place dire_crafting
+PASS place double_craft
+PASS place infinity_block
+PASS place neutron_collector
+PASS neutron_collector faces the player who placed it
+PASS place neutronium_block
+PASS place neutronium_compressor
+PASS neutronium_compressor faces the player who placed it
+PASS place triple_craft
+  (9 blocks)
+== the 37 items, given
+PASS give clay_singularity
+PASS give copper_singularity
+PASS give cosmic_meatballs
+PASS give crystal_matrix_ingot
+PASS give diamond_lattice
+PASS give enderium_singularity
+PASS give endest_pearl
+PASS give fractured_ore
+PASS give gold_singularity
+PASS give infinity_axe
+PASS give infinity_bow
+PASS give infinity_catalyst
+PASS give infinity_chest
+PASS give infinity_helm
+PASS give infinity_ingot
+PASS give infinity_pants
+PASS give infinity_pickaxe
+PASS give infinity_shoes
+PASS give infinity_shovel
+PASS give infinity_sword
+PASS give iron_singularity
+PASS give lapis_singularity
+PASS give lead_singularity
+PASS give matter_cluster
+PASS give neutronium_gear
+PASS give neutronium_ingot
+PASS give neutron_nugget
+PASS give neutron_pile
+PASS give nickel_singularity
+PASS give quartz_singularity
+PASS give record_fragment
+PASS give redstone_singularity
+PASS give silver_singularity
+PASS give skull_sword
+PASS give starfuel
+PASS give tin_singularity
+PASS give ultimate_stew
+PASS 37 items besides the blocks (36 + the Fractured Ore)
+== the 18 extreme recipes in the Dire Crafting Table (2 of each ingredient; taking one craft uses one of each)
+PASS the table's menu opens
+PASS cluster_opener: the result is avaritia:cluster_opener
+PASS cluster_opener: taking it puts avaritia:cluster_opener on the cursor
+PASS cluster_opener: one of each of its 48 cells used, nothing else touched
+PASS cluster_opener: the result is there again for the second craft
+PASS cosmic_meatballs: the result is avaritia:cosmic_meatballs
+PASS cosmic_meatballs: taking it puts avaritia:cosmic_meatballs on the cursor
+PASS cosmic_meatballs: one of each of its 9 cells used, nothing else touched
+PASS cosmic_meatballs: the result is there again for the second craft
+PASS endest_pearl: the result is avaritia:endest_pearl
+PASS endest_pearl: taking it puts avaritia:endest_pearl on the cursor
+PASS endest_pearl: one of each of its 61 cells used, nothing else touched
+PASS endest_pearl: the result is there again for the second craft
+PASS infinity_axe: the result is avaritia:infinity_axe
+PASS infinity_axe: taking it puts avaritia:infinity_axe on the cursor
+PASS infinity_axe: one of each of its 17 cells used, nothing else touched
+PASS infinity_axe: the result is there again for the second craft
+PASS infinity_bow: the result is avaritia:infinity_bow
+PASS infinity_bow: taking it puts avaritia:infinity_bow on the cursor
+PASS infinity_bow: one of each of its 18 cells used, nothing else touched
+PASS infinity_bow: the result is there again for the second craft
+PASS infinity_catalyst: the result is avaritia:infinity_catalyst
+PASS infinity_catalyst: taking it puts avaritia:infinity_catalyst on the cursor
+PASS infinity_catalyst: one of each of its 11 cells used, nothing else touched
+PASS infinity_catalyst: the result is there again for the second craft
+PASS infinity_chest: the result is avaritia:infinity_chest
+PASS infinity_chest: taking it puts avaritia:infinity_chest on the cursor
+PASS infinity_chest: one of each of its 56 cells used, nothing else touched
+PASS infinity_chest: the result is there again for the second craft
+PASS infinity_helm: the result is avaritia:infinity_helm
+PASS infinity_helm: taking it puts avaritia:infinity_helm on the cursor
+PASS infinity_helm: one of each of its 36 cells used, nothing else touched
+PASS infinity_helm: the result is there again for the second craft
+PASS infinity_ingot: the result is avaritia:infinity_ingot
+PASS infinity_ingot: taking it puts avaritia:infinity_ingot on the cursor
+PASS infinity_ingot: one of each of its 45 cells used, nothing else touched
+PASS infinity_ingot: the result is there again for the second craft
+PASS infinity_pants: the result is avaritia:infinity_pants
+PASS infinity_pants: taking it puts avaritia:infinity_pants on the cursor
+PASS infinity_pants: one of each of its 63 cells used, nothing else touched
+PASS infinity_pants: the result is there again for the second craft
+PASS infinity_pickaxe: the result is avaritia:infinity_pickaxe
+PASS infinity_pickaxe: the result has minecraft:fortune:10
+PASS infinity_pickaxe: taking it puts avaritia:infinity_pickaxe on the cursor
+PASS infinity_pickaxe: one of each of its 27 cells used, nothing else touched
+PASS infinity_pickaxe: the result is there again for the second craft
+PASS infinity_shoes: the result is avaritia:infinity_shoes
+PASS infinity_shoes: taking it puts avaritia:infinity_shoes on the cursor
+PASS infinity_shoes: one of each of its 42 cells used, nothing else touched
+PASS infinity_shoes: the result is there again for the second craft
+PASS infinity_shovel: the result is avaritia:infinity_shovel
+PASS infinity_shovel: taking it puts avaritia:infinity_shovel on the cursor
+PASS infinity_shovel: one of each of its 17 cells used, nothing else touched
+PASS infinity_shovel: the result is there again for the second craft
+PASS infinity_sword: the result is avaritia:infinity_sword
+PASS infinity_sword: taking it puts avaritia:infinity_sword on the cursor
+PASS infinity_sword: one of each of its 23 cells used, nothing else touched
+PASS infinity_sword: the result is there again for the second craft
+PASS neutron_collector: the result is avaritia:neutron_collector
+PASS neutron_collector: taking it puts avaritia:neutron_collector on the cursor
+PASS neutron_collector: one of each of its 58 cells used, nothing else touched
+PASS neutron_collector: the result is there again for the second craft
+PASS neutronium_compressor: the result is avaritia:neutronium_compressor
+PASS neutronium_compressor: taking it puts avaritia:neutronium_compressor on the cursor
+PASS neutronium_compressor: one of each of its 49 cells used, nothing else touched
+PASS neutronium_compressor: the result is there again for the second craft
+PASS skull_sword: the result is avaritia:skull_sword
+PASS skull_sword: taking it puts avaritia:skull_sword on the cursor
+PASS skull_sword: one of each of its 23 cells used, nothing else touched
+PASS skull_sword: the result is there again for the second craft
+PASS ultimate_stew: the result is avaritia:ultimate_stew
+PASS ultimate_stew: taking it puts avaritia:ultimate_stew on the cursor
+PASS ultimate_stew: one of each of its 10 cells used, nothing else touched
+PASS ultimate_stew: the result is there again for the second craft
+PASS 18 extreme recipes loaded with the default config
+== the Infinity Catalyst's optional entries (default config; only c:storage_blocks/copper has members)
+PASS without the Copper Singularity (copper on, copper blocks exist): nothing
+PASS with a Tin Singularity too (no tin blocks): nothing
+PASS with the Copper Singularity: the catalyst
+PASS endStone = true: the pearl without end stone makes nothing
+PASS a recipe one cell short makes nothing
+== Cosmic Meatballs by clicks alone (pick up from the inventory, right-click one into each cell)
+PASS nine cells filled by clicks
+PASS the grid shows Cosmic Meatballs
+PASS taken onto the cursor
+PASS the grid is empty after the one craft
+PASS the leftovers are back in the inventory
+== the repair rule (ExtremeCraftingManager.findMatchingRecipe): two of one damageable item alone in the grid
+PASS repair 200 + 180: the result is one iron pickaxe
+PASS repair 200 + 180: its damage is 250 - ((250-200) + (250-180) + 250*5/100) = 118
+PASS repair 200 + 180: taken, the cursor holds it at damage 118
+PASS repair 200 + 180: both pickaxes used
+PASS repair 10 + 20: the result is one iron pickaxe
+PASS repair 10 + 20: its damage is 250 - ((250-10) + (250-20) + 250*5/100) = 0
+PASS repair 10 + 20: taken, the cursor holds it at damage 0
+PASS repair 10 + 20: both pickaxes used
+PASS three damaged pickaxes: nothing
+PASS a pickaxe and a shovel: nothing
+== crafting remainders: an emptied container goes to the inventory, or stays in its cell when the inventory is full
+PASS milk bucket + diamond block: a cake
+PASS taken onto the cursor
+PASS the empty bucket went to the inventory's first slot (hotbar 1)
+PASS the milk cell is empty, the diamond blocks one fewer
+PASS full inventory: the cake again
+PASS full inventory: taken onto the cursor
+PASS full inventory: the empty bucket stayed in its emptied cell
+PASS full inventory: nothing else in the inventory
+== shift-click on the result (transferStackInSlot(0), repeated): crafts while the result fits, hotbar from its right end
+PASS 3 of each: the shovel
+PASS shift-click, empty inventory: three shovels, in hotbar 9, 8 and 7
+PASS shift-click: the grid is used up
+PASS shift-click: the result slot is empty
+PASS shift-click: nothing on the cursor
+PASS after a shift-click, a plain take puts the shovel on the cursor
+PASS after a shift-click, a plain take uses one of each cell (no free craft)
+PASS two free slots (hotbar 9, main inventory's last): two shovels, hotbar first
+PASS two crafts used two of each cell
+PASS the inventory full, the shovel is still in the result slot
+PASS DUPLICATION: then a plain take puts the shovel on the cursor
+PASS DUPLICATION: and uses the last of each cell (no free craft)
+PASS DUPLICATION: the result slot is empty after it
+PASS DUPLICATION: shift-clicking twice crafts each grid set once
+PASS a stacking result (Cosmic Meatballs): three crafts merge into one stack in hotbar 9
+PASS three crafts used the grid up
+== shift-click elsewhere: grid -> inventory, main inventory -> hotbar, hotbar -> main inventory
+PASS grid -> inventory: tops up the main inventory's first stack, the rest in its next empty slot
+PASS grid -> inventory: the cell is empty
+PASS grid -> inventory: a new stack to the first empty main inventory slot
+PASS main inventory -> hotbar: hotbar 1
+PASS hotbar -> main inventory: its first empty slot
+PASS nothing went into the grid
+== breaking the table drops the grid, not the result
+PASS the shoes are in its result slot
+PASS Infinity Ingots dropped: 30
+PASS Neutronium Ingots dropped: 96
+PASS no Infinity Boots dropped
+PASS the table itself dropped
+== left for phase 2: a table with a part-filled grid
+PASS its grid before the restart
+== phase 2: relaunched with copper = false, endStone = false
+PASS after the restart: cluster_opener is still there
+PASS after the restart: cluster_opener still faces south
+PASS after the restart: crystal_matrix is still there
+PASS after the restart: dire_crafting is still there
+PASS after the restart: double_craft is still there
+PASS after the restart: infinity_block is still there
+PASS after the restart: neutron_collector is still there
+PASS after the restart: neutron_collector still faces south
+PASS after the restart: neutronium_block is still there
+PASS after the restart: neutronium_compressor is still there
+PASS after the restart: neutronium_compressor still faces south
+PASS after the restart: triple_craft is still there
+PASS after the restart: grid slot 1 holds 5 Neutronium Ingots
+PASS after the restart: grid slot 41 holds 7 Crystal Matrix Ingots
+PASS after the restart: grid slot 81 holds 9 Nether Stars
+PASS after the restart: the menu shows them
+PASS copper = false: the catalyst without the Copper Singularity
+PASS copper = false: with the Copper Singularity, nothing
+PASS endStone = false: the Endest Pearl without end stone
+PASS endStone = false: the end-stone pattern makes nothing
+RESULT pass=202 fail=0 skip=0
