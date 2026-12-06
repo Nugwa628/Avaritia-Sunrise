@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -1221,6 +1222,10 @@ def main():
                     print("  ", c)
                 sys.exit(1)
             print(f"make_content --check: {len(new)} generated files match; self-checks passed.")
+            # The extreme recipes against the Java source (skips itself when ref/ is missing).
+            rc = subprocess.run([sys.executable, "-I", os.path.join(HERE, "tools", "compare_extreme.py")]).returncode
+            if rc:
+                sys.exit(rc)
             return
         for d in OUT_DIRS:
             shutil.rmtree(os.path.join(HERE, d), ignore_errors=True)
