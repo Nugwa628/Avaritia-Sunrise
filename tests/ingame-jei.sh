@@ -28,6 +28,8 @@ CTL=${CTL:-$SDK/sunrise-ctl}
 SOCK=${SOCK:-$XDG_RUNTIME_DIR/avaritia-jei.sock}
 GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-jei}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaJei}
 PHASES=${PHASES:-1 2}
 PY=${PY:-$HOME/code/avaritia-port/.venv/bin/python}
@@ -100,7 +102,7 @@ print(sum(1 for x in s[1:82] if x), (s[0] or {}).get("item", "-"))'; }
 
 GAME_PID=
 launch(){
-  cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+  cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
     --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
   GAME_PID=$!
   for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done

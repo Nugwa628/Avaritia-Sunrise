@@ -27,6 +27,8 @@ CTL=${CTL:-$SDK/sunrise-ctl}
 SOCK=${SOCK:-$XDG_RUNTIME_DIR/avaritia-r3.sock}
 GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-r3}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaRound3}
 PHASES=${PHASES:-1 2 3 4}
 PY=${PY:-$HOME/code/avaritia-port/.venv/bin/python}
@@ -111,7 +113,7 @@ cp "$CONFIG" "$SAVED_CONFIG" 2>/dev/null || : > "$SAVED_CONFIG"
 cp "$MODS_TXT" "$SAVED_MODS" 2>/dev/null || : > "$SAVED_MODS"
 GAME_PID=
 launch(){
-  cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+  cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
     --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
   GAME_PID=$!
   for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done
