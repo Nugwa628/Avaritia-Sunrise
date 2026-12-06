@@ -1,0 +1,67 @@
+== Avaritia Fractured Ore look in game: commit 4c04ae0, 2026-12-06T14:13Z, world AvaritiaFractured in /home/sirus/code/avaritia-port/run/game-a4/ingame-fractured-look
+== 1. give the stacks
+PASS name of hotbar.0: Fractured Ancient Debris
+PASS name of hotbar.1: Fractured Iron Ore
+PASS name of hotbar.2: Fractured Diamond Ore
+PASS name of hotbar.3: Unknown Fractured Ore
+  hotbar.4 (foo:bar_ore) is named [Fractured block.foo.bar_ore]
+== 2. inventory slots
+  screenshot inv
+  screenshot hover-0
+  screenshot hover-1
+  screenshot hover-2
+  screenshot hover-3
+  screenshot hover-4
+  screenshot inv-empty
+debris opaque 999 total 2304 corner_changed 0 yellow 0 spread 0.0632 sat 0.439 mean 76,51,45
+iron opaque 945 total 2304 corner_changed 0 yellow 0 spread 0.0455 sat 0.125 mean 112,102,94
+diamond opaque 963 total 2304 corner_changed 0 yellow 0 spread 0.1020 sat 0.199 mean 88,118,118
+untagged opaque 1062 total 2304 corner_changed 0 yellow 243 spread 0.1876 sat 0.406 mean 182,165,87
+modded opaque 999 total 2304 corner_changed 0 yellow 0 spread 0.0017 sat 0.399 mean 77,60,100
+pair debris iron iou 0.946 meandiff 60.0
+pair debris diamond iou 0.964 meandiff 76.6
+pair debris untagged iou 0.941 meandiff 126.1
+pair debris modded iou 1.000 meandiff 62.5
+pair iron diamond iou 0.910 meandiff 46.7
+pair iron untagged iou 0.890 meandiff 89.2
+pair iron modded iou 0.946 meandiff 53.8
+pair diamond untagged iou 0.907 meandiff 105.0
+pair diamond modded iou 0.964 meandiff 63.0
+pair untagged modded iou 0.941 meandiff 119.7
+PASS (a) debris: not a single tint (chroma spread 0.0632)
+PASS (a) iron: not a single tint (chroma spread 0.0455)
+PASS (a) diamond: not a single tint (chroma spread 0.1020)
+PASS (a) debris and iron differ (mean colour distance 60.0 per pixel)
+PASS (a) debris and diamond differ (mean colour distance 76.6 per pixel)
+PASS (a) iron and diamond differ (mean colour distance 46.7 per pixel)
+PASS (b) debris: the slot's four corners stay the empty-slot colour (0 px changed), 999 of 2304 px are item
+PASS (b) iron: the slot's four corners stay the empty-slot colour (0 px changed), 945 of 2304 px are item
+PASS (b) diamond: the slot's four corners stay the empty-slot colour (0 px changed), 963 of 2304 px are item
+PASS (b) untagged: the slot's four corners stay the empty-slot colour (0 px changed), 1062 of 2304 px are item
+PASS (b) modded: the slot's four corners stay the empty-slot colour (0 px changed), 999 of 2304 px are item
+PASS (b) the three vanilla stacks share the fracture silhouette (IoU 0.946 / 0.964 / 0.910)
+PASS (c) untagged: question-mark overlay (243 yellow px; the others 0/0/0/0)
+PASS (d) modded: one tint (chroma spread 0.0017, mean saturation 0.399)
+PASS (d) modded: the same silhouette as the debris (IoU 1.000)
+PASS (d) modded differs from the untagged stack (meandiff 119.7)
+  (hover-N: the tooltip of hotbar slot N+1; slots-zoom.png: the five slots over the empty ones, 3x)
+== 3. dropped items
+  screenshot drop-empty
+debris attempt 1 of 1: magenta 0 piece area 6041 bbox 88 108 fill 0.636 ratio 0.81 spread 0.0601 sat 0.434 mean 54,36,32 box 757,425,845,533 
+iron attempt 1 of 1: magenta 0 piece area 5759 bbox 88 108 fill 0.606 ratio 0.81 spread 0.0449 sat 0.122 mean 79,73,67 box 757,425,845,533 
+diamond attempt 1 of 1: magenta 0 piece area 5574 bbox 88 105 fill 0.603 ratio 0.84 spread 0.1045 sat 0.204 mean 61,83,83 box 757,428,845,533 
+untagged attempt 1 of 1: magenta 0 piece area 5555 bbox 89 109 fill 0.573 ratio 0.82 spread 0.1902 sat 0.512 mean 129,112,41 box 757,417,846,526 
+modded attempt 1 of 1: magenta 0 piece area 6265 bbox 89 109 fill 0.646 ratio 0.82 spread 0.0043 sat 0.400 mean 53,42,70 box 757,417,846,526 
+  (drop-zoom.png: the chosen frames of debris, iron, diamond, untagged, modded cut out, 4x)
+  screenshot drop-all
+PASS (4) no missing-texture magenta below the sky band (single frames 0 px, all five together 0 px)
+PASS (4) debris: the broad face shows (w/h 0.81) and is not a stray filled box (fill 0.636)
+PASS (4) iron: the broad face shows (w/h 0.81) and is not a stray filled box (fill 0.606)
+PASS (4) diamond: the broad face shows (w/h 0.84) and is not a stray filled box (fill 0.603)
+PASS (4) untagged: the broad face shows (w/h 0.82) and is not a stray filled box (fill 0.573)
+PASS (4) modded: the broad face shows (w/h 0.82) and is not a stray filled box (fill 0.646)
+PASS (4) dropped debris and iron differ (mean per-pixel difference 42.8 over their pieces)
+PASS (4) dropped debris and diamond differ (mean per-pixel difference 54.6 over their pieces)
+PASS (4) dropped iron and diamond differ (mean per-pixel difference 32.8 over their pieces)
+PASS (4) dropped debris, iron and diamond are not one tint (chroma spread 0.0601/0.0449/0.1045; modded 0.0043)
+RESULT pass=30 fail=0 skip=0
