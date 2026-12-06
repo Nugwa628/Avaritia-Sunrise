@@ -1,13 +1,20 @@
 use crate::config;
 use mod_api::*;
 use std::cell::Cell;
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 use std::ops::ControlFlow;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 pub(crate) const PEARL: &str = "avaritia:endest_pearl";
 pub(crate) const VOID: &str = "avaritia:gaping_void";
+pub(crate) const CORE_PIPELINE_ID: &str = "avaritia:gaping_void_core";
+pub(crate) const HALO_PIPELINE_ID: &str = "avaritia:gaping_void_halo";
+const CORE_SHADER_ID: &str = "avaritia:core/void_core";
+const HALO_SHADER_ID: &str = "avaritia:core/void_halo";
+const HALO_TEXTURE_ID: &str = "avaritia:entity/voidhalo";
+const SPHERE_STACKS: usize = 16;
+const SPHERE_SLICES: usize = 24;
 const LIFETIME: i32 = 186;
 const COLLAPSE: f64 = 0.95;
 const PULL_RANGE: f64 = 20.0;
@@ -20,7 +27,8 @@ const PARTICLE_RANGE: f64 = 32.0;
 /// The age attachment and the portal particle, for the client's own particles.
 static CLIENT: OnceLock<(AttachmentKey<i32>, ParticleOptions)> = OnceLock::new();
 
-/// Nearby Gaping Voids sampled on the client tick, used per frame to drive the fullscreen fade overlay.
+/// Nearby Gaping Voids sampled on the client tick, used per frame to drive the fullscreen fade overlay
+/// and real world geometry rendering.
 #[derive(Clone, Copy)]
 struct VoidSnapshot {
     pos: [f64; 3],
@@ -29,16 +37,19 @@ struct VoidSnapshot {
 
 static NEARBY_VOIDS: Mutex<Vec<VoidSnapshot>> = Mutex::new(Vec::new());
 
-/// The ids of the Gaping Voids the client has drawn, each with whether it has resolved by id yet. A client level query
-/// (`visit_entities_in`) never returns this mod-declared entity and the client is not told of its construction, so a
-/// void is found when its renderer first draws it, and from then on by id each tick, wherever the camera looks.
-static CLIENT_VOIDS: Mutex<Vec<(u32, bool)>> = Mutex::new(Vec::new());
+/// The ids of the Gaping Voids the client has drawn, each with `(id, resolved_once, last_known_age)`.
+/// A client level query (`visit_entities_in`) never returns this mod-declared entity and the client is not told of
+/// its construction, so a void is found when its renderer first draws it, and from then on by id each tick and frame,
+/// wherever the camera looks.
+static CLIENT_VOIDS: Mutex<Vec<(u32, bool, i32)>> = Mutex::new(Vec::new());
 
-/// The renderer drew Gaping Void `id`: remember it.
-fn note_drawn(id: u32) {
+/// The renderer saw Gaping Void `id` at `age`: remember it so `submit_custom_geometry` and `client_tick` track it.
+fn note_drawn(id: u32, age: i32) {
     let mut ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
-    if !ids.iter().any(|(known, _)| *known == id) {
-        ids.push((id, false));
+    if let Some(entry) = ids.iter_mut().find(|(known, _, _)| *known == id) {
+        entry.2 = age;
+    } else {
+        ids.push((id, false, age));
     }
 }
 /// Current frame's fullscreen fade ARGB (`0` when outside every void's fade range).
@@ -411,7 +422,7 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
     {
         // A void that resolved once and no longer does has left the client; one not yet resolved may not have joined.
         let mut ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
-        ids.retain_mut(|(id, seen)| match h.entity(*id) {
+        ids.retain_mut(|(id, seen, _)| match h.entity(*id) {
             Some(entity) => {
                 *seen = true;
                 let near = entity.position(h).is_some_and(|p| (0..3).all(|axis| (p[axis] - at[axis]).abs() <= PARTICLE_RANGE));
@@ -428,6 +439,12 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
         let Some(center) = void.position(&*host) else { continue };
         let host_any: &mut dyn Host = &mut *host;
         let Ok(age) = age_key.get(host_any, Holder::Entity(void.id()), |age| *age) else { continue };
+        {
+            let mut ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(entry) = ids.iter_mut().find(|(known, _, _)| *known == void.id()) {
+                entry.2 = age;
+            }
+        }
         snapshots.push(VoidSnapshot { pos: center, age });
         let size = void_scale(f64::from(age)) * 0.5 - 0.2;
         let mut rng = ORBIT_RANDOM.lock().unwrap_or_else(|e| e.into_inner());
@@ -441,19 +458,102 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
     *NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner()) = snapshots;
 }
 
-/// Computes the current frame's fullscreen fade ARGB from the camera's distance to all nearby Gaping Voids
-/// (`RenderGapingVoid.java:40-41, 104-132`). Called once per world frame from `submit_custom_geometry`, before HUD
-/// layers draw, so the fade works regardless of look direction (never frustum-culled) and clears immediately once
-/// out of range.
-pub(crate) fn update_fade(view: &WorldRenderView<'_>) {
-    let camera = view.camera_position();
-    let partial = f64::from(view.partial_tick);
-    let voids = NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
-    let argb = combine_fades(voids.iter().map(|v| {
+/// Collects live Gaping Voids in the local player's level (resolving tracked entity IDs directly so frame 0 and
+/// voids whose 0.1-block center is outside the entity frustum are always included), updates the fullscreen fade ARGB,
+/// and draws each void's halo billboard and 3D tessellated sphere through `WorldDrawContext`.
+pub(crate) fn submit_world_voids(
+    host: &dyn ClientHost,
+    event: &mut SubmitCustomGeometryEvent<'_>,
+    render: &VoidRenderState,
+) {
+    let camera = event.view.camera_position();
+    let partial = f64::from(event.view.partial_tick);
+    let h: &dyn Host = host;
+    let player_level = host.local_player().and_then(|p| p.entity().level(h));
+
+    let mut active: Vec<VoidSnapshot> = Vec::new();
+    {
+        let ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
+        for &(id, _, age) in ids.iter() {
+            let Some(entity) = h.entity(id) else { continue };
+            if player_level.is_some() && entity.level(h) != player_level {
+                continue;
+            }
+            if let Some(pos) = entity.position(h) {
+                active.push(VoidSnapshot { pos, age });
+            }
+        }
+    }
+    if active.is_empty() {
+        let cached = NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
+        active.extend(cached.iter().copied());
+    }
+
+    let argb = combine_fades(active.iter().map(|v| {
         let offset = std::array::from_fn(|axis| v.pos[axis] - camera[axis]);
         fade_argb(f64::from(v.age) + partial, length(offset))
     }));
     VOID_FADE_ARGB.store(argb, Ordering::Relaxed);
+
+    if active.is_empty() {
+        return;
+    }
+
+    let (core_pipeline, halo_pipeline) = render.pipelines();
+    let (Some(core_pipeline), Some(halo_pipeline)) = (core_pipeline, halo_pipeline) else {
+        return;
+    };
+    let Ok(halo_tex_id) = Identifier::parse(HALO_TEXTURE_ID) else { return };
+    let mesh = unit_sphere();
+    let halo_indices = quad_index_bytes();
+
+    for v in active {
+        let age = f64::from(v.age) + partial;
+        let scale = void_scale(age);
+        if scale <= 0.0 {
+            continue;
+        }
+        let rel = [
+            (v.pos[0] - camera[0]) as f32,
+            (v.pos[1] - camera[1]) as f32,
+            (v.pos[2] - camera[2]) as f32,
+        ];
+        let dist = length([
+            v.pos[0] - camera[0],
+            v.pos[1] - camera[1],
+            v.pos[2] - camera[2],
+        ]);
+        let glow = void_glow(age) as f32;
+
+        // 1. Halo billboard in the equatorial plane perpendicular to the void->camera ray (`RenderGapingVoid.java:58-93`).
+        let to_camera = [-rel[0], -rel[1], -rel[2]];
+        let (right, up) = void_basis_toward(to_camera);
+        let half_halo = halo_radius(scale, dist) as f32;
+        let halo_vbytes = pack_halo_vertices(rel, right, up, half_halo, glow);
+        let halo_bindings =
+            DrawBindings::new().texture("haloTexture", TextureSource::StandaloneTexture(&halo_tex_id));
+        if let Err(err) = event.draw.draw_vertices(
+            halo_pipeline,
+            &[&halo_vbytes],
+            Some((IndexFormat::Uint16, &halo_indices)),
+            MeshDraw::indexed(0..6, 0),
+            &halo_bindings,
+        ) {
+            render.warn_once("halo", err);
+        }
+
+        // 2. Opaque 3D tessellated sphere of radius `0.5 * scale` (`RenderGapingVoid.java:95-100`).
+        let core_vbytes = pack_sphere_vertices(&mesh.vertices, rel, scale as f32, glow);
+        if let Err(err) = event.draw.draw_vertices(
+            core_pipeline,
+            &[&core_vbytes],
+            Some((IndexFormat::Uint16, &mesh.index_bytes)),
+            MeshDraw::indexed(0..mesh.index_count, 0),
+            &DrawBindings::EMPTY,
+        ) {
+            render.warn_once("core", err);
+        }
+    }
 }
 
 /// Registers the `avaritia:gaping_void_fade` HUD layer (`GuiLayerPlacement::BelowAll`, matching Java drawing the
@@ -588,13 +688,279 @@ pub(crate) fn combine_fades(fades: impl IntoIterator<Item = u32>) -> u32 {
     (a << 24) | (c * 0x010101)
 }
 
+/// `RenderGapingVoid.java:43-56`: halo billboard half-extent for a void of `scale` at camera `distance`.
+pub(crate) fn halo_radius(scale: f64, distance: f64) -> f64 {
+    if scale <= 0.0 {
+        return 0.0;
+    }
+    let haloscaledist = 2.2 * scale;
+    let mut r = 0.58 * scale;
+    if distance <= haloscaledist {
+        let close = ((haloscaledist - distance) / haloscaledist).clamp(0.0, 1.0);
+        r *= 1.0 + close.powi(4) * 1.5;
+    }
+    r
+}
+
+/// Orthonormal `(right, up)` basis in the plane perpendicular to `to_camera` (the equatorial plane of Java's
+/// `RenderGapingVoid.java:58-76`), with a safe fallback when looking straight along +/-Y or at zero distance.
+pub(crate) fn void_basis_toward(to_camera: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let len = (to_camera[0] * to_camera[0] + to_camera[1] * to_camera[1] + to_camera[2] * to_camera[2]).sqrt();
+    if len < 1e-6 {
+        return ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    }
+    let n = [to_camera[0] / len, to_camera[1] / len, to_camera[2] / len];
+    let ref_up = if n[1].abs() > 0.999 {
+        [0.0f32, 0.0, 1.0]
+    } else {
+        [0.0f32, 1.0, 0.0]
+    };
+    let rx = ref_up[1] * n[2] - ref_up[2] * n[1];
+    let ry = ref_up[2] * n[0] - ref_up[0] * n[2];
+    let rz = ref_up[0] * n[1] - ref_up[1] * n[0];
+    let rlen = (rx * rx + ry * ry + rz * rz).sqrt();
+    let right = [rx / rlen, ry / rlen, rz / rlen];
+    let up = [
+        n[1] * right[2] - n[2] * right[1],
+        n[2] * right[0] - n[0] * right[2],
+        n[0] * right[1] - n[1] * right[0],
+    ];
+    (right, up)
+}
+
+/// Tessellated UV-sphere of radius `0.5` (matching `hemisphere.obj`'s `0.5` radius before `glScaled(scale, scale, scale)`).
+pub(crate) fn build_unit_sphere(stacks: usize, slices: usize) -> (Vec<[f32; 3]>, Vec<u16>) {
+    let mut vertices = Vec::with_capacity((stacks + 1) * (slices + 1));
+    for stack in 0..=stacks {
+        let phi = PI * (stack as f64) / (stacks as f64);
+        let (sin_phi, cos_phi) = phi.sin_cos();
+        let y = (0.5 * cos_phi) as f32;
+        let r = 0.5 * sin_phi;
+        for slice in 0..=slices {
+            let theta = TAU * (slice as f64) / (slices as f64);
+            let (sin_t, cos_t) = theta.sin_cos();
+            vertices.push([(r * cos_t) as f32, y, (r * sin_t) as f32]);
+        }
+    }
+    let stride = slices + 1;
+    let mut indices = Vec::with_capacity(stacks * slices * 6);
+    for stack in 0..stacks {
+        for slice in 0..slices {
+            let i0 = (stack * stride + slice) as u16;
+            let i1 = i0 + 1;
+            let i2 = ((stack + 1) * stride + slice) as u16;
+            let i3 = i2 + 1;
+            indices.extend_from_slice(&[i0, i2, i1, i1, i2, i3]);
+        }
+    }
+    (vertices, indices)
+}
+
+struct CachedSphere {
+    vertices: Vec<[f32; 3]>,
+    index_bytes: Vec<u8>,
+    index_count: u32,
+}
+
+fn unit_sphere() -> &'static CachedSphere {
+    static SPHERE: OnceLock<CachedSphere> = OnceLock::new();
+    SPHERE.get_or_init(|| {
+        let (vertices, indices) = build_unit_sphere(SPHERE_STACKS, SPHERE_SLICES);
+        let mut index_bytes = Vec::with_capacity(indices.len() * 2);
+        for idx in &indices {
+            index_bytes.extend_from_slice(&idx.to_le_bytes());
+        }
+        CachedSphere {
+            vertices,
+            index_bytes,
+            index_count: indices.len() as u32,
+        }
+    })
+}
+
+fn quad_index_bytes() -> [u8; 12] {
+    let indices: [u16; 6] = [0, 1, 2, 0, 2, 3];
+    let mut out = [0u8; 12];
+    for (i, idx) in indices.iter().enumerate() {
+        out[i * 2..(i + 1) * 2].copy_from_slice(&idx.to_le_bytes());
+    }
+    out
+}
+
+/// Packs scaled sphere vertices (`Position` Float32x3 + `Color` Float32x4 = 28 bytes/vertex).
+pub(crate) fn pack_sphere_vertices(
+    unit_verts: &[[f32; 3]],
+    center: [f32; 3],
+    scale: f32,
+    glow: f32,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(unit_verts.len() * 28);
+    for v in unit_verts {
+        let vals: [f32; 7] = [
+            center[0] + v[0] * scale,
+            center[1] + v[1] * scale,
+            center[2] + v[2] * scale,
+            glow,
+            glow,
+            glow,
+            1.0,
+        ];
+        for f in vals {
+            out.extend_from_slice(&f.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// Packs the 4 corners of the halo billboard (`Position` Float32x3 + `UV0` Float32x2 + `Color` Float32x4 = 36 bytes/vertex).
+pub(crate) fn pack_halo_vertices(
+    center: [f32; 3],
+    right: [f32; 3],
+    up: [f32; 3],
+    half: f32,
+    glow: f32,
+) -> [u8; 4 * 36] {
+    let corners: [([f32; 3], [f32; 2]); 4] = [
+        (
+            [
+                center[0] - right[0] * half + up[0] * half,
+                center[1] - right[1] * half + up[1] * half,
+                center[2] - right[2] * half + up[2] * half,
+            ],
+            [0.0, 0.0],
+        ),
+        (
+            [
+                center[0] - right[0] * half - up[0] * half,
+                center[1] - right[1] * half - up[1] * half,
+                center[2] - right[2] * half - up[2] * half,
+            ],
+            [0.0, 1.0],
+        ),
+        (
+            [
+                center[0] + right[0] * half - up[0] * half,
+                center[1] + right[1] * half - up[1] * half,
+                center[2] + right[2] * half - up[2] * half,
+            ],
+            [1.0, 1.0],
+        ),
+        (
+            [
+                center[0] + right[0] * half + up[0] * half,
+                center[1] + right[1] * half + up[1] * half,
+                center[2] + right[2] * half + up[2] * half,
+            ],
+            [1.0, 0.0],
+        ),
+    ];
+    let mut out = [0u8; 4 * 36];
+    for (vi, (p, uv)) in corners.iter().enumerate() {
+        let base = vi * 36;
+        let vals: [f32; 9] = [p[0], p[1], p[2], uv[0], uv[1], glow, glow, glow, 1.0];
+        for (fi, val) in vals.iter().enumerate() {
+            out[base + fi * 4..base + (fi + 1) * 4].copy_from_slice(&val.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// World render pipelines for the Gaping Void's 3D sphere core (`avaritia:gaping_void_core`) and
+/// halo billboard (`avaritia:gaping_void_halo`).
+pub(crate) struct VoidRenderState {
+    core: Mutex<Option<RenderPipelineRef>>,
+    halo: Mutex<Option<RenderPipelineRef>>,
+    warned_draw_err: AtomicBool,
+}
+
+impl Default for VoidRenderState {
+    fn default() -> Self {
+        Self {
+            core: Mutex::new(None),
+            halo: Mutex::new(None),
+            warned_draw_err: AtomicBool::new(false),
+        }
+    }
+}
+
+impl VoidRenderState {
+    pub(crate) fn register_pipelines(&self, event: &mut RegisterRenderPipelinesEvent<'_>) {
+        if let (Ok(id), Ok(shader), Ok(fmt)) = (
+            Identifier::parse(CORE_PIPELINE_ID),
+            Identifier::parse(CORE_SHADER_ID),
+            VertexFormat::builder(VertexStepMode::Vertex)
+                .attribute("Position", VertexAttributeFormat::Float32x3)
+                .attribute("Color", VertexAttributeFormat::Float32x4)
+                .build(),
+        ) {
+            event.register(
+                RenderPipeline::new(id, shader, PipelineBlend::Opaque, WorldDepth::Tested)
+                    .depth_write(true)
+                    .cull(false)
+                    .topology(PrimitiveTopology::Triangles)
+                    .vertex_binding(0, fmt),
+            );
+        }
+
+        if let (Ok(id), Ok(shader), Ok(fmt)) = (
+            Identifier::parse(HALO_PIPELINE_ID),
+            Identifier::parse(HALO_SHADER_ID),
+            VertexFormat::builder(VertexStepMode::Vertex)
+                .attribute("Position", VertexAttributeFormat::Float32x3)
+                .attribute("UV0", VertexAttributeFormat::Float32x2)
+                .attribute("Color", VertexAttributeFormat::Float32x4)
+                .build(),
+        ) {
+            let sampler = Sampler::new(SamplerFilter::Linear, SamplerAddress::ClampToEdge);
+            event.register(
+                RenderPipeline::new(id, shader, PipelineBlend::Translucent, WorldDepth::Tested)
+                    .depth_write(false)
+                    .cull(false)
+                    .topology(PrimitiveTopology::Triangles)
+                    .vertex_binding(0, fmt)
+                    .sampler("haloTexture", sampler),
+            );
+        }
+    }
+
+    pub(crate) fn resolve(&self, assets: &dyn RenderAssets) {
+        if let Ok(id) = Identifier::parse(CORE_PIPELINE_ID) {
+            let handle = assets.render_pipeline(&id).ok();
+            if let Ok(mut guard) = self.core.lock() {
+                *guard = handle;
+            }
+        }
+        if let Ok(id) = Identifier::parse(HALO_PIPELINE_ID) {
+            let handle = assets.render_pipeline(&id).ok();
+            if let Ok(mut guard) = self.halo.lock() {
+                *guard = handle;
+            }
+        }
+    }
+
+    fn pipelines(&self) -> (Option<RenderPipelineRef>, Option<RenderPipelineRef>) {
+        let core = self.core.lock().ok().and_then(|g| *g);
+        let halo = self.halo.lock().ok().and_then(|g| *g);
+        (core, halo)
+    }
+
+    fn warn_once(&self, part: &str, err: PipelineDrawError) {
+        if !self.warned_draw_err.swap(true, Ordering::Relaxed) {
+            eprintln!("[avaritia] gaping_void {part} draw_vertices failed: {err:?}");
+        }
+    }
+}
+
+/// Entity renderer registered for `avaritia:gaping_void`: discovers live void entities and records
+/// their synced age so `submit_world_voids` draws the real 3D sphere and halo through `WorldDrawContext`
+/// (and `client_tick` spawns orbit particles). No atlas-disk quads are submitted here.
 pub(crate) struct Renderer(pub AttachmentKey<i32>);
 
 impl EntityRenderer for Renderer {
     fn submit(
         &self,
         entity: &EntityRenderState,
-        draw: &mut dyn BlockEntityDrawContext,
+        _draw: &mut dyn BlockEntityDrawContext,
     ) -> Result<(), String> {
         let age = entity
             .attachments
@@ -602,53 +968,7 @@ impl EntityRenderer for Renderer {
             .and_then(|snapshot| snapshot.get(&self.0).ok().flatten())
             .copied()
             .unwrap_or_default();
-        note_drawn(entity.id);
-        let age = f64::from(age) + f64::from(entity.partial);
-        let scale = void_scale(age) as f32;
-        let distance = entity.distance_to_camera_sq.sqrt() as f32;
-        let glow = (void_glow(age) * 255.0) as u32;
-        let up = draw.view().camera_up();
-        let horizontal = draw.view().camera_left();
-        let point =
-            |x: f32, y: f32| std::array::from_fn(|axis| horizontal[axis] * x + up[axis] * y);
-
-        draw.unlit(true);
-        if scale > 0.0 {
-            let close = (1.0 - distance / (2.2 * scale)).max(0.0);
-            let halo = 0.58 * scale * (1.0 + 1.5 * close.powi(4));
-            draw.quad(
-                "avaritia:entity/voidhalo",
-                [
-                    point(-halo, halo),
-                    point(-halo, -halo),
-                    point(halo, -halo),
-                    point(halo, halo),
-                ],
-                [0.0, 0.0, 16.0, 16.0],
-                glow * 0x010101,
-            );
-
-            // Draw the opaque core as a camera-facing disk, with the halo behind it.
-            let radius = scale * 0.5;
-            let forward = draw.view().camera_forward();
-            let depth = (distance * 0.5).min(0.02);
-            let core = |x, y| {
-                let p = point(x, y);
-                std::array::from_fn(|axis| p[axis] - depth * forward[axis])
-            };
-            for index in 0..32 {
-                let rim = |i| {
-                    let (y, x) = (TAU * f64::from(i) / 32.0).sin_cos();
-                    core(x as f32 * radius, y as f32 * radius)
-                };
-                draw.quad(
-                    "avaritia:entity/void",
-                    [core(0.0, 0.0), rim(index), rim(index + 1), rim(index + 1)],
-                    [0.0, 0.0, 16.0, 16.0],
-                    glow * 0x010101,
-                );
-            }
-        }
+        note_drawn(entity.id, age);
         Ok(())
     }
 }
@@ -735,5 +1055,86 @@ mod tests {
         assert_eq!(combine_fades([0x8000_0000]), 0x8000_0000);
         let combined = combine_fades([0x8000_0000, 0x8000_0000]);
         assert!((combined >> 24) > 0xB0 && (combined & 0x00FF_FFFF) == 0);
+    }
+
+    #[test]
+    fn unit_sphere_has_radius_half_and_valid_triangle_indices() {
+        let (verts, indices) = build_unit_sphere(SPHERE_STACKS, SPHERE_SLICES);
+        assert_eq!(verts.len(), (SPHERE_STACKS + 1) * (SPHERE_SLICES + 1));
+        assert_eq!(indices.len(), SPHERE_STACKS * SPHERE_SLICES * 6);
+        assert_eq!(indices.len() % 3, 0);
+        for v in &verts {
+            let r = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            assert!((r - 0.5).abs() < 1e-5, "vertex {v:?} has radius {r}");
+        }
+        // North and south poles at y = +0.5 and -0.5.
+        assert!((verts[0][1] - 0.5).abs() < 1e-6);
+        assert!((verts.last().unwrap()[1] + 0.5).abs() < 1e-6);
+        for &idx in &indices {
+            assert!((idx as usize) < verts.len(), "index {idx} out of bounds");
+        }
+    }
+
+    #[test]
+    fn halo_radius_matches_java_close_quartic_curve() {
+        assert_eq!(halo_radius(0.0, 5.0), 0.0);
+        // Farther than 2.2 * scale: exact 0.58 * scale.
+        assert!((halo_radius(10.0, 25.0) - 5.8).abs() < 1e-12);
+        assert!((halo_radius(10.0, 22.0) - 5.8).abs() < 1e-12);
+        // Halfway inside haloscaledist (distance = 1.1 * scale): close = 0.5, 1 + 1.5 * 0.5^4 = 1.09375.
+        assert!((halo_radius(10.0, 11.0) - 5.8 * 1.09375).abs() < 1e-12);
+        // At distance 0: close = 1.0 -> 2.5 * 0.58 * scale = 1.45 * scale.
+        assert!((halo_radius(10.0, 0.0) - 14.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn void_basis_is_orthonormal_and_perpendicular_to_camera_ray() {
+        for ray in [
+            [1.0f32, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [3.0, -4.0, 5.0],
+            [0.0, 0.0, 0.0],
+        ] {
+            let (r, u) = void_basis_toward(ray);
+            let rlen = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2]).sqrt();
+            let ulen = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+            let dot_ru = r[0] * u[0] + r[1] * u[1] + r[2] * u[2];
+            assert!((rlen - 1.0).abs() < 1e-5, "ray {ray:?} right len {rlen}");
+            assert!((ulen - 1.0).abs() < 1e-5, "ray {ray:?} up len {ulen}");
+            assert!(dot_ru.abs() < 1e-5, "ray {ray:?} dot(r,u)={dot_ru}");
+            let ray_len = (ray[0] * ray[0] + ray[1] * ray[1] + ray[2] * ray[2]).sqrt();
+            if ray_len > 1e-5 {
+                let n = [ray[0] / ray_len, ray[1] / ray_len, ray[2] / ray_len];
+                let dot_rn = r[0] * n[0] + r[1] * n[1] + r[2] * n[2];
+                let dot_un = u[0] * n[0] + u[1] * n[1] + u[2] * n[2];
+                assert!(dot_rn.abs() < 1e-5, "ray {ray:?} dot(r,n)={dot_rn}");
+                assert!(dot_un.abs() < 1e-5, "ray {ray:?} dot(u,n)={dot_un}");
+            }
+        }
+    }
+
+    #[test]
+    fn vertex_packers_emit_expected_strides_and_scaled_positions() {
+        let (verts, _) = build_unit_sphere(4, 6);
+        let packed = pack_sphere_vertices(&verts, [1.0, 2.0, 3.0], 10.0, 0.25);
+        assert_eq!(packed.len(), verts.len() * 28);
+        // First vertex is the north pole (0, 0.5, 0) -> (1, 7, 3) with color (0.25, 0.25, 0.25, 1.0).
+        let f = |i: usize| f32::from_le_bytes(packed[i * 4..(i + 1) * 4].try_into().unwrap());
+        assert!((f(0) - 1.0).abs() < 1e-5);
+        assert!((f(1) - 7.0).abs() < 1e-5);
+        assert!((f(2) - 3.0).abs() < 1e-5);
+        assert!((f(3) - 0.25).abs() < 1e-6);
+        assert!((f(6) - 1.0).abs() < 1e-6);
+
+        let halo = pack_halo_vertices([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 5.8, 1.0);
+        assert_eq!(halo.len(), 4 * 36);
+        let hf = |i: usize| f32::from_le_bytes(halo[i * 4..(i + 1) * 4].try_into().unwrap());
+        // Corner 0: (-5.8, +5.8, 0), UV (0, 0), RGBA (1, 1, 1, 1).
+        assert!((hf(0) + 5.8).abs() < 1e-5);
+        assert!((hf(1) - 5.8).abs() < 1e-5);
+        assert!((hf(3) - 0.0).abs() < 1e-6);
+        assert!((hf(4) - 0.0).abs() < 1e-6);
+        assert!((hf(8) - 1.0).abs() < 1e-6);
     }
 }

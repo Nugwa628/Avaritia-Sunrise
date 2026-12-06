@@ -52,6 +52,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Default)]
 struct Mod {
     void_renderer: Mutex<Option<AttachmentKey<i32>>>,
+    void_render: gaping_void::VoidRenderState,
     portal: Mutex<Option<ParticleOptions>>,
     universium: render::universium::UniversiumState,
     fast_boots: AtomicBool,
@@ -197,6 +198,7 @@ impl Hooks for Mod {
 
     fn register_render_pipelines(&self, _cx: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
         self.universium.register_pipeline(event);
+        self.void_render.register_pipelines(event);
     }
 
     fn register_special_model_renderer(&self, _cx: &RegistrationContext, event: &mut RegisterSpecialModelRendererEvent<'_>) {
@@ -225,14 +227,16 @@ impl Hooks for Mod {
 
     fn client_setup(&self, context: &mut dyn ClientSetupContext, _event: &mut ClientSetupEvent) {
         self.universium.resolve(context.render_assets());
+        self.void_render.resolve(context.render_assets());
     }
 
     fn client_resources_reloaded(&self, context: &dyn ClientReloadHost, _event: &mut ClientResourcesReloadedEvent) {
         self.universium.resolve(context.render_assets());
+        self.void_render.resolve(context.render_assets());
     }
 
     fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
-        gaping_void::update_fade(event.view);
+        gaping_void::submit_world_voids(host, event, &self.void_render);
         self.universium.submit_world_drops(host, event);
     }
 
