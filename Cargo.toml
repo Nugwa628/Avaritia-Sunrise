@@ -8,5 +8,5 @@ license = "MIT"
 # The pinned SDK's API crate (`cargo sunrise-mod` fetches it into .sunrise/sdk/).
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 # The built-in JEI this SDK ships (Sunrise Dev 814d486): the Extreme Crafting and Compressor categories
-# (src/panel.rs). Declared optional in sunrise-mod.toml; JEI posts its plugin event only while it is enabled.
+# (src/panel.rs). A required dependency in sunrise-mod.toml, so the game loads JEI whenever Avaritia is enabled.
 jei = { path = ".sunrise/sdk/api/builtin/jei" }

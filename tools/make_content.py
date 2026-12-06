@@ -699,6 +699,12 @@ def write_all(w):
         if new == "en_us":
             names[f"entity.{ID}.endest_pearl"] = "Endest Pearl"
             names[f"entity.{ID}.gaping_void"] = "Gaping Void"
+            # JEI information pages (src/panel.rs): the built-in category draws one unwrapped line in a 160-wide card, so
+            # each stays within 25 characters.
+            names[f"jei.{ID}.info.neutron_collector"] = "Neutron Pile every ~6 min"
+            names[f"jei.{ID}.info.matter_cluster"] = "Right-click: spill items"
+            names[f"jei.{ID}.info.endest_pearl"] = "Opens a Gaping Void"
+            names[f"jei.{ID}.info.cluster_opener"] = "Unpacks Matter Clusters"
         w.json(f"assets/{ID}/lang/{new}.json", dict(sorted(names.items())))
 
     mineable = {"pickaxe": [], "axe": []}

@@ -210,9 +210,9 @@ they make. The ones listed here need the table:
 | the five tools, the Skullfire Sword | [Infinity tools](infinity_tools.md) |
 | the four armour pieces | [Infinity armour](infinity_armor.md) |
 
-If you switch on Sunrise's built-in JEI, the recipes are also listed there as the categories Xtreme Crafting, Xtreme
-Shapeless and Neutronium Compressor, and the table and the compressor are the workstations that open them. (Not
-yet checked in game.)
+Sunrise's built-in JEI, which Avaritia turns on, lists the recipes as the categories Xtreme Crafting, Xtreme
+Shapeless and Neutronium Compressor, and the table and the compressor are the workstations that open them. With a
+Dire Crafting Table open, the "+" on an Xtreme card moves the recipe's items from your inventory into the grid.
 
 ## The compressed tables
 

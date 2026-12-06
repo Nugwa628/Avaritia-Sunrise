@@ -314,6 +314,62 @@ pub(crate) fn quick_move(event: &mut MenuQuickMoveEvent<'_>) -> Flow {
     Flow::Cancel
 }
 
+// ---- A recipe viewer's "+" (JEI's recipe transfer; the plan is `transfer.rs`).
+
+/// `menu_transfer`: the recipe `event.recipe` (an `avaritia:extreme_crafting` recipe's id) from the player's main
+/// inventory into the open table's grid, the grid's stacks back to the inventory first. A dry run (JEI's check) only
+/// answers, naming the cells nothing fills. The result slot follows the new grid.
+pub(crate) fn transfer(host: &mut dyn ServerHost, event: &mut MenuTransferEvent<'_>) -> Option<RecipeTransferResult> {
+    if event.menu != MENU {
+        return None;
+    }
+    let source = host.recipes_of_type(RECIPE_TYPE);
+    let Some(recipe) = source.iter().find(|r| r.id == event.recipe) else { return Some(RecipeTransferResult::NotIntoMenu) };
+    let Some(compiled) = compile(&*host, recipe) else { return Some(RecipeTransferResult::NotIntoMenu) };
+    let (Some(player), Some(pos)) = (host.player(event.player), event.pos) else { return Some(RecipeTransferResult::NotIntoMenu) };
+    let Some(entity) = player.entity().level(&*host).and_then(|level| host.block_entity(level, pos)) else {
+        return Some(RecipeTransferResult::NotIntoMenu);
+    };
+    let grid: Vec<Option<ItemStack>> = (1..SLOTS as u32).map(|s| entity.item_slot(&*host, s).ok().flatten()).collect();
+    let Some((inventory, blocked)) = read_inventory(&*host, player) else { return Some(RecipeTransferResult::NotIntoMenu) };
+    let order: Vec<usize> = (0..INVENTORY).filter(|&s| !blocked[s]).collect();
+    let targets = crate::transfer::targets(&compiled.shape);
+    let plan = {
+        let h: &dyn Host = &*host;
+        let test = |i: usize, s: &ItemStack| compiled.ingredients.get(i).and_then(Option::as_ref).is_some_and(|ing| ing.test(h, s));
+        crate::transfer::plan(&targets, &grid, &inventory, &order, &test, &|s| max_stack(h, s), event.max)
+    };
+    let (new_grid, new_inventory) = match plan {
+        crate::transfer::Plan::NoRoom => return Some(RecipeTransferResult::NoRoom),
+        crate::transfer::Plan::Missing(cells) => {
+            if event.dry_run {
+                event.missing_cells.extend(cells);
+            }
+            return Some(RecipeTransferResult::Missing);
+        }
+        crate::transfer::Plan::Moves { grid, inventory } => (grid, inventory),
+    };
+    if event.dry_run {
+        return Some(RecipeTransferResult::Moves);
+    }
+    let result = find(&*host, &new_grid);
+    let written = host.transaction(|host, tx| -> Result<(), ()> {
+        write_inventory(host, player, &inventory, &new_inventory)?;
+        for (cell, (old, new)) in grid.iter().zip(&new_grid).enumerate() {
+            if old != new {
+                entity.set_item_slot(host, tx, cell as u32 + 1, new.clone()).map_err(|_| ())?;
+            }
+        }
+        entity.set_item_slot(host, tx, RESULT as u32, result.clone()).map_err(|_| ())?;
+        Ok(())
+    });
+    if written.is_err() {
+        return Some(RecipeTransferResult::NotIntoMenu);
+    }
+    let _ = entity.set_changed(host);
+    Some(RecipeTransferResult::Moves)
+}
+
 /// `onBlockActivated`: the table's menu opens.
 pub(crate) fn open(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionResult> {
     let level = host.level(host.dimension())?;

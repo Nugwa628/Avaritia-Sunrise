@@ -80,9 +80,10 @@ Horizons maintains (1.7.10, version 1.100), licensed MIT like the original. See 
   rainbow and SANIC text, the Infinity armour model with wings and the bow's pull frames.
 - **Matter Cluster.** Right-click spills the contents in normal stacks; the tooltip shows the counter and, with shift,
   the contents; the names and the icon change at 16384.
-- **Recipe panel.** NEI's Xtreme Crafting, Xtreme Shapeless and Neutronium Compressor handlers as categories of the
-  built-in JEI (switch JEI on first; it is off by default at this pin), with the Dire Crafting Table and the compressor
-  as workstations and click areas on their screens.
+- **Recipe panel.** Xtreme Crafting, Xtreme Shapeless and Neutronium Compressor as native categories of Sunrise's
+  built-in JEI, which Avaritia requires and so turns on, with the Dire Crafting Table and the compressor as workstations
+  and click areas on their screens, "+" into the Dire table's grid, one Fractured Ore entry per ore and short
+  information pages.
 - **Fractured Ores** (`fractured = false` by default), **spawn protection and break vetoes** for the tools' secondary
   breaks and the Gaping Void (on a dedicated server), the **Compressed and Double Compressed Crafting Tables as 3x3
   stations**, the Sword of the Cosmos on other players, and other players' wings.
@@ -237,7 +238,7 @@ by default (`fractured = false`).
 - `src/`: the Rust, mirroring the Java class by class: `crafting.rs` (9×9 matching), `dire.rs` (the table's block
   entity and menu), `screen.rs`, `machines.rs`, `collector.rs`, `compressor.rs`, `cluster.rs`, `opener.rs`,
   `machine_screens.rs`, `gear/` (tools, sword, bow, armour, area shapes), `heaven.rs`, `gaping_void.rs`,
-  `immortal.rs`, `scatter.rs`, `fractured.rs`, `protection.rs`, `panel.rs` (NEI's handlers as JEI categories), `compressed.rs`, `render/`
+  `immortal.rs`, `scatter.rs`, `fractured.rs`, `protection.rs`, `panel.rs` (the JEI integration), `transfer.rs` (JEI's "+" into the Dire table), `compressed.rs`, `render/`
   (universium, halo, armour layer), `text.rs`, `items.rs`, `config.rs`.
 - `tests/`: `ingame.sh`, `ingame-next.sh`, `ingame-coverage.sh`, `ingame-round2.sh`, `ingame-round3.sh` and
   `ingame-round4.sh`, the in-game suites driven through
