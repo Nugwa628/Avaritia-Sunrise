@@ -157,8 +157,13 @@ From there:
 - the [Infinity Catalyst](infinity_catalyst.md) takes the Ultimate Stew, Cosmic Meatballs, the Endest Pearl and
   singularities, and the Infinity Ingot (made from catalysts) is what the Infinity tools and armour are made of.
 
-Two items have no use: the **Record Fragment** and **Star Fuel** exist, but nothing in the port makes them or burns
-Star Fuel (the original had no recipe or fuel value for either).
+A **Record Fragment** comes from smashing a music disc: any disc (the `avaritia:music_discs` tag, every vanilla disc;
+a data pack can add others) in a crafting table makes eight. The Infinity Catalyst takes one.
+
+<Recipe id="record_fragment" />
+
+**Star Fuel** exists for packs, but nothing in the port makes or burns it (standalone Avaritia had its recipe
+commented out). The Neutronium Gear above is optional content too: no standard recipe needs it.
 
 The Dire Crafting Table, the Crystal Matrix, the Neutronium and Infinity Blocks and the three machines need a pickaxe
 of harvest level 3 (diamond or better) to drop themselves; an iron pickaxe breaks them and drops nothing. The two
@@ -195,8 +200,8 @@ Taking the result uses one of each cell. In the original's manner:
   grid by shift-click.
 - **Breaking the table drops its grid** but not the result. The grid is saved with the world.
 
-Its recipes, and the config options that choose them (`craftingOnly` leaves only the compressed tables' and the Dire
-table's own; `endStone` picks the Endest Pearl's; the materials decide the catalyst's), are the pages of the things
+Its recipes, and the config options that choose them (`craftingOnly` leaves only the lattice, the Crystal Matrix
+Ingot, the compressed tables' and the Dire table's own; `endStone` picks the Endest Pearl's; the materials decide the catalyst's), are the pages of the things
 they make. The ones listed here need the table:
 
 | Recipe | Page |
@@ -276,7 +281,11 @@ The Clay Singularity has no recipe, as in the original (see [the singularities](
 **Cost balance.** The original's Gregorizer set the cost multiplier to 0 outside GT:NH, which made every recipe cost
 nothing and a singularity every tick. The port keeps the multiplier at 1 and floors a cost at 1: the cost is
 `(cost + max(costModifier, 0)) * max(1 + costMultiplier, 0)`, at least 1, with `costModifier` and `costMultiplier`
-under `[balance]` in the options. The default (0 and 0) is the cost in the table.
+under `[balance]` in the options. The default (0 and 0) is the cost in the table, standalone Avaritia's own counts.
+`costMultiplier = 2` triples every cost (iron 1200); `costMultiplier = 17` multiplies by 18, which puts iron (7200)
+and redstone (9000) near the GT:NH fork's counts. For the fork's exact counts, the mod's repository has an optional
+data pack, `extras/datapacks/gtnh-costs` (GT:NH: iron and redstone 7296, gold, lapis and quartz 1215, copper, tin,
+lead and nickel 3648, silver 7296).
 
 <RecipeFor id="iron_singularity" />
 
@@ -293,7 +302,7 @@ Made in the Dire Crafting Table:
 
 Iron, Golden, Lapis, Redstone, Nether Quartz, Copper, Tin, Leaden, Silver, Nickel, Enderium and Clay.
 A singularity is a compressed block of one material, made by the [Neutronium Compressor](compressor.md) from
-thousands of that material's blocks. Each is drawn in two tints; the Clay Singularity's tooltip is in rainbow text.
+hundreds of that material's blocks. Each is drawn in two tints; the Clay Singularity's tooltip is in rainbow text.
 
 <Row>
   <ItemImage id="iron_singularity" scale="2" />
@@ -361,6 +370,7 @@ A **shapeless** recipe in the [Dire Crafting Table](dire_crafting.md), one of ea
 - <ItemLink id="minecraft:emerald_block" />
 - the Iron, Golden, Lapis, Redstone and Nether Quartz Singularities
 - <ItemLink id="ultimate_stew" />, <ItemLink id="cosmic_meatballs" /> and <ItemLink id="endest_pearl" />
+- a <ItemLink id="record_fragment" /> (from a music disc; see [Getting started](getting_started.md))
 
 and these **optional** entries, each required only when its option is on *and* its tag has members:
 
@@ -371,7 +381,7 @@ and these **optional** entries, each required only when its option is on *and* i
   (`c:storage_blocks/compressed_iron`, option `numanuma`) and a dark steel block
   (`c:storage_blocks/dark_steel`, option `darksteel`)
 
-On a plain install that is the nine fixed entries and the Copper Singularity; see
+On a plain install that is the ten fixed entries and the Copper Singularity; see
 [the singularities](singularities.md). The recipe is gone with `craftingOnly`.
 
 ## Infinity Ingot
@@ -713,7 +723,7 @@ its own copy in the recipe panel.
 
 | Option | Default | What it does |
 |---|---|---|
-| `craftingOnly` | false | only the compressed tables' and the Dire Crafting Table's recipes load: no lattice, ingots, nuggets, gear, blocks, extreme recipes, food or compressor recipes |
+| `craftingOnly` | false | table-only mode: only the Diamond Lattice, Crystal Matrix Ingot, compressed tables' and Dire Crafting Table's recipes load (so the Dire table can still be made in survival); no other ingots, nuggets, gear, blocks, Record Fragments, extreme recipes, food or compressor recipes, for packs that add their own |
 | `endStone` | true | end stone in the Endest Pearl's recipe; off gives the pattern without it |
 | `bedrockBreaker` | true | the World Breaker breaks bedrock |
 | `boringFood` | false | the plain Ultimate Stew and Cosmic Meatballs recipes, without the Pile of Cosmic Neutrons |
@@ -723,19 +733,28 @@ its own copy in the recipe panel.
 | `fast` | true | the Infinity Boots' speed |
 | `stepUp` | true | the Infinity Boots' step assist |
 | `flashyAnimations` | true | the pulse on resources and singularities |
-| `skeletonTypes` | `["minecraft:skeleton", "minecraft:wither_skeleton"]` | the entity ids that drop wither skulls to the Skullfire Sword |
+| `skeletonTypes` | `["minecraft:skeleton", "minecraft:wither_skeleton"]` | the exact entity ids that drop wither skulls to the Skullfire Sword (the original matched the 1.7.10 skeleton class, which both shared; a stray or a modded skeleton needs its id added) |
+
+`endestGriefing` and `endestTileGriefing` are the server's controls for the Endest Pearl's Gaping Void; both default
+on, as in the original. Turning `endestTileGriefing` off keeps chests, machines and other block entities safe while
+the void still breaks plain blocks. Spawn protection and other break vetoes are respected either way.
 
 ## `[balance]`
 
 | Option | Default | What it does |
 |---|---|---|
 | `costModifier` | 0 | added to each compressor recipe's count (never below 0) |
-| `costMultiplier` | 0 | added to the cost multiplier of 1 (never below 0; a cost of 0 counts as 1): `-1` makes every cost 1 |
+| `costMultiplier` | 0 | added to the cost multiplier of 1 (never below 0; a cost of 0 counts as 1): `-1` makes every cost 1, `2` triples every cost, `17` puts iron and redstone near the GT:NH fork's counts |
+
+The defaults are standalone Avaritia's counts ([the table](compressor.md)). The GT:NH fork's exact counts ship as an
+optional data pack in the mod's repository (`extras/datapacks/gtnh-costs`).
 
 ## `[materials]`
 
 `copper`, `tin`, `silver`, `lead`, `steel`, `nickel` and `enderium` (all true): a material's singularity recipe and the
-catalyst's entry for it. Off, the material is left out of both.
+catalyst's entry for it. Off, the material is left out of both. On, each still needs a member in its tag:
+`c:storage_blocks/<material>` (`c:storage_blocks/steel` for steel). Only copper has one on a plain install (the
+vanilla copper block); another mod or a data pack fills the others.
 
 ## `[compatibility]`
 

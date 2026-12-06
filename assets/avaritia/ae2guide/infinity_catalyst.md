@@ -25,6 +25,7 @@ A **shapeless** recipe in the [Dire Crafting Table](dire_crafting.md), one of ea
 - <ItemLink id="minecraft:emerald_block" />
 - the Iron, Golden, Lapis, Redstone and Nether Quartz Singularities
 - <ItemLink id="ultimate_stew" />, <ItemLink id="cosmic_meatballs" /> and <ItemLink id="endest_pearl" />
+- a <ItemLink id="record_fragment" /> (from a music disc; see [Getting started](getting_started.md))
 
 and these **optional** entries, each required only when its option is on *and* its tag has members:
 
@@ -35,7 +36,7 @@ and these **optional** entries, each required only when its option is on *and* i
   (`c:storage_blocks/compressed_iron`, option `numanuma`) and a dark steel block
   (`c:storage_blocks/dark_steel`, option `darksteel`)
 
-On a plain install that is the nine fixed entries and the Copper Singularity; see
+On a plain install that is the ten fixed entries and the Copper Singularity; see
 [the singularities](singularities.md). The recipe is gone with `craftingOnly`.
 
 ## Infinity Ingot

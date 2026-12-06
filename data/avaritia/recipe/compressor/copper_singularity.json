@@ -13,7 +13,7 @@
   ],
   "type": "avaritia:compressor",
   "ingredient": "#c:storage_blocks/copper",
-  "cost": 3648,
+  "cost": 400,
   "result": {
     "id": "avaritia:copper_singularity"
   }

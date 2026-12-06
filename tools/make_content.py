@@ -40,7 +40,7 @@ ID = "avaritia"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # orig/avaritia: the original mod's src/main/resources/assets/avaritia (not shipped).
 ORIG = os.path.join(HERE, "orig", "avaritia")
-OUT_DIRS = ["assets", "data"]
+OUT_DIRS = ["assets", "data", "extras/datapacks/gtnh-costs"]
 
 # ---------------------------------------------------------------------------------------------------------------
 # Blocks: (26.3 id, 1.7 registry name, meta, 1.7 unlocalized name, template, sounds, hardness, resistance (the
@@ -367,7 +367,10 @@ EXTREME_SHAPED = [
 # when their ore names have members. Optional entries are kept only while their tag has members.
 CATALYST_FIXED = ["minecraft:emerald_block"] + [a(f"{s}_singularity") for s in
                                                 ["iron", "gold", "lapis", "redstone", "quartz"]] + [
-    a("ultimate_stew"), a("cosmic_meatballs"), a("endest_pearl")]
+    a("ultimate_stew"), a("cosmic_meatballs"), a("endest_pearl"),
+    # Standalone Avaritia's Grinder.lastMinuteChanges adds a Record Fragment (without MineFactory Reloaded); the GTNH
+    # fork dropped it. Restored by the owner's choice: see tools/compare_extreme.py's STANDALONE baseline.
+    a("record_fragment")]
 CATALYST_OPTIONAL = [(a(f"{s}_singularity"), f"c:storage_blocks/{s}") for s in
                      ["copper", "tin", "lead", "silver", "nickel", "enderium"]] + [
     ("#c:storage_blocks/steel", "c:storage_blocks/steel"),
@@ -410,20 +413,35 @@ def food_recipe(kinds):
     return makes, inputs
 
 
-# CompressorManager.addRecipe / addOreRecipe in Grinder: (singularity, cost, input, config option)
+# CompressorManager.addRecipe / addOreRecipe in Grinder: (singularity, cost, input, config option). The counts are
+# standalone Avaritia's (SpitefulFox 1.13, Grinder.java L227-231 and L295-313), the owner's choice for this standalone
+# mod; Enderium keeps the GTNH fork's 608 (SpitefulFox has no Enderium Singularity). `[balance]` in
+# config/avaritia.toml scales all of them; GTNH_COSTS ships as an optional data pack.
 COMPRESSOR = [
-    ("iron", 7296, "minecraft:iron_block", None),
-    ("gold", 1215, "minecraft:gold_block", None),
-    ("lapis", 1215, "minecraft:lapis_block", None),
-    ("redstone", 7296, "minecraft:redstone_block", None),
-    ("quartz", 1215, "minecraft:quartz_block", None),
-    ("copper", 3648, "#c:storage_blocks/copper", "copper"),
-    ("tin", 3648, "#c:storage_blocks/tin", "tin"),
-    ("lead", 3648, "#c:storage_blocks/lead", "lead"),
-    ("silver", 7296, "#c:storage_blocks/silver", "silver"),
-    ("nickel", 3648, "#c:storage_blocks/nickel", "nickel"),
+    ("iron", 400, "minecraft:iron_block", None),
+    ("gold", 200, "minecraft:gold_block", None),
+    ("lapis", 400, "minecraft:lapis_block", None),
+    ("redstone", 500, "minecraft:redstone_block", None),
+    ("quartz", 300, "minecraft:quartz_block", None),
+    ("copper", 400, "#c:storage_blocks/copper", "copper"),
+    ("tin", 400, "#c:storage_blocks/tin", "tin"),
+    ("lead", 300, "#c:storage_blocks/lead", "lead"),
+    ("silver", 300, "#c:storage_blocks/silver", "silver"),
+    ("nickel", 400, "#c:storage_blocks/nickel", "nickel"),
     ("enderium", 608, "#c:storage_blocks/enderium", "enderium"),
 ]
+
+# GTNH Avaritia 1.100's counts (its Grinder.java L370-410; GTNH commit 0b43180 tuned them for the pack's automation).
+# Written as extras/datapacks/gtnh-costs: the same recipe ids, so a world that enables the pack gets these instead.
+GTNH_COSTS = {"iron": 7296, "gold": 1215, "lapis": 1215, "redstone": 7296, "quartz": 1215, "copper": 3648,
+              "tin": 3648, "lead": 3648, "silver": 7296, "nickel": 3648}
+GTNH_PACK = "extras/datapacks/gtnh-costs"
+
+# The music discs the Record Fragment recipe takes (Forge's `record` ore name): every 26.3 disc, as a tag that data
+# packs can extend with other mods' discs.
+MUSIC_DISCS = [f"minecraft:music_disc_{d}" for d in [
+    "13", "cat", "blocks", "chirp", "far", "mall", "mellohi", "stal", "strad", "ward", "11", "wait", "otherside",
+    "5", "pigstep", "relic", "creator", "creator_music_box", "precipice", "tears", "lava_chicken", "bounce"]]
 
 # Achievements about Avaritia content. The catalyst is awarded by the crafting paths.
 ADVANCEMENTS = [
@@ -569,8 +587,10 @@ def texture_files():
     return sorted(out)
 
 
-# Grinder returns after these when Config.craftingOnly is on; every other recipe carries the condition below.
-CRAFTING_ONLY_RECIPES = {"double_craft", "triple_craft", "crafting_table_from_double_craft",
+# Grinder returns after these when Config.craftingOnly is on; every other recipe carries the condition below. The
+# Diamond Lattice and Crystal Matrix Ingot come before the return too, so table-only mode can still make the Dire
+# Crafting Table in survival.
+CRAFTING_ONLY_RECIPES = {"diamond_lattice", "crystal_matrix_ingot", "double_craft", "triple_craft", "crafting_table_from_double_craft",
                          "double_craft_from_triple_craft", "dire_crafting"}
 NOT_CRAFTING_ONLY = {"type": f"{ID}:config", "option": "craftingOnly", "value": False}
 
@@ -661,6 +681,40 @@ def write_fractured_ore_models(w):
             },
         }
     })
+
+
+def write_gtnh_pack(w):
+    """extras/datapacks/gtnh-costs: GTNH Avaritia 1.100's compressor counts, as an opt-in world data pack."""
+    w.json(f"{GTNH_PACK}/pack.mcmeta", {"pack": {
+        "description": "Avaritia: GTNH Avaritia 1.100's Neutronium Compressor counts",
+        "pack_format": 94, "min_format": 94, "max_format": 999}})
+    rows = "\n".join(f"| `{ID}:compressor/{s}_singularity` | {cost} | {GTNH_COSTS[s]} |"
+                     for s, cost, _, _ in COMPRESSOR if s in GTNH_COSTS)
+    readme = f"""# GTNH compressor costs (optional data pack)
+
+Written by `tools/make_content.py`; do not edit by hand.
+
+Avaritia for Sunrise ships standalone Avaritia's Neutronium Compressor counts (SpitefulFox Avaritia 1.13). This data
+pack swaps in the larger counts of the GTNH fork (GTNH Avaritia 1.100) for a server that wants that grind. It replaces
+the ten recipes below at the same ids, with the same ingredients and config conditions, so the material switches,
+`craftingOnly` and the `[balance]` options in `config/avaritia.toml` apply on top of it as usual. Enderium is not in
+the pack: both builds use 608.
+
+| Recipe | Default (standalone) | This pack (GTNH) |
+| --- | ---: | ---: |
+{rows}
+
+## Install
+
+Copy the `gtnh-costs` folder into the world's `datapacks/` folder (`<world>/datapacks/gtnh-costs/`), then run
+`/reload` or restart the server. `/datapack list` shows it as `file/gtnh-costs`; `/datapack disable "file/gtnh-costs"`
+goes back to the default counts.
+
+A compressor that is part-way through a singularity keeps its saved count. If the count is already at or above the
+new target when the pack is turned off, the compressor finishes that singularity on its next tick (more than one if
+the count covers several) and keeps the remainder.
+"""
+    w.bytes(f"{GTNH_PACK}/README.md", readme.encode("utf-8"))
 
 
 def write_all(w):
@@ -895,6 +949,7 @@ def write_all(w):
             item_files(iid, texture, handheld=iid in HANDHELD)
 
     w.json(f"data/{ID}/tags/item/immortal_items.json", {"values": [a(i) for i in sorted(IMMORTAL_ITEMS)]})
+    w.json(f"data/{ID}/tags/item/music_discs.json", {"values": MUSIC_DISCS})
     w.json(f"data/{ID}/tags/item/singularities.json", {"values": [a(f"{s}_singularity") for s, *_ in SINGULARITIES]})
     for tag, values in C_TAGS.items():
         w.json(f"data/c/tags/item/{tag}.json", {"values": values})
@@ -938,6 +993,11 @@ def write_all(w):
         if name not in CRAFTING_ONLY_RECIPES:
             r = conditioned(r, NOT_CRAFTING_ONLY)
         w.json(f"data/{ID}/recipe/{name}.json", r)
+    # Grinder.lastMinuteChanges' `smashysmashy`: any music disc makes eight Record Fragments (gated like the catalyst
+    # that uses them).
+    w.json(f"data/{ID}/recipe/record_fragment.json", conditioned(
+        {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [f"#{ID}:music_discs"],
+         "result": {"id": a("record_fragment"), "count": 8}}, NOT_CRAFTING_ONLY))
     for name, result, pattern, key, comps in EXTREME_SHAPED:
         res = {"id": result}
         if comps:
@@ -976,6 +1036,9 @@ def write_all(w):
             conds.append({"type": f"{ID}:config", "option": option, "value": True})
         r = conditioned(r, *conds)
         w.json(f"data/{ID}/recipe/compressor/{s}_singularity.json", r)
+        if s in GTNH_COSTS:
+            w.json(f"{GTNH_PACK}/data/{ID}/recipe/compressor/{s}_singularity.json", {**r, "cost": GTNH_COSTS[s]})
+    write_gtnh_pack(w)
     # ItemFracturedOre smelting/blasting recipes (gated on Config.fractured and not craftingOnly).
     fractured_cond = {"type": f"{ID}:config", "option": "fractured", "value": True}
     for _, ore_id, result_id, xp in VANILLA_ORES:

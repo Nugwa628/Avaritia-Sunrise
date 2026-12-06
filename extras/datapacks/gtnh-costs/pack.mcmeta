@@ -1,0 +1,8 @@
+{
+  "pack": {
+    "description": "Avaritia: GTNH Avaritia 1.100's Neutronium Compressor counts",
+    "pack_format": 94,
+    "min_format": 94,
+    "max_format": 999
+  }
+}

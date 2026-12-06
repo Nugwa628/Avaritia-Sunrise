@@ -36,8 +36,8 @@ Taking the result uses one of each cell. In the original's manner:
   grid by shift-click.
 - **Breaking the table drops its grid** but not the result. The grid is saved with the world.
 
-Its recipes, and the config options that choose them (`craftingOnly` leaves only the compressed tables' and the Dire
-table's own; `endStone` picks the Endest Pearl's; the materials decide the catalyst's), are the pages of the things
+Its recipes, and the config options that choose them (`craftingOnly` leaves only the lattice, the Crystal Matrix
+Ingot, the compressed tables' and the Dire table's own; `endStone` picks the Endest Pearl's; the materials decide the catalyst's), are the pages of the things
 they make. The ones listed here need the table:
 
 | Recipe | Page |

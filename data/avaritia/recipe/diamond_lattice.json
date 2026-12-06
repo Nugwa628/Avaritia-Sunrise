@@ -1,11 +1,4 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "avaritia:config",
-      "option": "craftingOnly",
-      "value": false
-    }
-  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [

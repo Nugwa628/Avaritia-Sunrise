@@ -472,42 +472,79 @@ mod tests {
     #[test]
     fn a_whole_stack_goes_into_the_count() {
         let mut w = idle();
-        let t = step(&mut w, h(IRON, 64), None, Some((SING, 7296)), 1);
+        let t = step(&mut w, h(IRON, 64), None, Some((SING, 400)), 1);
         assert_eq!(t.used, 64);
         assert_eq!(t.started, Some(SING));
         assert_eq!(t.made, None);
         assert!(t.changed);
-        assert_eq!(w, Work { processing: Some(SING), progress: 64, target: 7296 });
+        assert_eq!(w, Work { processing: Some(SING), progress: 64, target: 400 });
     }
 
     #[test]
     fn the_last_blocks_finish_it_and_the_rest_stay() {
-        let mut w = Work { processing: Some(SING), progress: 7290, target: 7296 };
-        let t = step(&mut w, h(IRON, 10), None, Some((SING, 7296)), 1);
+        let mut w = Work { processing: Some(SING), progress: 394, target: 400 };
+        let t = step(&mut w, h(IRON, 10), None, Some((SING, 400)), 1);
         assert_eq!(t.used, 6);
         assert_eq!(t.made, Some((SING, 1)));
         assert_eq!(t.started, None);
         assert!(done(&w));
         // Next tick the four left start the next one.
-        let t = step(&mut w, h(IRON, 4), Some(Held { item: SING, count: 1, max: 64 }), Some((SING, 7296)), 1);
+        let t = step(&mut w, h(IRON, 4), Some(Held { item: SING, count: 1, max: 64 }), Some((SING, 400)), 1);
         assert_eq!((t.used, t.made), (4, None));
         assert_eq!(w.progress, 4);
     }
 
     #[test]
     fn a_full_output_holds_the_finished_count() {
-        let mut w = Work { processing: Some(SING), progress: 1215, target: 1215 };
+        let mut w = Work { processing: Some(SING), progress: 200, target: 200 };
         let t = step(&mut w, None, Some(Held { item: SING, count: 64, max: 64 }), None, 1);
         assert_eq!(t.made, None);
         assert!(!t.changed);
-        assert_eq!(w.progress, 1215);
+        assert_eq!(w.progress, 200);
         // Input waits too: the count is already full.
-        let t = step(&mut w, h(IRON, 5), Some(Held { item: SING, count: 64, max: 64 }), Some((SING, 1215)), 1);
+        let t = step(&mut w, h(IRON, 5), Some(Held { item: SING, count: 64, max: 64 }), Some((SING, 200)), 1);
         assert_eq!((t.used, t.made), (0, None));
         // Room again: it's made.
         let t = step(&mut w, None, Some(Held { item: SING, count: 63, max: 64 }), None, 1);
         assert_eq!(t.made, Some((SING, 1)));
         assert!(done(&w));
+    }
+
+    /// A world saved with the GTNH counts (iron 7296), part-way through, loads with the standalone target of 400.
+    /// The tick restores `progress` and takes the target from the current recipe (`readCustomNBT`), so the progress
+    /// is above the target. It completes: one singularity a tick while the output has room, each spending one target
+    /// of the saved count, the remainder kept; then the input feeds again. Blocks already counted are not lost.
+    #[test]
+    fn saved_progress_above_a_lowered_target_completes() {
+        let mut w = Work { processing: Some(SING), progress: 5000, target: 400 };
+        // No input is taken while the count is already full.
+        let t = step(&mut w, h(IRON, 64), None, Some((SING, 400)), 1);
+        assert_eq!((t.used, t.made, t.changed), (0, Some((SING, 1)), true));
+        assert_eq!(w.progress, 4600);
+        let mut made = 1;
+        let mut out = 1;
+        while w.progress >= w.target {
+            let t = step(&mut w, None, Some(Held { item: SING, count: out, max: 64 }), None, 1);
+            assert_eq!(t.made, Some((SING, 1)));
+            made += 1;
+            out += 1;
+        }
+        assert_eq!((made, w.progress, w.processing), (12, 200, Some(SING)));
+        // Then the input feeds the rest of the next one.
+        let t = step(&mut w, h(IRON, 64), Some(Held { item: SING, count: out, max: 64 }), Some((SING, 400)), 1);
+        assert_eq!((t.used, t.made, w.progress), (64, None, 264));
+        // Exactly the target: one singularity, nothing left in progress.
+        let mut w = Work { processing: Some(SING), progress: 400, target: 400 };
+        let t = step(&mut w, None, None, None, 1);
+        assert_eq!(t.made, Some((SING, 1)));
+        assert!(done(&w));
+        // With the output full it waits (not stuck): room again and it carries on.
+        let mut w = Work { processing: Some(SING), progress: 7000, target: 400 };
+        let full = Some(Held { item: SING, count: 64, max: 64 });
+        let t = step(&mut w, h(IRON, 64), full, Some((SING, 400)), 1);
+        assert_eq!((t.used, t.made, w.progress), (0, None, 7000));
+        let t = step(&mut w, None, Some(Held { item: SING, count: 63, max: 64 }), None, 1);
+        assert_eq!((t.made, w.progress), (Some((SING, 1)), 6600));
     }
 
     #[test]
@@ -534,17 +571,17 @@ mod tests {
     #[test]
     fn recipe_json_reads() {
         let j = mod_api::serde_json::json!({"type": "avaritia:compressor", "ingredient": "minecraft:iron_block",
-            "cost": 7296, "result": {"id": "avaritia:iron_singularity"}});
+            "cost": 400, "result": {"id": "avaritia:iron_singularity"}});
         let (i, c, r) = parse(&j).unwrap();
-        assert_eq!((i.as_str(), c), (Some("minecraft:iron_block"), 7296));
+        assert_eq!((i.as_str(), c), (Some("minecraft:iron_block"), 400));
         assert_eq!(r["id"], "avaritia:iron_singularity");
         assert!(parse(&mod_api::serde_json::json!({"ingredient": "x", "result": {}})).is_none());
     }
 
     #[test]
     fn another_material_waits_while_one_is_in_progress() {
-        let mut w = Work { processing: Some(SING), progress: 10, target: 7296 };
-        let t = step(&mut w, h(4, 64), None, Some((GOLD_SING, 1215)), 1);
+        let mut w = Work { processing: Some(SING), progress: 10, target: 400 };
+        let t = step(&mut w, h(4, 64), None, Some((GOLD_SING, 200)), 1);
         assert_eq!(t.used, 0);
         // `markDirty` still runs in Java when the input has a recipe and the output is free.
         assert!(t.changed);
@@ -554,7 +591,7 @@ mod tests {
     #[test]
     fn nothing_starts_when_the_output_holds_something_else() {
         let mut w = idle();
-        let t = step(&mut w, h(4, 64), Some(Held { item: SING, count: 1, max: 64 }), Some((GOLD_SING, 1215)), 1);
+        let t = step(&mut w, h(4, 64), Some(Held { item: SING, count: 1, max: 64 }), Some((GOLD_SING, 200)), 1);
         assert_eq!(t, Tick { used: 0, made: None, started: None, changed: false });
         assert_eq!(w, idle());
     }
@@ -600,7 +637,7 @@ mod tests {
 
     #[test]
     fn data_slots_carry_counts_past_a_short() {
-        for (p, t) in [(0, 0), (64, 7296), (32767, 32768), (1 << 29, (1 << 30) - 1)] {
+        for (p, t) in [(0, 0), (64, 400), (32767, 32768), (1 << 29, (1 << 30) - 1)] {
             let d = data(p, t);
             assert!(d.iter().all(|v| (0..=0x7FFF).contains(v)));
             assert_eq!(undata(&d), Some((p, t)));
@@ -610,9 +647,11 @@ mod tests {
 
     #[test]
     fn the_arrow_fills_24_pixels() {
-        assert_eq!(arrow(0, 7296), 0);
-        assert_eq!(arrow(3648, 7296), 12);
-        assert_eq!(arrow(7296, 7296), 24);
+        assert_eq!(arrow(0, 400), 0);
+        assert_eq!(arrow(200, 400), 12);
+        assert_eq!(arrow(400, 400), 24);
+        // Saved progress above a lowered target draws a full arrow, not past it.
+        assert_eq!(arrow(7000, 400), 24);
         assert_eq!(arrow(5, 0), 0);
     }
 }

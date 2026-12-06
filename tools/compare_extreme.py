@@ -1,6 +1,13 @@
-"""Compares every extreme (9x9) recipe the Java mod registers with data/avaritia/recipe/extreme/*.json.
+"""Compares every extreme (9x9) recipe the Java mod registers with data/avaritia/recipe/extreme/*.json, and the
+Grinder's crafting-grid and compressor recipes with data/avaritia/recipe/*.json and recipe/compressor/*.json.
 
 Run: python -I tools/compare_extreme.py      (stdlib only; exit 1 on any difference)
+
+Two baselines. The Java read here is the GTNH fork (GTNH Avaritia 1.100), which the port started from; that
+comparison is kept as history. This is a standalone mod, so where the owner chose standalone Avaritia
+(SpitefulFox 1.13, bed50cc) over the fork, the difference is listed in STANDALONE below. A listed difference must show
+in data/ exactly as listed (and is reported as approved); any other difference from the fork, or a listed one the
+data no longer has, is an error.
 
 The Java side is read from the source, not from tools/make_content.py's tables, so the generator is checked too:
 - `Grinder.artsAndCrafts` (ExtremeCraftingManager.addRecipe / addExtremeShapedOreRecipe / addShapelessOreRecipe,
@@ -60,6 +67,38 @@ ORE_TAGS = {
     "cropMushroomBrown": "c:crops/brown_mushroom",
 }
 NO_26_3 = {"cropCherry"}
+VANILLA.update({
+    ("Items.diamond", 0): "minecraft:diamond", ("Blocks.crafting_table", 0): "minecraft:crafting_table",
+    ("Blocks.gold_block", 0): "minecraft:gold_block", ("Blocks.lapis_block", 0): "minecraft:lapis_block",
+})
+
+# The standalone baseline: the deliberate differences from the GTNH fork, each with its reason. See
+# docs/standalone-audit.md and tests/results/PARITY-evidence-standalone-defaults.md.
+STANDALONE_SOURCE = "standalone Avaritia (SpitefulFox 1.13, bed50cc) Grinder.java"
+STANDALONE = {
+    # Extreme recipes: (result, gates) -> fixed ingredients the standalone recipe adds to the fork's.
+    "extreme": [
+        {"result": "avaritia:infinity_catalyst", "gates": {"craftingOnly": False},
+         "add_fixed": [("item", "avaritia:record_fragment")],
+         "why": "the catalyst takes one Record Fragment (lastMinuteChanges without MineFactory Reloaded, L281-293)"},
+    ],
+    # Crafting-grid recipes the fork does not have: data file -> (kind, result, count, ingredients, gates).
+    "grid": {
+        "record_fragment": ("shapeless", "avaritia:record_fragment", 8, [("tag", "avaritia:music_discs")],
+                            {"craftingOnly": False},
+                            "a music disc (Forge's `record`) makes eight Record Fragments (`smashysmashy`, L285-291); "
+                            "gated with the catalyst that uses them"),
+    },
+    # Compressor counts: singularity -> (the fork's count, the standalone count). The fork's is checked against the
+    # Java and against extras/datapacks/gtnh-costs, which restores it.
+    "compressor": {
+        "iron": (7296, 400), "gold": (1215, 200), "lapis": (1215, 400), "redstone": (7296, 500),
+        "quartz": (1215, 300), "copper": (3648, 400), "tin": (3648, 400), "lead": (3648, 300),
+        "silver": (7296, 300), "nickel": (3648, 400),
+    },
+    "compressor_why": "standalone Avaritia's counts (L227-231, L295-313); Enderium keeps the fork's 608",
+}
+GTNH_PACK = os.path.join(HERE, "extras", "datapacks", "gtnh-costs")
 
 
 class Problems:
@@ -458,6 +497,9 @@ def rust_option_for_tag(tag):
     return opt.group(1) if opt else None
 
 
+APPROVED = []
+
+
 def key_of(r):
     return (r["result"][0], tuple(sorted((k, v) for k, v in r["gates"].items() if not k.startswith("@"))))
 
@@ -501,8 +543,16 @@ def compare():
             if set(d["key"]) != used:
                 errs.append(f"the file's key {sorted(d['key'])} != its pattern's symbols {sorted(used)}")
         else:
-            if sorted(j["ings"]) != sorted(d["ings"]):
-                errs.append(f"fixed ingredients differ:\n      java {sorted(j['ings'])}\n      data {sorted(d['ings'])}")
+            approved = [a for a in STANDALONE["extreme"] if (a["result"], tuple(sorted(a["gates"].items()))) == k]
+            want = sorted(j["ings"] + [x for a in approved for x in a["add_fixed"]])
+            if sorted(d["ings"]) != want:
+                errs.append(f"fixed ingredients differ:\n      java {sorted(j['ings'])}"
+                            + "".join(f"\n      + standalone {a['add_fixed']}" for a in approved)
+                            + f"\n      data {sorted(d['ings'])}")
+            elif approved:
+                for a in approved:
+                    APPROVED.append(f"{label}: + {', '.join(x[1] for x in a['add_fixed'])} ({a['why']})")
+                n_ok -= 1  # counted under the approved differences instead
             jo = sorted((ing, tag) for ing, _opt, tag in j["optional"])
             if jo != sorted(d["optional"]):
                 errs.append(f"optional ingredients differ:\n      java {jo}\n      data {sorted(d['optional'])}")
@@ -513,7 +563,156 @@ def compare():
             P.error(f"{label} ({d['name']}):\n    " + "\n    ".join(errs))
         else:
             n_ok += 1
+    for a in STANDALONE["extreme"]:
+        if (a["result"], tuple(sorted(a["gates"].items()))) not in dmap:
+            P.error(f"STANDALONE lists {a['result']} {a['gates']}, which data/ does not have")
     return java, data, n_ok, ignored
+
+
+# ------------------------------------------------------------------------------- the crafting grid and compressor
+def java_grid():
+    """Grinder's GameRegistry.addShapedRecipe calls: (result id, count) -> recipe, gated by the early return."""
+    src = strip_comments(read("crafting", "Grinder.java"))
+    early = src.find("if (Config.craftingOnly) return;")
+    out = {}
+    for m in re.finditer(r"GameRegistry\s*\.addShapedRecipe\(", src):
+        body, _ = balanced(src, m.end() - 1)
+        args = [parse_arg(a, {}) for a in split_args(body)]
+        result = (args[0][1], args[0][2])
+        rows, i = [], 1
+        while args[i][0] == "str":
+            rows.append(args[i][1])
+            i += 1
+        key = {}
+        while i < len(args):
+            key[args[i][1]] = ingredient_of(args[i + 1])
+            i += 2
+        gates = {"craftingOnly": False} if 0 <= early < m.start() else {}
+        if result in out:
+            P.error(f"Java registers the grid recipe for {result} twice")
+        out[result] = {"kind": "shaped", "rows": rows, "key": key, "gates": gates}
+    return out
+
+
+def data_grid():
+    out = {}
+    for path in sorted(glob.glob(os.path.join(HERE, "data", ID, "recipe", "*.json"))):
+        with open(path, encoding="utf-8") as f:
+            r = json.load(f)
+        name = os.path.splitext(os.path.basename(path))[0]
+        result = (r["result"]["id"], r["result"].get("count", 1))
+        rec = {"name": name, "gates": data_gates(r)}
+        if r["type"] == "minecraft:crafting_shaped":
+            rec.update(kind="shaped", rows=r["pattern"], key={k: data_ingredient(v) for k, v in r["key"].items()})
+        elif r["type"] == "minecraft:crafting_shapeless":
+            rec.update(kind="shapeless", ings=[data_ingredient(x) for x in r["ingredients"]])
+        else:
+            P.error(f"recipe/{name}.json: unknown grid recipe type {r['type']}")
+            continue
+        if result in out:
+            P.error(f"recipe/{name}.json and recipe/{out[result]['name']}.json both make {result}")
+        out[result] = rec
+    return out
+
+
+def compare_grid():
+    java, data = java_grid(), data_grid()
+    n_ok = 0
+    for result in sorted(set(java) | set(data)):
+        j, d = java.get(result), data.get(result)
+        label = f"grid {result[0]} x{result[1]}"
+        if not d:
+            P.error(f"missing in data/: {label}")
+            continue
+        if not j:
+            a = STANDALONE["grid"].get(d["name"])
+            if a is None:
+                P.error(f"not in the Java: {label} (recipe/{d['name']}.json)")
+            elif (d["kind"], result[0], result[1], sorted(d.get("ings", [])), d["gates"]) != \
+                    (a[0], a[1], a[2], sorted(a[3]), a[4]):
+                P.error(f"{label} (recipe/{d['name']}.json) is not the STANDALONE recipe {a[:5]}")
+            else:
+                APPROVED.append(f"{label} (recipe/{d['name']}.json): new ({a[5]})")
+            continue
+        errs = []
+        if j["gates"] != d["gates"]:
+            errs.append(f"gates {j['gates']} != {d['gates']}")
+        if d["kind"] != "shaped" or cells(j) != cells(d):
+            errs.append(f"cells differ:\n      java {j['rows']} {j['key']}\n      data {d.get('rows')} {d.get('key')}")
+        if errs:
+            P.error(f"{label} (recipe/{d['name']}.json):\n    " + "\n    ".join(errs))
+        else:
+            n_ok += 1
+    for name in STANDALONE["grid"]:
+        if not any(d["name"] == name for d in data.values()):
+            P.error(f"STANDALONE lists the grid recipe {name}, which data/ does not have")
+    return len(java), len(data), n_ok
+
+
+def java_compressor():
+    """Grinder's CompressorManager.addRecipe / addOreRecipe: singularity id -> (count, ingredient, gates)."""
+    src = strip_comments(read("crafting", "Grinder.java"))
+    early = src.find("if (Config.craftingOnly) return;")
+    out = {}
+    for m in re.finditer(r"CompressorManager\s*\.(addRecipe|addOreRecipe)\(", src):
+        body, _ = balanced(src, m.end() - 1)
+        args = split_args(body)
+        result = parse_arg(args[0], {})[1]
+        cost = int(args[1])
+        ing = ingredient_of(parse_arg(args[2], {}))
+        gates = {"craftingOnly": False} if 0 <= early < m.start() else {}
+        gates.update({k: v for k, v in gates_of(src, m.start(), None).items() if not k.startswith("@")})
+        cond = re.search(r"if \(Config\.(\w+) && !OreDictionary", " ".join(enclosing(src, m.start())))
+        if cond:
+            gates[cond.group(1)] = True
+        out[result] = (cost, ing, gates)
+    return out
+
+
+def compressor_files(root):
+    out = {}
+    for path in sorted(glob.glob(os.path.join(root, "data", ID, "recipe", "compressor", "*.json"))):
+        with open(path, encoding="utf-8") as f:
+            r = json.load(f)
+        out[r["result"]["id"]] = (r["cost"], data_ingredient(r["ingredient"]), data_gates(r))
+    return out
+
+
+def compare_compressor():
+    java, data, pack = java_compressor(), compressor_files(HERE), compressor_files(GTNH_PACK)
+    approved = {f"{ID}:{s}_singularity": v for s, v in STANDALONE["compressor"].items()}
+    n_ok, changed = 0, []
+    for res in sorted(set(java) | set(data)):
+        j, d = java.get(res), data.get(res)
+        if not j or not d:
+            P.error(f"compressor {res}: {'missing in data/' if j else 'not in the Java'}")
+            continue
+        if j[1:] != d[1:]:
+            P.error(f"compressor {res}: ingredient or gates differ: java {j[1:]} data {d[1:]}")
+            continue
+        if res in approved:
+            fork, standalone = approved[res]
+            if j[0] != fork:
+                P.error(f"compressor {res}: STANDALONE gives the fork's count as {fork}; the Java has {j[0]}")
+            ok = j[0] == fork and d[0] == standalone and pack.get(res) == (fork, d[1], d[2])
+            if d[0] != standalone:
+                P.error(f"compressor {res}: data/ costs {d[0]}, STANDALONE says {standalone}")
+            if pack.get(res) != (fork, d[1], d[2]):
+                P.error(f"compressor {res}: extras/datapacks/gtnh-costs has {pack.get(res)}, not the fork's {fork}")
+            if ok:
+                changed.append(f"{res.split(':')[1].removesuffix('_singularity')} {fork} -> {d[0]}")
+        elif j[0] != d[0]:
+            P.error(f"compressor {res}: java costs {j[0]}, data/ {d[0]}")
+        else:
+            n_ok += 1
+    for res in set(approved) - set(data):
+        P.error(f"STANDALONE lists the compressor recipe {res}, which data/ does not have")
+    for res in set(pack) - set(approved):
+        P.error(f"extras/datapacks/gtnh-costs overrides {res}, which STANDALONE does not list")
+    if changed:
+        APPROVED.append(f"compressor counts, fork -> standalone: {', '.join(changed)} ({STANDALONE['compressor_why']}; "
+                        "extras/datapacks/gtnh-costs restores the fork's)")
+    return len(java), n_ok, len(changed)
 
 
 def main():
@@ -521,9 +720,19 @@ def main():
         print("compare_extreme: ref/Avaritia is missing (see LANE-BRIEF-COMMON.md); skipped.")
         return 0
     java, data, n_ok, ignored = compare()
+    n_extreme_approved = len(APPROVED)
     shaped = sum(r["kind"] == "shaped" for r in java)
-    print(f"compare_extreme: the Java registers {len(java)} extreme recipes ({shaped} shaped, {len(java) - shaped} shapeless, "
-          f"counting each config branch); data/ has {len(data)} files; {n_ok} match item by item.")
+    print(f"compare_extreme: GTNH Avaritia 1.100 (the fork, kept as history) registers {len(java)} extreme recipes "
+          f"({shaped} shaped, {len(java) - shaped} shapeless, counting each config branch); data/ has {len(data)} "
+          f"files; {n_ok} match the fork item by item, {n_extreme_approved} differ only as the standalone baseline approves.")
+    n_grid_java, n_grid_data, n_grid_ok = compare_grid()
+    print(f"  crafting grid: the fork registers {n_grid_java}, data/ has {n_grid_data}; {n_grid_ok} match the fork "
+          "(pattern and craftingOnly gate).")
+    n_comp, n_comp_ok, n_comp_changed = compare_compressor()
+    print(f"  compressor: the fork registers {n_comp}; {n_comp_ok} match it, {n_comp_changed} use the standalone counts.")
+    print(f"  standalone baseline ({STANDALONE_SOURCE}), approved differences from the fork:")
+    for a in APPROVED:
+        print("    approved:", a)
     print("  out of scope (other mods' compat, no Sunrise counterpart): " +
           ", ".join(f"{f} {n}" for f, n in ignored.items()))
     for n in P.notes:
