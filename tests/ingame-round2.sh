@@ -151,6 +151,8 @@ shutdown(){
   pkill -f -- "--control-socket $SOCK" 2>/dev/null
   wait "$GAME_PID" 2>/dev/null; GAME_PID=
 }
+# The game logs no mod names; the content it prepared for this launch lists the mods it turned on.
+enabled_mods(){ local d; d=$(sed -n 's/^Sunrise: content from [0-9]* mod(s) in //p' "$GAMELOG" | tail -1); cat "$d/sunrise-enabled-mods.json" 2>/dev/null; }
 CLIENT_PIDS=""; SERVER_PID=""
 stop_multiplayer(){
   local p
@@ -194,6 +196,8 @@ set_config; jei false
 launch
 cmd "forceload add -32 -32 96 96"; c tp 10 101 10 >/dev/null; w 60
 cmd "fill -10 99 -10 90 99 90 minecraft:stone"; cmd "fill -10 100 -10 90 110 90 minecraft:air"; w 10
+check "the launch's enabled mods list Avaritia (sunrise-enabled-mods.json)" "$(enabled_mods)" '"avaritia":"both"'
+nocheck "JEI is off by default (default_enabled = false; sunrise-enabled-mods.json)" "$(enabled_mods)" '"jei"'
 nocheck "no missing textures for avaritia: at load" "$(grep "missing texture for avaritia:" "$GAMELOG")" "avaritia:"
 
 echo "== Matter Cluster: names by total"
@@ -470,7 +474,25 @@ cmd "difficulty peaceful"; cmd "effect clear @s"; cmd "clear @s"
 
 echo "== Fractured Ores on"
 same "the World Breaker on Ancient Debris drops 5 Fractured Ores" "$(fractured_mine)" "avaritia:fractured_ore 5 "
-check "  carrying custom_data {ore: \"minecraft:ancient_debris\"}" "$(c inventory | python3 -c 'import json, sys; print([s.get("components") for s in json.load(sys.stdin)["hotbar"] if s.get("item") == "avaritia:fractured_ore"])')" 'ore:"minecraft:ancient_debris"'
+# The drop lands 1.9 blocks from the player, outside the pickup reach, so read it from the ground and the inventory
+# fractured_mine's all_items saved.
+check "  carrying custom_data {ore: \"minecraft:ancient_debris\"}" "$(python3 - "$GAME_DIR/r2-ground.json" "$GAME_DIR/r2-inv.json" <<'PY'
+import json, sys
+found = []
+def walk(x):
+    if isinstance(x, dict):
+        if x.get("item") == "avaritia:fractured_ore":
+            found.append(x.get("components"))
+        for v in x.values():
+            walk(v)
+    elif isinstance(x, list):
+        for v in x:
+            walk(v)
+for f in sys.argv[1:]:
+    walk(json.load(open(f)))
+print(str(found).replace("\\\\", ""))
+PY
+)" 'ore:"minecraft:ancient_debris"'
 cmd "clear @s"
 same "give: Fractured Ancient Debris" "$(txt 'give @s avaritia:fractured_ore[custom_data={ore:"minecraft:ancient_debris"}]' | sed -n 's/.*\[\(.*\)\].*/\1/p')" "Fractured Ancient Debris"
 same "give: Fractured Iron Ore" "$(txt 'give @s avaritia:fractured_ore[custom_data={ore:"minecraft:iron_ore"}]' | sed -n 's/.*\[\(.*\)\].*/\1/p')" "Fractured Iron Ore"
@@ -498,14 +520,14 @@ set_config; jei true
 launch
 cmd "forceload add -32 -32 96 96"; c tp 10 101 10 >/dev/null; w 60
 [ "$(c block 0 99 0 | grep -c stone)" = 1 ] || { cmd "fill -10 99 -10 90 99 90 minecraft:stone"; cmd "fill -10 100 -10 90 110 90 minecraft:air"; w 10; }
-check "the game log names JEI as loaded" "$(grep -i 'jei' "$GAMELOG" | head -5)" "jei"
+check "the launch turned JEI on (sunrise-enabled-mods.json of the prepared content)" "$(enabled_mods)" '"jei":"both"'
 cmd "gamemode creative"; cmd "clear @s"; c options-set chatVisibility 2 >/dev/null
 lookup(){ # ITEM KEY NAME: hover the item in hotbar slot 1 of the open inventory, press KEY (r or u), screenshot
   cmd "item replace entity @s hotbar.0 with $1"; w 3
   c open-inventory >/dev/null; w 10; hover_slot slot-0
   c key "$2" tap >/dev/null; w 20
   local title; title=$(c screen | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d.get("screen") or d.get("title") or d.get("kind") or "")')
-  shot "jei-$3"; echo "  screen after $2 on $1: $title"
+  shot "jei-$3"; same "$2 on $1 opens JEI's recipe screen" "$title" mod
   c close >/dev/null; w 5; c close >/dev/null; w 3
 }
 lookup avaritia:infinity_catalyst r catalyst-r
@@ -519,18 +541,18 @@ echo "== JEI click areas: the Dire Crafting Table's arrow (171-194 x 85-102) and
 click_area(){ # X Y Z IMAGE_W IMAGE_H AX AY NAME
   cmd "setblock $1 $2 $3 minecraft:air"
   open_at "$1" "$2" "$3"
-  read -r gw gh <<< "$(c ui | python3 -c 'import json, sys; print(*json.load(sys.stdin)["gui_size"])')"
+  read -r gw gh <<< "$(c ui | python3 -c 'import json, sys; print(*(int(v) for v in json.load(sys.stdin)["gui_size"]))')"
   c click-at "$(( (gw - $4) / 2 + $6 ))" "$(( (gh - $5) / 2 + $7 ))" >/dev/null; w 20
   shot "jei-$8"; echo "  screen after the click: $(c screen | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d.get("screen") or d.get("title") or "")')"
   c close >/dev/null; w 5; c close >/dev/null; w 3
 }
 cmd "setblock 30 100 30 avaritia:dire_crafting"; w 3
-open_at 30 100 30; read -r gw gh <<< "$(c ui | python3 -c 'import json, sys; print(*json.load(sys.stdin)["gui_size"])')"
+open_at 30 100 30; read -r gw gh <<< "$(c ui | python3 -c 'import json, sys; print(*(int(v) for v in json.load(sys.stdin)["gui_size"]))')"
 c click-at "$(( (gw - 238) / 2 + 182 ))" "$(( (gh - 256) / 2 + 93 ))" >/dev/null; w 20
 shot jei-dire-click; echo "  screen after the Dire table's arrow: $(c screen | head -c 300)"
 c close >/dev/null; w 5; c close >/dev/null; w 3
 cmd "setblock 34 100 30 avaritia:neutronium_compressor"; w 3
-open_at 34 100 30; read -r gw gh <<< "$(c ui | python3 -c 'import json, sys; print(*json.load(sys.stdin)["gui_size"])')"
+open_at 34 100 30; read -r gw gh <<< "$(c ui | python3 -c 'import json, sys; print(*(int(v) for v in json.load(sys.stdin)["gui_size"]))')"
 c click-at "$(( (gw - 176) / 2 + 90 ))" "$(( (gh - 166) / 2 + 42 ))" >/dev/null; w 20
 shot jei-compressor-click; echo "  screen after the compressor's arrow: $(c screen | head -c 300)"
 c close >/dev/null; w 5; c close >/dev/null; w 3
@@ -565,6 +587,9 @@ start_client(){ # SOCKET NAME
 phase4(){
 echo "== phase 4: a dedicated server (the dev app's sunrise-client --dedicated) with an op ($OP) and a non-op ($GUEST) client"
 APP=$SERVER_DIR/app
+jei false # the server runs without JEI; a client with it on is refused ("Your mods don't match this server's")
+# phase 3 played the world with JEI on; without it the game stops at a "missing mods: jei" prompt, so start afresh
+rm -rf "${GAME_DIR:?}/saves/${WORLD:?}"
 launch; shutdown # cargo sunrise-mod run makes target/sunrise-mod/run/app from this commit
 rm -rf "${SERVER_DIR:?}"; mkdir -p "$SERVER_DIR/config"
 cp -a target/sunrise-mod/run/app "$APP"
@@ -664,7 +689,9 @@ check "the guest flies (the chestplate's flight)" "$(c2 state | python3 -c 'impo
 guest_shot other-player-wings; flying_px=$(wing_pixels other-player-wings)
 c2 key space down >/dev/null; sleep 0.1; c2 key space up >/dev/null; sleep 0.1; c2 key space down >/dev/null; sleep 0.1; c2 key space up >/dev/null; w 40
 guest_shot other-player-landed; landed_px=$(wing_pixels other-player-landed)
-if [ "$flying_px" -gt 2000 ] && [ "$landed_px" -lt 1000 ]; then ok "another player's wings show while it flies ($flying_px wing pixels) and not after it lands ($landed_px)"
+# Both shots hold the same teal of the op's sword in hand and the guest's chestplate (about 2000 pixels at 1200 x 675),
+# so the wings are what the flying shot has over the landed one.
+if [ "$flying_px" -gt $((landed_px + 10000)) ] && [ "$landed_px" -lt 4000 ]; then ok "another player's wings show while it flies ($flying_px wing pixels) and not after it lands ($landed_px)"
 else no "another player's wings show only while it flies" "$flying_px wing pixels flying, $landed_px landed"; fi
 echo "== death messages over repeated kills of a player"
 for a in head chest legs feet; do cmd "item replace entity $GUEST armor.$a with minecraft:air"; done

@@ -171,7 +171,7 @@ for b in $BLOCKS; do
 done
 echo "  ($(echo "$BLOCKS" | wc -w) blocks)"
 
-echo "== the 36 items, given"
+echo "== the 37 items, given"
 n=0
 for f in assets/avaritia/items/*.json; do
   i=$(basename "$f" .json); [ -f "assets/avaritia/blockstates/$i.json" ] && continue
