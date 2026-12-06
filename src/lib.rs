@@ -251,6 +251,7 @@ impl Hooks for Mod {
 
     fn register_render_state_modifiers(&self, _cx: &RegistrationContext, event: &mut RegisterRenderStateModifiersEvent<'_>) {
         render::armor::register_state_modifiers(event);
+        self.universium.register_state_modifiers(event);
     }
 
     fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
