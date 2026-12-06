@@ -56,6 +56,7 @@ struct Mod {
     portal: Mutex<Option<ParticleOptions>>,
     universium: render::universium::UniversiumState,
     fast_boots: AtomicBool,
+    punch_hits: Mutex<heaven::PunchHits>,
 }
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
@@ -265,6 +266,7 @@ impl Hooks for Mod {
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = host {
             gear::tools::level_tick(h, event.level);
+            self.punch_hits.lock().unwrap().flush(h, event.level);
         }
     }
 
@@ -333,8 +335,14 @@ impl Hooks for Mod {
             if let Some(portal) = portal {
                 gaping_void::impact(host, event, &portal);
             }
+        } else if !event.cancelled {
+            self.punch_hits.lock().unwrap().impact(host, event);
         }
         Flow::Continue
+    }
+
+    fn living_damage_post(&self, host: &mut dyn HitHost, event: &mut LivingDamagePostEvent<'_>) {
+        self.punch_hits.lock().unwrap().damage_post(host, event);
     }
 
     fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
