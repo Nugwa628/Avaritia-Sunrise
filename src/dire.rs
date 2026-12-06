@@ -214,6 +214,15 @@ thread_local! {
     static CRAFTED_BY_QUICK_MOVE: Cell<Option<u128>> = const { Cell::new(None) };
 }
 
+/// AchievementTrigger.java moves the catalyst achievement on a completed craft.
+pub(crate) fn award_catalyst(host: &mut dyn ServerHost, player: PlayerRef, stack: &ItemStack) {
+    let item = Identifier::parse("avaritia:infinity_catalyst").expect("valid catalyst identifier");
+    if host.item_key(&item) == Some(stack.item()) {
+        let advancement = Identifier::parse("avaritia:catalyst").expect("valid advancement identifier");
+        let _ = player.award_advancement(host, &advancement, Some("has"));
+    }
+}
+
 /// `SlotCrafting.onPickupFromSlot` (with `InventoryDireCrafting.decrStackSize`): each craft taken uses one of every
 /// grid stack, and their containers go to the player (see [`crafting::use_grid`]).
 pub(crate) fn result_taken(event: &mut MenuSlotTakeEvent<'_>) {
@@ -224,6 +233,7 @@ pub(crate) fn result_taken(event: &mut MenuSlotTakeEvent<'_>) {
         return;
     }
     let uuid = event.player;
+    let taken = event.taken;
     let _ = event.subject.transaction(|scope, _| -> Result<(), ()> {
         let before = read_grid(scope).ok_or(())?;
         let host = scope.host();
@@ -237,7 +247,9 @@ pub(crate) fn result_taken(event: &mut MenuSlotTakeEvent<'_>) {
         };
         write_inventory(host, player, &inventory, &after)?;
         drop_all(host, player, drops);
-        write_grid(scope, &before, &grid)
+        write_grid(scope, &before, &grid)?;
+        award_catalyst(scope.host(), player, taken);
+        Ok(())
     });
 }
 
@@ -287,6 +299,7 @@ pub(crate) fn quick_move(event: &mut MenuQuickMoveEvent<'_>) -> Flow {
         write_inventory(host, player, &inventory, &after)?;
         drop_all(host, player, done.drops);
         write_grid(scope, &grid_before, &grid)?;
+        award_catalyst(scope.host(), player, &stack);
         // The result slot empties; the grid's change sets the next result (`menu_slot_changed`).
         Ok(Some(None))
     });

@@ -359,7 +359,7 @@ for a in collector catalyst infinity; do
   cmd "clear @s"
 done
 cmd "advancement revoke @s only avaritia:catalyst"; w 3; cmd "give @s avaritia:infinity_catalyst"; w 5
-same "a given catalyst grants it too (26.3's inventory_changed; Java's ItemCraftedEvent wanted a craft)" "$(adv catalyst)" 1
+same "a given catalyst does not grant the craft advancement" "$(adv catalyst)" 0
 dire_try "boringFood = false: the plain Ultimate Stew makes nothing" - ultimate_stew_boring
 dire_try "boringFood = false: the Mincer's stew does" avaritia:ultimate_stew ultimate_stew
 c close >/dev/null; w 3; cmd "clear @s"

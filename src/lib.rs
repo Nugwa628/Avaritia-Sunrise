@@ -191,6 +191,12 @@ impl Hooks for Mod {
         panel_sync::disconnect();
     }
 
+    fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
+        if let Some(player) = host.player(event.player) {
+            dire::award_catalyst(host, player, event.stack);
+        }
+    }
+
     fn item_picked_up(&self, host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {
         cluster::on_pickup(host, event);
     }

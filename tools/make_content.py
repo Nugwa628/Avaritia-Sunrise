@@ -421,7 +421,7 @@ COMPRESSOR = [
     ("enderium", 608, "#c:storage_blocks/enderium", "enderium"),
 ]
 
-# Achievements (the ones about Avaritia's own content); 26.3 grants them when the item is obtained.
+# Achievements about Avaritia content. The catalyst is awarded by the crafting paths.
 ADVANCEMENTS = [
     # (name, icon item, parent, trigger items)
     ("crystal_matrix", a("crystal_matrix_ingot"), None, [a("crystal_matrix_ingot")]),
@@ -930,6 +930,9 @@ def write_all(w):
         adv = {"display": {"icon": {"id": icon}, "title": {"translate": f"advancements.{ID}.{name}.title"},
                            "description": {"translate": f"advancements.{ID}.{name}.description"}},
                "criteria": {"has": {"trigger": "minecraft:inventory_changed", "conditions": crit}}}
+        if name == "catalyst":
+            # Keep the criterion ID so worlds with the earlier advancement retain progress.
+            adv["criteria"] = {"has": {"trigger": "minecraft:impossible"}}
         if parent:
             adv["parent"] = f"{ID}:{parent}"
         else:
