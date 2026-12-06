@@ -333,7 +333,7 @@ mod tests {
     #[test]
     fn compressor_costs_follow_the_balance_options() {
         let c = Config::default();
-        assert_eq!(c.compressor_cost(7296), 7296);
+        assert_eq!(c.compressor_cost(400), 400);
         let c = parse("costModifier = 4\ncostMultiplier = 1\n");
         assert_eq!((c.cost_modifier, c.cost_multiplier), (4, 1));
         assert_eq!(c.compressor_cost(608), (608 + 4) * 2);
@@ -341,6 +341,40 @@ mod tests {
         let c = parse("costModifier = -50\ncostMultiplier = -1\n");
         assert_eq!(c.compressor_cost(608), 1);
         let c = parse("costMultiplier = -5\n");
-        assert_eq!(c.compressor_cost(1215), 1);
+        assert_eq!(c.compressor_cost(200), 1);
+        assert_eq!(c.compressor_cost(0), 1);
+        // Huge settings saturate instead of overflowing.
+        let c = parse("costModifier = 2147483647\ncostMultiplier = 2147483647\n");
+        assert_eq!(c.compressor_cost(400), i32::MAX);
+    }
+
+    /// The shipped recipe counts are standalone Avaritia's (Grinder.java at SpitefulFox bed50cc, L227-231 and
+    /// L295-313), and the scales `config/avaritia.toml` documents give what it says.
+    #[test]
+    fn shipped_compressor_counts_are_standalone_avaritias_and_the_documented_scales_hold() {
+        let shipped = [
+            ("iron", include_str!("../data/avaritia/recipe/compressor/iron_singularity.json"), 400),
+            ("gold", include_str!("../data/avaritia/recipe/compressor/gold_singularity.json"), 200),
+            ("lapis", include_str!("../data/avaritia/recipe/compressor/lapis_singularity.json"), 400),
+            ("redstone", include_str!("../data/avaritia/recipe/compressor/redstone_singularity.json"), 500),
+            ("quartz", include_str!("../data/avaritia/recipe/compressor/quartz_singularity.json"), 300),
+            ("copper", include_str!("../data/avaritia/recipe/compressor/copper_singularity.json"), 400),
+            ("tin", include_str!("../data/avaritia/recipe/compressor/tin_singularity.json"), 400),
+            ("lead", include_str!("../data/avaritia/recipe/compressor/lead_singularity.json"), 300),
+            ("silver", include_str!("../data/avaritia/recipe/compressor/silver_singularity.json"), 300),
+            ("nickel", include_str!("../data/avaritia/recipe/compressor/nickel_singularity.json"), 400),
+            ("enderium", include_str!("../data/avaritia/recipe/compressor/enderium_singularity.json"), 608),
+        ];
+        for (name, json, count) in shipped {
+            let v: mod_api::serde_json::Value = mod_api::serde_json::from_str(json).unwrap();
+            assert_eq!(v["cost"].as_i64(), Some(count), "{name}");
+            assert!(DEFAULT.contains(&format!("{name} {count}")), "config/avaritia.toml documents {name} {count}");
+        }
+        // The default file's examples.
+        assert_eq!(Config::default().compressor_cost(400), 400);
+        assert_eq!(parse("[balance]\ncostMultiplier = 2\n").compressor_cost(400), 1200);
+        let grind = parse("[balance]\ncostMultiplier = 17\n");
+        assert_eq!((grind.compressor_cost(400), grind.compressor_cost(500)), (7200, 9000));
+        assert_eq!(parse("[balance]\ncostMultiplier = -1\n").compressor_cost(500), 1);
     }
 }

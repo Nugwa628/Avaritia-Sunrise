@@ -36,6 +36,9 @@
       "ingredient": "avaritia:endest_pearl"
     },
     {
+      "ingredient": "avaritia:record_fragment"
+    },
+    {
       "ingredient": "avaritia:copper_singularity",
       "only_if_tag_has_members": "c:storage_blocks/copper"
     },

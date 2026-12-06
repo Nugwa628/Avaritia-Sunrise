@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    }
+  ],
+  "type": "avaritia:compressor",
+  "ingredient": "minecraft:lapis_block",
+  "cost": 1215,
+  "result": {
+    "id": "avaritia:lapis_singularity"
+  }
+}

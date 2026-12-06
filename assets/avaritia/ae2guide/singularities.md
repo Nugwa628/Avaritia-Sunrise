@@ -23,7 +23,7 @@ item_ids:
 
 Iron, Golden, Lapis, Redstone, Nether Quartz, Copper, Tin, Leaden, Silver, Nickel, Enderium and Clay.
 A singularity is a compressed block of one material, made by the [Neutronium Compressor](compressor.md) from
-thousands of that material's blocks. Each is drawn in two tints; the Clay Singularity's tooltip is in rainbow text.
+hundreds of that material's blocks. Each is drawn in two tints; the Clay Singularity's tooltip is in rainbow text.
 
 <Row>
   <ItemImage id="iron_singularity" scale="2" />

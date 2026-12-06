@@ -177,10 +177,11 @@ echo "== Neutronium Compressor: the 11 recipe counts (Progress set to cost - 2, 
 # Each count is read off the machine: one block short of the cost leaves the output empty, the last one makes the
 # singularity. The data pack's members stand for the tags vanilla leaves empty.
 X=0
-for p in "iron minecraft:iron_block 7296" "gold minecraft:gold_block 1215" "lapis minecraft:lapis_block 1215" \
-         "redstone minecraft:redstone_block 7296" "quartz minecraft:quartz_block 1215" "copper minecraft:copper_block 3648" \
-         "tin minecraft:coal_block 3648" "lead minecraft:dried_kelp_block 3648" "silver minecraft:bone_block 7296" \
-         "nickel minecraft:hay_block 3648" "enderium minecraft:slime_block 608"; do
+# Standalone Avaritia's counts (Enderium the GTNH fork's 608); extras/datapacks/gtnh-costs has the fork's others.
+for p in "iron minecraft:iron_block 400" "gold minecraft:gold_block 200" "lapis minecraft:lapis_block 400" \
+         "redstone minecraft:redstone_block 500" "quartz minecraft:quartz_block 300" "copper minecraft:copper_block 400" \
+         "tin minecraft:coal_block 400" "lead minecraft:dried_kelp_block 300" "silver minecraft:bone_block 300" \
+         "nickel minecraft:hay_block 400" "enderium minecraft:slime_block 608"; do
   read -r m blk cost <<< "$p"
   B="$X 100 20"
   cmd "setblock $B minecraft:air"; cmd "setblock $B avaritia:neutronium_compressor"; w 2

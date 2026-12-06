@@ -8,7 +8,7 @@
   ],
   "type": "avaritia:compressor",
   "ingredient": "minecraft:lapis_block",
-  "cost": 1215,
+  "cost": 400,
   "result": {
     "id": "avaritia:lapis_singularity"
   }

@@ -799,7 +799,7 @@ check "both players are on the server" "$(grep -c -e "$OP joined the game" -e "$
 for k in "time set day" "gamerule advance_time false" "weather clear" "gamerule spawn_mobs false" "gamerule pvp true" "forceload add -48 -48 64 64"; do con "$k"; done
 con "gamemode creative $OP"; con "gamemode creative $GUEST"; c options-set chatVisibility 2 >/dev/null; c2 options-set chatVisibility 2 >/dev/null
 
-echo "== Recipe panel values from the server (iron: 7296 by default; server (7296 + 0) x 2 = 14592; $GUEST's own (7296 + 4) x 1 = 7300)"
+echo "== Recipe panel values from the server (iron: 400 by default; server (400 + 0) x 2 = 800; $GUEST's own (400 + 4) x 1 = 404)"
 # Pass criteria (lane/differs): on the server both clients' compressor cards show the server's cost, the same pixels
 # (cut-out count compared), and the catalyst card has no Copper Singularity (judged in the screenshots); after a
 # reconnect the same; back in a local world each shows its own config again, different from each other.
@@ -807,13 +807,13 @@ lookup_on c avaritia:iron_singularity r a-server-iron; lookup_on c2 avaritia:iro
 lookup_on c avaritia:infinity_catalyst r a-server-catalyst; lookup_on c2 avaritia:infinity_catalyst r b-server-catalyst
 sa=$(cost_crop a-server-iron); sb=$(cost_crop b-server-iron)
 same "on the server both clients' compressor cards show the same cost (cut-out count px differing: scale $sa / $sb)" "$(crop_diff a-server-iron b-server-iron)" 0
-echo "== The compressor's actual cost on the server (the panel's 14592): Progress 14590, then one block at a time"
+echo "== The compressor's actual cost on the server (the panel's 800): Progress 798, then one block at a time"
 con "setblock 30 -60 30 avaritia:neutronium_compressor"; con "item replace block 30 -60 30 container.0 with minecraft:iron_block 1"
-con "data merge block 30 -60 30 {Progress:14590}"; con "item replace block 30 -60 30 container.0 with minecraft:iron_block 1"; sleep 1
+con "data merge block 30 -60 30 {Progress:798}"; con "item replace block 30 -60 30 container.0 with minecraft:iron_block 1"; sleep 1
 k1=$(con_reply "data get block 30 -60 30"); con "item replace block 30 -60 30 container.0 with minecraft:iron_block 1"; sleep 1; k2=$(con_reply "data get block 30 -60 30")
-if echo "$k1" | grep -q "Progress: 14591" && ! echo "$k1" | grep -q "Slot: 1b" && echo "$k2" | grep -q 'Slot: 1b, id: "avaritia:iron_singularity"'; then
-  ok "the server's compressor makes an Iron Singularity at 14592 blocks, not at 14591"
-else no "the server's compressor costs 14592" "at 14591: $(echo "$k1" | grep -o 'Progress: [0-9]*\|iron_singularity' | xargs) | at 14592: $(echo "$k2" | grep -o 'Progress: [0-9]*\|iron_singularity' | xargs)"; fi
+if echo "$k1" | grep -q "Progress: 799" && ! echo "$k1" | grep -q "Slot: 1b" && echo "$k2" | grep -q 'Slot: 1b, id: "avaritia:iron_singularity"'; then
+  ok "the server's compressor makes an Iron Singularity at 800 blocks, not at 799"
+else no "the server's compressor costs 800" "at 799: $(echo "$k1" | grep -o 'Progress: [0-9]*\|iron_singularity' | xargs) | at 800: $(echo "$k2" | grep -o 'Progress: [0-9]*\|iron_singularity' | xargs)"; fi
 echo "-- $GUEST reconnects"
 c2 disconnect >/dev/null; sleep 3; c2 connect "127.0.0.1:$PORT" >/dev/null; c2 --timeout 240 wait-ready >/dev/null; c2 wait 40 >/dev/null
 lookup_on c2 avaritia:iron_singularity r b-reconnect-iron; cost_crop b-reconnect-iron >/dev/null
@@ -873,7 +873,7 @@ oa=$(orange a-server-catalyst); ob=$(orange b-server-catalyst); ol=$(orange a-lo
 cond "the catalyst card: no Copper Singularity on the server (copper = false there) for either client, one in $OP's local world (coloured px in its second row: $oa / $ob server, $ol local)" "$oa < 20 and $ob < 20 and $ol >= 60"
 da=$(crop_diff a-local-iron a-server-iron); db=$(crop_diff b-local-iron a-server-iron); dab=$(crop_diff a-local-iron b-local-iron)
 cond "in local worlds the cards differ from the server's and from each other (px: A-local vs server $da, B-local vs server $db, A vs B $dab)" "$da > 20 and $db > 20 and $dab > 20"
-echo "  (read by eye: a-server-iron / b-server-iron / b-reconnect-iron show 14592, a-local-iron 7296, b-local-iron 7300;"
+echo "  (read by eye: a-server-iron / b-server-iron / b-reconnect-iron show 800, a-local-iron 400, b-local-iron 404;"
 echo "   a/b-server-catalyst no Copper Singularity, a-local-catalyst with it)"
 for cl in c c2; do "$cl" options-set chatVisibility 0 >/dev/null; done
 stop_multiplayer

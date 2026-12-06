@@ -72,8 +72,13 @@ From there:
 - the [Infinity Catalyst](infinity_catalyst.md) takes the Ultimate Stew, Cosmic Meatballs, the Endest Pearl and
   singularities, and the Infinity Ingot (made from catalysts) is what the Infinity tools and armour are made of.
 
-Two items have no use: the **Record Fragment** and **Star Fuel** exist, but nothing in the port makes them or burns
-Star Fuel (the original had no recipe or fuel value for either).
+A **Record Fragment** comes from smashing a music disc: any disc (the `avaritia:music_discs` tag, every vanilla disc;
+a data pack can add others) in a crafting table makes eight. The Infinity Catalyst takes one.
+
+<Recipe id="record_fragment" />
+
+**Star Fuel** exists for packs, but nothing in the port makes or burns it (standalone Avaritia had its recipe
+commented out). The Neutronium Gear above is optional content too: no standard recipe needs it.
 
 The Dire Crafting Table, the Crystal Matrix, the Neutronium and Infinity Blocks and the three machines need a pickaxe
 of harvest level 3 (diamond or better) to drop themselves; an iron pickaxe breaks them and drops nothing. The two

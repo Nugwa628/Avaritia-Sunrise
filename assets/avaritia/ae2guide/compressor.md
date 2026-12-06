@@ -31,16 +31,16 @@ The cost is the number of *blocks* the input must receive.
 
 | Singularity | Blocks | Input | Material option |
 |---|---|---|---|
-| <ItemLink id="iron_singularity" /> | 7296 | <ItemLink id="minecraft:iron_block" /> |  |
-| <ItemLink id="gold_singularity" /> | 1215 | <ItemLink id="minecraft:gold_block" /> |  |
-| <ItemLink id="lapis_singularity" /> | 1215 | <ItemLink id="minecraft:lapis_block" /> |  |
-| <ItemLink id="redstone_singularity" /> | 7296 | <ItemLink id="minecraft:redstone_block" /> |  |
-| <ItemLink id="quartz_singularity" /> | 1215 | <ItemLink id="minecraft:quartz_block" /> |  |
-| <ItemLink id="copper_singularity" /> | 3648 | `#c:storage_blocks/copper` (any item of the tag) | `copper` |
-| <ItemLink id="tin_singularity" /> | 3648 | `#c:storage_blocks/tin` (any item of the tag) | `tin` |
-| <ItemLink id="lead_singularity" /> | 3648 | `#c:storage_blocks/lead` (any item of the tag) | `lead` |
-| <ItemLink id="silver_singularity" /> | 7296 | `#c:storage_blocks/silver` (any item of the tag) | `silver` |
-| <ItemLink id="nickel_singularity" /> | 3648 | `#c:storage_blocks/nickel` (any item of the tag) | `nickel` |
+| <ItemLink id="iron_singularity" /> | 400 | <ItemLink id="minecraft:iron_block" /> |  |
+| <ItemLink id="gold_singularity" /> | 200 | <ItemLink id="minecraft:gold_block" /> |  |
+| <ItemLink id="lapis_singularity" /> | 400 | <ItemLink id="minecraft:lapis_block" /> |  |
+| <ItemLink id="redstone_singularity" /> | 500 | <ItemLink id="minecraft:redstone_block" /> |  |
+| <ItemLink id="quartz_singularity" /> | 300 | <ItemLink id="minecraft:quartz_block" /> |  |
+| <ItemLink id="copper_singularity" /> | 400 | `#c:storage_blocks/copper` (any item of the tag) | `copper` |
+| <ItemLink id="tin_singularity" /> | 400 | `#c:storage_blocks/tin` (any item of the tag) | `tin` |
+| <ItemLink id="lead_singularity" /> | 300 | `#c:storage_blocks/lead` (any item of the tag) | `lead` |
+| <ItemLink id="silver_singularity" /> | 300 | `#c:storage_blocks/silver` (any item of the tag) | `silver` |
+| <ItemLink id="nickel_singularity" /> | 400 | `#c:storage_blocks/nickel` (any item of the tag) | `nickel` |
 | <ItemLink id="enderium_singularity" /> | 608 | `#c:storage_blocks/enderium` (any item of the tag) | `enderium` |
 
 The Clay Singularity has no recipe, as in the original (see [the singularities](singularities.md)).
@@ -48,7 +48,11 @@ The Clay Singularity has no recipe, as in the original (see [the singularities](
 **Cost balance.** The original's Gregorizer set the cost multiplier to 0 outside GT:NH, which made every recipe cost
 nothing and a singularity every tick. The port keeps the multiplier at 1 and floors a cost at 1: the cost is
 `(cost + max(costModifier, 0)) * max(1 + costMultiplier, 0)`, at least 1, with `costModifier` and `costMultiplier`
-under `[balance]` in the options. The default (0 and 0) is the cost in the table.
+under `[balance]` in the options. The default (0 and 0) is the cost in the table, standalone Avaritia's own counts.
+`costMultiplier = 2` triples every cost (iron 1200); `costMultiplier = 17` multiplies by 18, which puts iron (7200)
+and redstone (9000) near the GT:NH fork's counts. For the fork's exact counts, the mod's repository has an optional
+data pack, `extras/datapacks/gtnh-costs` (GT:NH: iron and redstone 7296, gold, lapis and quartz 1215, copper, tin,
+lead and nickel 3648, silver 7296).
 
 <RecipeFor id="iron_singularity" />
 

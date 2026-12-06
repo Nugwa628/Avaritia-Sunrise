@@ -143,7 +143,7 @@ p3=$(say "data get block $N Progress" | python3 -c 'import json, sys; print(json
 if [ "$p3" -lt 7111 ] && [ "$p3" -lt 400 ]; then ok "the count restarted after the pile (Progress $p3)"; else no "the count restarted after the pile" "Progress $p3"; fi
 nocheck "the collector holds no Items" "$(txt "data get block $N")" "Items:"
 
-echo "== Neutronium Compressor (default cost 7296 for iron; the count is saved; another material waits)"
+echo "== Neutronium Compressor (default cost 400 for iron; the count is saved; another material waits)"
 K="3 100 0"
 cmd "setblock $K avaritia:neutronium_compressor"; w 2
 cmd "item replace block $K container.0 with minecraft:iron_block 64"; w 10

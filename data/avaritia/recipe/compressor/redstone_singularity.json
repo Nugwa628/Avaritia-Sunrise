@@ -8,7 +8,7 @@
   ],
   "type": "avaritia:compressor",
   "ingredient": "minecraft:redstone_block",
-  "cost": 7296,
+  "cost": 500,
   "result": {
     "id": "avaritia:redstone_singularity"
   }

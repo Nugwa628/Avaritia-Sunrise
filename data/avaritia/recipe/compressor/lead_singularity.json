@@ -13,7 +13,7 @@
   ],
   "type": "avaritia:compressor",
   "ingredient": "#c:storage_blocks/lead",
-  "cost": 3648,
+  "cost": 300,
   "result": {
     "id": "avaritia:lead_singularity"
   }

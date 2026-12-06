@@ -8,7 +8,7 @@
   ],
   "type": "avaritia:compressor",
   "ingredient": "minecraft:iron_block",
-  "cost": 7296,
+  "cost": 400,
   "result": {
     "id": "avaritia:iron_singularity"
   }

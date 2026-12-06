@@ -223,6 +223,44 @@ for the materials it found. Steel, dark steel and compressed iron have empty tag
 original's GregTech mode) wait for a GregTech port. GTNH's own extreme recipes, which NewHorizonsCoreMod adds, are not
 Avaritia's and are not included.
 
+## Standalone defaults
+
+This is a standalone Avaritia, not a GT: New Horizons pack build. Where the GTNH fork changed the original for its
+pack, the owner chose standalone Avaritia's behaviour (SpitefulFox Avaritia 1.13); see
+[docs/standalone-audit.md](docs/standalone-audit.md).
+
+- **Compressor costs** are standalone Avaritia's counts, in blocks: iron 400, gold 200, lapis 400, redstone 500,
+  quartz 300, copper 400, tin 400, lead 300, silver 300, nickel 400 (Enderium keeps 608). `[balance]` in
+  `config/avaritia.toml` scales them: the cost is `(count + costModifier) * (1 + costMultiplier)`, at least 1, so
+  `costMultiplier = 2` triples every cost and `17` puts iron (7200) and redstone (9000) near the GTNH grind.
+  GTNH's exact counts (iron and redstone 7296, gold, lapis and quartz 1215, copper, tin, lead and nickel 3648, silver
+  7296) ship as an optional world data pack, [`extras/datapacks/gtnh-costs`](extras/datapacks/gtnh-costs/README.md).
+- **Record Fragment**: any music disc (the `avaritia:music_discs` item tag, every vanilla disc; data packs can add
+  more) in a crafting table makes eight, and the Infinity Catalyst takes one, as in standalone Avaritia.
+- **Table-only mode** (`craftingOnly = true`) loads only the recipes the original kept before its early return: the
+  Diamond Lattice, the Crystal Matrix Ingot, the compressed crafting tables and the Dire Crafting Table. A survival
+  player can still make the Dire table; everything else (extreme, compressor, food and Record Fragment recipes) is for
+  the pack to add.
+- **Matter Cluster** capacity stays at the fork's 16384.
+- **Optional content kept for packs**, not needed by the standard progression: the Neutronium Gear (four Neutronium
+  Ingots around a stick), the Star Fuel item (no recipe or fuel value, as the original's was commented out) and the
+  Clay Singularity item (no compressor recipe; the original needed Botania or Mekanism for one).
+- **Material switches** (`[materials]`, all on): `copper`, `tin`, `silver`, `lead`, `nickel` and `enderium` switch a
+  singularity's compressor recipe and its catalyst entry, and each also needs a member in
+  `c:storage_blocks/<material>`; `steel` switches the catalyst's steel block (`c:storage_blocks/steel`). The
+  `[compatibility]` switches add a Tartarite ingot (`c:ingots/tartarite`, `metallurgy`), a compressed iron block
+  (`c:storage_blocks/compressed_iron`, `numanuma`) and a dark steel block (`c:storage_blocks/dark_steel`, `darksteel`).
+  Any mod or data pack can fill these tags.
+- **Griefing options**: `bedrockBreaker` (the World Breaker breaks bedrock), `endestGriefing` (the Gaping Void breaks
+  blocks) and `endestTileGriefing` (it also breaks block entities such as chests) are all on by default, as in the
+  original. Turn `endestTileGriefing` off to keep containers safe. Spawn protection and break vetoes apply either way.
+- **Fractured Ores** are off by default (`fractured = false`). On, the World Breaker turns the drops of self-dropping
+  `#c:ores` blocks into Fractured Ores. The original offered it for worlds without RotaryCraft; here it needs no
+  other mod.
+- **Skullfire Sword** wither skull drops match exact entity ids (`skeletonTypes`, the skeleton and the wither
+  skeleton by default). The original matched the 1.7.10 skeleton class, which both shared; add other ids (a stray, a
+  modded skeleton) to include them.
+
 ## Differences
 
 Differences from the original are listed in [PARITY.md](PARITY.md), changes in the [changelog](CHANGELOG.md), and old
@@ -248,7 +286,7 @@ by default (`fractured = false`).
 
 ```sh
 cargo sunrise-mod build
-cargo test    # 144 unit tests
+cargo test    # 153 unit tests
 python3 tools/make_content.py --check
 python3 tools/make_cosmic.py --check
 python3 tools/make_guide.py --check

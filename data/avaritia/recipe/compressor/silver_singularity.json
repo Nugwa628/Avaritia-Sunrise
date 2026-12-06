@@ -13,7 +13,7 @@
   ],
   "type": "avaritia:compressor",
   "ingredient": "#c:storage_blocks/silver",
-  "cost": 7296,
+  "cost": 300,
   "result": {
     "id": "avaritia:silver_singularity"
   }
