@@ -41,6 +41,7 @@ mod opener;
 mod panel;
 mod panel_sync;
 mod protection;
+mod scatter;
 mod render;
 mod screen;
 mod text;
@@ -434,8 +435,8 @@ impl BlockEntityPart for DireTable {
         Some(Compound::new())
     }
 
-    fn pre_remove_side_effects(&self, _level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
-        dire::before_removal(event);
+    fn pre_remove_side_effects(&self, level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        dire::before_removal(level, event);
     }
 
     fn menu_quick_move(&self, event: &mut MenuQuickMoveEvent<'_>) -> Flow {
@@ -532,6 +533,10 @@ impl BlockEntityPart for Collector {
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         collector::tick(event);
     }
+
+    fn pre_remove_side_effects(&self, level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        collector::before_removal(level, event);
+    }
 }
 
 #[mod_api::sunrise_part]
@@ -545,6 +550,10 @@ impl BlockEntityPart for Compressor {
 
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         compressor::tick(event);
+    }
+
+    fn pre_remove_side_effects(&self, level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+        compressor::before_removal(level, event);
     }
 
     fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {

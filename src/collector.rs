@@ -5,7 +5,7 @@
 //! - Every 7111 ticks a Neutron Pile (`resource` meta 2) appears in it, or one more if it holds fewer than 64; the
 //!   count restarts either way. The count is saved as `Progress`, as in Java.
 //! - The menu (`avaritia:neutron_collector`) shows the slot at (80, 35); the Java screen has no progress bar.
-//! - Breaking it drops the slot (the block entity's container drops it).
+//! - Breaking it scatters the slot as `breakBlock` does (`scatter.rs`: entities of 10-30, Java's motion).
 
 use mod_api::*;
 
@@ -76,6 +76,12 @@ pub(crate) fn tick(event: &mut BlockEntityTickEvent<'_>) {
         // `markDirty`. The count itself is saved with the chunk's next save of the entity.
         let _ = handle.set_changed(event.subject.host());
     }
+}
+
+/// `BlockNeutronCollector.breakBlock`.
+pub(crate) fn before_removal(level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+    let stack = event.entity.copy_item_slot(0);
+    crate::scatter::scatter(level, event.effects, event.pos, [stack]);
 }
 
 #[cfg(test)]

@@ -442,6 +442,12 @@ impl Table {
     }
 }
 
+/// `BlockCompressor.breakBlock`: slots 0 and 1 scatter (the container's two slots).
+pub(crate) fn before_removal(level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+    let stacks = [0, 1].map(|slot| event.entity.copy_item_slot(slot));
+    crate::scatter::scatter(level, event.effects, event.pos, stacks);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

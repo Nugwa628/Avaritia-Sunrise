@@ -323,12 +323,10 @@ pub(crate) fn open(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<
     Some(InteractionResult::SuccessServer)
 }
 
-/// `breakBlock`: the grid scatters, the result does not.
-pub(crate) fn before_removal(event: &mut PreRemoveSideEffectsEvent<'_>) {
-    event.effects.set_keep_contents(true);
-    for slot in 1..SLOTS as u32 {
-        let _ = event.effects.drop_slot(event.entity.copy_item_slot(slot));
-    }
+/// `breakBlock`: the grid scatters (slots 1 to 81, in Java's 10-30 pieces), the result does not.
+pub(crate) fn before_removal(level: &mut dyn LevelRandomHost, event: &mut PreRemoveSideEffectsEvent<'_>) {
+    let stacks: Vec<_> = (1..SLOTS as u32).map(|slot| event.entity.copy_item_slot(slot)).collect();
+    crate::scatter::scatter(level, event.effects, event.pos, stacks);
 }
 
 #[cfg(test)]
