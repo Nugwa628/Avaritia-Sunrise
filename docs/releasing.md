@@ -18,10 +18,10 @@ pull request. Each step below that does is marked **[Fitz]**.
 
 ## Still to do before a release
 
-1. **Screenshots (needed).** `page.toml` has six commented-out `[[screenshots]]` entries with proposed file names under
-   `page/`. A game lane takes them with `--offscreen` (PNG, at most 5 MiB each, not named `page/icon.png`); uncomment each
-   entry whose file exists. The registry needs at least one. `cargo sunrise-mod check` prints the only remaining note:
-   "add at least one [[screenshots]] entry".
+1. **Screenshots: done** (`lane/page-shots`). Eight PNGs under `page/` (1600x900, taken offscreen at 6d66789 on Dev
+   814d486, losslessly compressed, 119-1107 KB each), listed with captions in `page.toml`; `avaritia.page.tar` is 3.4 MiB.
+   `cargo sunrise-mod check` no longer prints a "needed before release" note. How they were taken:
+   `tests/results/PARITY-evidence-page-shots.md`.
 2. **The version.** The manifest says `1.100.0-alpha.3`, but alpha-4 is in progress. `cargo sunrise-mod release <version>`
    rewrites `sunrise-mod.toml` (and the Cargo version) itself and tags `v<version>`, so decide the number first
    (e.g. `1.100.0-alpha.4`; a pre-release SemVer is accepted). The tag must not already exist.
@@ -93,4 +93,4 @@ MOD-POLICY.md asks that a project contain no Minecraft game files or assets and 
   expects; they are excluded from the `.smod`.
 - Licences: MIT (Avaritia, this port), LGPL-3.0-only (the universium shader ported from GTNHLib); per-file table in `NOTICE`.
 
-Left before release: the page screenshots (`page.toml` `[[screenshots]]`), taken offscreen by a game lane.
+The page screenshots are in `page/` (`lane/page-shots`); left before release: the version and the steps marked [Fitz].
