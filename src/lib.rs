@@ -27,6 +27,7 @@ mod compressor;
 mod config;
 mod crafting;
 mod dire;
+mod fractured;
 mod gear;
 mod gaping_void;
 pub mod heaven;
@@ -128,6 +129,7 @@ impl Hooks for Mod {
         let _ = opener::CLUSTER.set(r.item_key(cluster::ITEM));
 
         gear::register(r);
+        fractured::register(r);
 
         // COSMIC rarity items get EnumChatFormatting.RED names (LudicrousItems.cosmic).
         for &(id, lang_key) in &text::COSMIC_ITEMS {
@@ -152,6 +154,22 @@ impl Hooks for Mod {
         render::halo::register(event);
     }
 
+    fn register_item_tint_sources(&self, _cx: &RegistrationContext, event: &mut RegisterItemTintSourcesEvent<'_>) {
+        fractured::register_tint_source(event);
+    }
+
+    fn item_model_property(&self, _host: &dyn ClientHost, event: &mut ItemModelPropertyEvent<'_>) {
+        fractured::item_model_property(event);
+    }
+
+    fn ingredient(&self, _cx: &dyn DataLoadContext, event: &mut IngredientEvent<'_>) -> Option<IngredientDefinition> {
+        fractured::ingredient(event)
+    }
+
+    fn register_gui_layers(&self, _cx: &RegistrationContext, event: &mut RegisterGuiLayersEvent<'_>) {
+        gaping_void::register_fade_layer(event);
+    }
+
     fn register_layer_definitions(&self, _cx: &RegistrationContext, event: &mut RegisterLayerDefinitionsEvent<'_>) {
         render::armor::register_layer_definitions(event);
     }
@@ -173,6 +191,7 @@ impl Hooks for Mod {
     }
 
     fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        gaping_void::update_fade(event.view);
         self.universium.submit_world_drops(host, event);
     }
 
@@ -232,6 +251,7 @@ impl Hooks for Mod {
         match host {
             HostSide::Server(h) => {
                 gear::tools::cache_items(&*h);
+                fractured::cache_blocks(&*h);
                 gear::armor::server_tick(h, event.player);
             }
             HostSide::Client(h) => {

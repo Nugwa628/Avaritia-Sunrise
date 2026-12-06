@@ -20,6 +20,8 @@ pub(crate) struct Config {
     pub boring_food: bool,
     pub endest_griefing: bool,
     pub endest_tile_griefing: bool,
+    /// `Fractured Ores` (off by default, as in Java).
+    pub fractured: bool,
     pub fast: bool,
     pub step_up: bool,
     pub flashy_animations: bool,
@@ -46,6 +48,7 @@ impl Default for Config {
             boring_food: false,
             endest_griefing: true,
             endest_tile_griefing: true,
+            fractured: false,
             fast: true,
             step_up: true,
             flashy_animations: true,
@@ -79,6 +82,8 @@ boringFood = false
 endestGriefing = true
 # The Gaping Void breaks blocks with block entities.
 endestTileGriefing = true
+# World Breaker turns self-dropping ores into Fractured Ores (off by default, as in Java).
+fractured = false
 # The Infinity Boots' speed boost.
 fast = true
 # The Infinity Boots' step assist.
@@ -188,6 +193,7 @@ impl Config {
             "boringFood" => &mut self.boring_food,
             "endestGriefing" => &mut self.endest_griefing,
             "endestTileGriefing" => &mut self.endest_tile_griefing,
+            "fractured" => &mut self.fractured,
             "fast" => &mut self.fast,
             "stepUp" => &mut self.step_up,
             "flashyAnimations" => &mut self.flashy_animations,
@@ -214,8 +220,11 @@ mod tests {
 
     #[test]
     fn reads_overrides_and_ignores_the_rest() {
-        let c = parse("[general]\nendStone = false # no end stone\nnope = false\ncopper=false\nfast = maybe\n");
+        let c = parse("[general]\nendStone = false # no end stone\nfractured = true\nnope = false\ncopper=false\nfast = maybe\n");
         assert!(!c.end_stone);
+        assert!(c.fractured);
+        assert!(!Config::default().fractured);
+        assert_eq!(c.option("fractured"), Some(true));
         assert!(!c.copper);
         assert!(c.fast);
         assert_eq!(c.option("endStone"), Some(false));

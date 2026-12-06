@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
+      "option": "fractured",
+      "value": true
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "type": "avaritia:fractured_ore",
+    "ore": "minecraft:nether_gold_ore"
+  },
+  "result": {
+    "id": "minecraft:gold_ingot"
+  },
+  "experience": 1.0,
+  "cookingtime": 200
+}

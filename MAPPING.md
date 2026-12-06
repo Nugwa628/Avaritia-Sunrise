@@ -51,8 +51,8 @@ recipe authors. Written by `tools/make_content.py`.
 | `Avaritia:Infinity_Chest` | 0 | `avaritia:infinity_chest` | Infinity Breastplate |
 | `Avaritia:Infinity_Pants` | 0 | `avaritia:infinity_pants` | Infinity Pants |
 | `Avaritia:Infinity_Shoes` | 0 | `avaritia:infinity_shoes` | Infinity Boots |
+| `Avaritia:Fractured_Ore` | 0 | `avaritia:fractured_ore` | Unknown Fractured Ore |
 
-Not registered by this port: `Avaritia:Fractured_Ore` (off by default, `Config.fractured`; it needs other
-mods' ores), `Avaritia:Akashic_Record`, `Avaritia:Orb_Armok`, the combs and `beesource`, `Avaritia:big_pearl`,
-`Avaritia:Infinitato` and the Botania flowers: they belong to the Thaumcraft, Blood Magic, Forestry and Botania
-compat modules, which wait until those mods exist on Sunrise.
+Not registered by this port: `Avaritia:Akashic_Record`, `Avaritia:Orb_Armok`, the combs and `beesource`,
+`Avaritia:big_pearl`, `Avaritia:Infinitato` and the Botania flowers: they belong to the Thaumcraft, Blood Magic,
+Forestry and Botania compat modules, which wait until those mods exist on Sunrise.

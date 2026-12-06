@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
+      "option": "fractured",
+      "value": true
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "type": "avaritia:fractured_ore",
+    "ore": "minecraft:deepslate_copper_ore"
+  },
+  "result": {
+    "id": "minecraft:copper_ingot"
+  },
+  "experience": 0.7,
+  "cookingtime": 200
+}

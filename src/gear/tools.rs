@@ -347,6 +347,9 @@ pub(crate) fn block_drops(host: &dyn LevelHost, event: &mut BlockDropsEvent<'_>)
             // Not the block's own item, nor any block's (`instanceof ItemBlock`).
             let Some(&(is_block, max)) = items.as_ref().and_then(|m| m.get(&stack.item())) else { continue };
             if is_block {
+                if let Some(frac) = crate::fractured::try_fracture(host, event.state.block(), &stack, max, 4) {
+                    let _ = d.set_stack(frac);
+                }
                 continue;
             }
             let mut more = stack.clone();
