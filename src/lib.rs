@@ -35,6 +35,12 @@ mod gaping_void;
 pub mod heaven;
 mod immortal;
 mod items;
+// JEI-Sunrise (the installable `jei`, 0.5.x): the cards, built for tests and for a build that links it.
+#[cfg(any(test, feature = "jei"))]
+#[cfg_attr(not(feature = "jei"), allow(dead_code))]
+mod jei_cards;
+#[cfg(feature = "jei")]
+mod jei_sunrise;
 mod machine_screens;
 mod machines;
 mod opener;
@@ -172,6 +178,9 @@ impl Hooks for Mod {
 
     /// `NEIAvaritiaConfig.loadConfig`: the Xtreme Crafting, Xtreme Shapeless and Neutronium Compressor categories,
     /// asked each time JEI rebuilds (joining, recipes arriving, a resource reload) while JEI is switched on.
+    /// Only with the built-in JEI (Sunrise Dev 814d486 and older): a build that links JEI-Sunrise as `jei` has no
+    /// such event, and registers through `jei_sunrise` instead (`client_player_logging_in`).
+    #[cfg(not(feature = "jei"))]
     #[subscribe]
     fn on_jei_plugins(&self, host: &mut dyn ClientHost, event: &mut jei::RegisterJeiPluginsEvent) {
         event.register(Arc::new(panel::plugin(host)));
@@ -189,6 +198,15 @@ impl Hooks for Mod {
 
     fn register_configuration_tasks(&self, host: &mut dyn ServerHost, event: &mut RegisterConfigurationTasksEvent<'_>) {
         panel_sync::register_task(host, event);
+    }
+
+    /// JEI-Sunrise's Rust API (`jei_sunrise.rs`), when the build links it and it is installed. Not subscribed at all
+    /// in a build without it (Sunrise Dev 814d486's built-in JEI).
+    #[cfg(feature = "jei")]
+    fn client_player_logging_in(&self, host: &mut dyn ClientHost, _event: &mut ClientPlayerLoggingInEvent) {
+        mod_api::if_installed!(host, jei, {
+            jei_sunrise::register();
+        });
     }
 
     fn client_player_logging_out(&self, _host: &mut dyn ClientHost, _event: &mut ClientPlayerLoggingOutEvent) {

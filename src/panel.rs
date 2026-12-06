@@ -30,6 +30,10 @@
 //!
 //! The positions and the card building are worked out without the game below, for `cargo test`.
 
+// The arrows, click areas, transfer cell mapping and subtype context below serve only the built-in JEI's plugin: a
+// build that links JEI-Sunrise instead (feature `jei`) leaves them unused until the pin bump removes them.
+#![cfg_attr(feature = "jei", allow(dead_code))]
+
 use crate::crafting::{RecipeData, SIDE};
 use crate::transfer::{Target, targets};
 use mod_api::serde_json::Value;
@@ -221,8 +225,25 @@ pub(crate) fn info_key(item: &str) -> String {
     format!("jei.avaritia.info.{}", item.split_once(':').map_or(item, |(_, p)| p))
 }
 
-// ---- The JEI plugin.
+/// The ores a Fractured Ore can stand for, one ingredient-list entry each: the `#c:ores` items, sorted, less
+/// `oreberry` ones (`brushUpUncomfortablyAgainstTheOreDictionary`). Both JEIs list these (`jei_cards.rs`).
+pub(crate) fn fractured_ore_ids(host: &dyn mod_api::Host) -> Vec<String> {
+    let ores = crate::dire::ingredient(host, &Value::String("#c:ores".into())).and_then(|i| i.item_keys(host).ok());
+    let mut ids: Vec<String> = ores
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|k| k.id(host).map(str::to_owned))
+        .filter(|id| crate::fractured::is_fracturable_ore_id(id))
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
 
+// ---- The built-in JEI's plugin (Sunrise Dev 814d486 and older). A build that links JEI-Sunrise as `jei` has no
+// `jei::JeiPlugin`; `jei_cards.rs` and `jei_sunrise.rs` are that one's.
+
+#[cfg(not(feature = "jei"))]
 mod jei_plugin {
     use super::*;
     use crate::gear::CustomData;
@@ -250,12 +271,8 @@ mod jei_plugin {
 
     fn fractured_stacks(host: &dyn Host) -> Vec<ItemStack> {
         let Some(fractured) = key(host, crate::fractured::ITEM) else { return Vec::new() };
-        let ores = crate::dire::ingredient(host, &Value::String("#c:ores".into())).and_then(|i| i.item_keys(host).ok());
-        let mut ids: Vec<String> =
-            ores.unwrap_or_default().iter().filter_map(|k| k.id(host).map(str::to_owned)).filter(|id| crate::fractured::is_fracturable_ore_id(id)).collect();
-        ids.sort();
-        ids.dedup();
-        ids.iter()
+        fractured_ore_ids(host)
+            .iter()
             .map(|id| {
                 let mut stack = ItemStack::of(fractured);
                 let _ = stack.set(&CustomData, crate::fractured::make_ore_custom_data(id));
@@ -519,6 +536,7 @@ mod jei_plugin {
     }
 }
 
+#[cfg(not(feature = "jei"))]
 pub(crate) use jei_plugin::plugin;
 
 #[cfg(test)]
