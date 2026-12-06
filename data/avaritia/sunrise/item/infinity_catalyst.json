@@ -1,4 +1,9 @@
 {
   "template": "minecraft:diamond",
-  "rarity": "epic"
+  "rarity": "epic",
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
 }

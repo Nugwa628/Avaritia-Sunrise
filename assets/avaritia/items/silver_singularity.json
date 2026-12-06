@@ -1,16 +1,18 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/silver_singularity",
-    "tints": [
-      {
-        "type": "minecraft:constant",
-        "value": -2763307
-      },
-      {
-        "type": "minecraft:constant",
-        "value": -394759
-      }
-    ]
+    "type": "minecraft:special",
+    "base": "avaritia:item/silver_singularity",
+    "model": {
+      "type": "avaritia:halo_item",
+      "model": "avaritia:item/silver_singularity",
+      "halo_sprite": "avaritia:item/halo",
+      "halo_size": 4,
+      "halo_color": 4278190080,
+      "pulse": false,
+      "tints": [
+        4292203989,
+        4294572537
+      ]
+    }
   }
 }

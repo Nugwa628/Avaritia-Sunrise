@@ -1,31 +1,56 @@
 //! Avaritia (SpitefulFox; GT: New Horizons' 1.7.10 fork, 1.100, MIT) for Sunrise's mod API.
 //!
-//! alpha.1: the content and the crafting core. Every block and item is data (`tools/make_content.py` writes
-//! `data/` and `assets/` from `orig/`); the Rust here is what the Java classes did beyond that:
-//!
 //! - `crafting.rs`: `ExtremeCraftingManager` and its recipe classes, the 9x9 matching (pure; `cargo test`);
 //! - `dire.rs`: `BlockDireCrafting` / `TileEntityDireCrafting` / `ContainerExtremeCrafting`, the Dire Crafting Table;
 //! - `screen.rs`: `GUIExtremeCrafting`;
-//! - `machines.rs`: the machine blocks' facing (their work comes with alpha.2);
-//! - `items.rs`: the resources' tooltips;
-//! - `config.rs`: `Config`, as `config/avaritia.toml`.
+//! - `machines.rs`: the machine blocks' facing and their menus opening;
+//! - `collector.rs`: `TileEntityNeutron`, the Neutron Collector;
+//! - `compressor.rs`: `TileEntityCompressor` and `CompressorManager`, the Neutronium Compressor;
+//! - `cluster.rs`: `ItemMatterCluster`'s contents and the merge on pickup; `opener.rs`: the cluster opener;
+//! - `machine_screens.rs`: `GUINeutron`, `GUICompressor` and the opener's panel;
+//! - `items.rs`: resource, Skullfire Sword, Clay Singularity, and Infinity Boots tooltips;
+//! - `text.rs`: `LudicrousText` (animated rainbow / SANIC text) and COSMIC red item names;
+//! - `render/`: alpha.4 rendering (`universium` world pipeline, halo + pulse special item renderer,
+//!   posed Infinity armour + wings entity layer);
+//! - `config.rs`: `Config`, as `config/avaritia.toml`;
+//! - `gear/`: alpha.3, the Infinity tools and armour (`items/tools`, `ItemArmorInfinity`, `LudicrousEvents`);
+//! - `heaven.rs`: `EntityHeavenArrow` / `EntityHeavenSubArrow`, fired by the Longbow of the Heavens (`gear/bow.rs`);
+//! - `gaping_void.rs`: `ItemEndestPearl` / `EntityEndestPearl` / `EntityGapingVoid` (and its renderer);
+//! - `immortal.rs`: `EntityImmortalItem`, the Infinity items' drops that never despawn.
 //!
 //! Recipe types: `avaritia:extreme_crafting` (serializers `avaritia:extreme_shaped`, `avaritia:extreme_shapeless`)
-//! and `avaritia:compressor` (serializer `avaritia:compressor`, used by the Neutronium Compressor in alpha.2).
+//! and `avaritia:compressor` (serializer `avaritia:compressor`, used by the Neutronium Compressor).
 
+mod cluster;
+mod collector;
+mod compressor;
 mod config;
 mod crafting;
 mod dire;
+mod gear;
+mod gaping_void;
+pub mod heaven;
+mod immortal;
 mod items;
+mod machine_screens;
 mod machines;
+mod opener;
+mod render;
 mod screen;
+mod text;
 
 use mod_api::*;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
-struct Mod;
+struct Mod {
+    void_renderer: Mutex<Option<AttachmentKey<i32>>>,
+    portal: Mutex<Option<ParticleOptions>>,
+    universium: render::universium::UniversiumState,
+    fast_boots: AtomicBool,
+}
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
 /// that value (the Java mod registered the recipe, or its other form, from `Config`).
@@ -47,12 +72,22 @@ pub(crate) struct DireTable;
 /// The machines' blocks.
 pub(crate) struct Machine;
 
+/// The machines' block entities.
+pub(crate) struct Collector;
+pub(crate) struct Compressor;
+pub(crate) struct Opener;
+
 #[mod_api::sunrise_mod]
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         let dir = cx.instance_dir().and_then(|d| d.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-        let _ = config::load_at(&dir);
+        let cfg = config::load_at(&dir);
+        render::halo::set_flashy_animations(cfg.flashy_animations);
+        self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
+        *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
+        *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
+        r.item_part_tag("avaritia:immortal_items", immortal::Immortal);
 
         // ExtremeCraftingManager's recipes and CompressorManager's: Avaritia's own types, read by this mod.
         r.register_recipe_type(dire::RECIPE_TYPE);
@@ -72,10 +107,174 @@ impl Hooks for Mod {
             let key = r.block_key(id);
             r.block_part(key, Machine);
         }
+        let kind = r.block_entity_type("neutron_collector").blocks(&[collector::BLOCK]).build();
+        r.block_entity_part(&kind, Collector).expect("avaritia:neutron_collector is a native block entity type");
+        let kind = r.block_entity_type("neutronium_compressor").blocks(&[compressor::BLOCK]).build();
+        r.block_entity_part(&kind, Compressor).expect("avaritia:neutronium_compressor is a native block entity type");
+        let kind = r.block_entity_type("cluster_opener").blocks(&[opener::BLOCK]).build();
+        r.block_entity_part(&kind, Opener).expect("avaritia:cluster_opener is a native block entity type");
+        for (block, container) in [
+            (collector::BLOCK, collector::container()),
+            (compressor::BLOCK, compressor::container()),
+            (opener::BLOCK, opener::container()),
+        ] {
+            let key = r.block_key(block);
+            r.block_container(&key, container);
+        }
+        r.menu_part(opener::MENU, Opener);
+        for menu in [collector::MENU, compressor::MENU, opener::MENU] {
+            let _ = r.register_menu_screen(menu, Arc::new(machine_screens::create));
+        }
+        let _ = opener::CLUSTER.set(r.item_key(cluster::ITEM));
+
+        gear::register(r);
+
+        // COSMIC rarity items get EnumChatFormatting.RED names (LudicrousItems.cosmic).
+        for &(id, lang_key) in &text::COSMIC_ITEMS {
+            let key = r.item_key(id);
+            r.item_part(key, text::CosmicItemName(lang_key));
+        }
+    }
+
+    fn item_picked_up(&self, host: &mut dyn ServerHost, event: &mut ItemPickedUpEvent<'_>) {
+        cluster::on_pickup(host, event);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
-        items::tooltip(host, event);
+        items::tooltip(host, event, self.fast_boots.load(Ordering::Relaxed));
+    }
+
+    fn register_render_pipelines(&self, _cx: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
+        self.universium.register_pipeline(event);
+    }
+
+    fn register_special_model_renderer(&self, _cx: &RegistrationContext, event: &mut RegisterSpecialModelRendererEvent<'_>) {
+        render::halo::register(event);
+    }
+
+    fn register_layer_definitions(&self, _cx: &RegistrationContext, event: &mut RegisterLayerDefinitionsEvent<'_>) {
+        render::armor::register_layer_definitions(event);
+    }
+
+    fn register_render_state_modifiers(&self, _cx: &RegistrationContext, event: &mut RegisterRenderStateModifiersEvent<'_>) {
+        render::armor::register_state_modifiers(event);
+    }
+
+    fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
+        render::armor::register_entity_layers(event);
+    }
+
+    fn client_setup(&self, context: &mut dyn ClientSetupContext, _event: &mut ClientSetupEvent) {
+        self.universium.resolve(context.render_assets());
+    }
+
+    fn client_resources_reloaded(&self, context: &dyn ClientReloadHost, _event: &mut ClientResourcesReloadedEvent) {
+        self.universium.resolve(context.render_assets());
+    }
+
+    fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        self.universium.submit_world_drops(host, event);
+    }
+
+    // ---- alpha.3: the Infinity gear (`gear/`)
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        gear::tools::break_block(host, event)
+    }
+
+    fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
+        gear::tools::block_drops(level, event)
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(h) = host {
+            gear::tools::level_tick(h, event.level);
+        }
+    }
+
+    fn player_break_speed(&self, host: HostSide, event: &mut PlayerBreakSpeedEvent) -> Flow {
+        match host {
+            HostSide::Server(h) => gear::tools::break_speed(&*h, event),
+            HostSide::Client(h) => gear::tools::break_speed(&*h, event),
+        }
+        Flow::Continue
+    }
+
+    fn player_harvest_check(&self, host: HostSide, event: &mut PlayerHarvestCheckEvent) {
+        match host {
+            HostSide::Server(h) => gear::tools::harvest_check(&*h, event),
+            HostSide::Client(h) => gear::tools::harvest_check(&*h, event),
+        }
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        gear::tools::left_click_block(host, event)
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
+        gear::sword::living_drops(host, event);
+        Flow::Continue
+    }
+
+    fn living_incoming_damage(&self, _level: &mut dyn HitHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+        gear::armor::incoming_damage(event)
+    }
+
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        gear::armor::living_death(host, event)
+    }
+
+    fn living_entity_use_item_stop(&self, _host: HostSide, event: &mut LivingEntityUseItemStopEvent<'_>) -> Flow {
+        gear::bow::use_item_stop(event)
+    }
+
+    fn player_tick_pre(&self, host: HostSide, event: &mut PlayerTickPreEvent) {
+        match host {
+            HostSide::Server(h) => {
+                gear::tools::cache_items(&*h);
+                gear::armor::server_tick(h, event.player);
+            }
+            HostSide::Client(h) => {
+                gear::armor::client_tick(&mut *h, event.player);
+                if h.local_player().is_some_and(|p| p.uuid() == event.player.uuid()) {
+                    gear::armor::refresh_flying_near(&mut *h, event.player);
+                }
+                gaping_void::client_tick(h, event.player);
+            }
+        }
+    }
+
+    fn movement_input_update(&self, _host: &dyn ClientHost, event: &mut MovementInputUpdateEvent<'_>) {
+        gear::armor::movement_input(event);
+    }
+
+    // ---- alpha.5: the Gaping Void, Heaven arrows and immortal items
+
+    fn projectile_impact(&self, host: &mut dyn ServerHost, event: &mut ProjectileImpactEvent<'_>) -> Flow {
+        if event.kind == gaping_void::PEARL {
+            let portal = self.portal.lock().unwrap().clone();
+            if let Some(portal) = portal {
+                gaping_void::impact(host, event, &portal);
+            }
+        }
+        Flow::Continue
+    }
+
+    fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
+        gaping_void::filter_collapse(host, event);
+    }
+
+    fn entity_tick_post(&self, side: HostSide<'_>, event: &mut EntityTickPostEvent<'_>) {
+        if let HostSide::Server(host) = side {
+            heaven::tick(host, event);
+        }
+    }
+
+    fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut RegisterEntityRenderersEvent<'_>) {
+        let age = self.void_renderer.lock().unwrap().clone();
+        if let Some(age) = age {
+            event.renderers.register(gaping_void::VOID.into(), Arc::new(gaping_void::Renderer(age)));
+        }
     }
 }
 
@@ -126,5 +325,81 @@ impl MenuPart for DireTable {
 impl BlockPart for Machine {
     fn state_for_placement(&self, level: LevelSide<'_>, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
         machines::state_for_placement(level, event)
+    }
+
+    /// `onBlockActivated`: the machine's menu opens.
+    fn use_without_item(&self, side: HostSide<'_>, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        match side {
+            HostSide::Server(host) => dire::open(host, event.click),
+            HostSide::Client(_) => Some(InteractionResult::Success),
+        }
+    }
+
+    fn use_item_on(&self, side: HostSide<'_>, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
+        match side {
+            HostSide::Server(host) => dire::open(host, event.click),
+            HostSide::Client(_) => Some(InteractionResult::Success),
+        }
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for Collector {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Collector {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        collector::tick(event);
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for Compressor {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Compressor {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        compressor::tick(event);
+    }
+
+    fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        compressor::update_tag(event)
+    }
+
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        compressor::can_place(event)
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for Opener {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Opener {
+    fn block_entity(&self, _level: LevelSide<'_>, _event: &mut BlockEntityEvent<'_>) -> Option<Compound> {
+        Some(Compound::new())
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        opener::tick(event);
+    }
+
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        opener::can_place(event)
+    }
+}
+
+#[mod_api::sunrise_part]
+impl MenuPart for Opener {
+    fn menu_slot_rules(&self, _host: &dyn Host, event: &mut MenuSlotRulesEvent<'_>) {
+        opener::slot_rules(event);
     }
 }

@@ -1,6 +1,15 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "avaritia:item/infinity_shovel"
+    "type": "minecraft:condition",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "avaritia:item/infinity_destroyer"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "avaritia:item/infinity_shovel"
+    }
   }
 }

@@ -1,0 +1,18 @@
+{
+  "values": [
+    "#minecraft:mineable/pickaxe",
+    "#minecraft:mineable/shovel",
+    "#minecraft:ice",
+    {
+      "id": "#c:glass_blocks",
+      "required": false
+    },
+    {
+      "id": "#c:glass_panes",
+      "required": false
+    },
+    "minecraft:glowstone",
+    "minecraft:bedrock",
+    "minecraft:end_portal_frame"
+  ]
+}

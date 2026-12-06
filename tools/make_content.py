@@ -28,6 +28,9 @@ import shutil
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_cosmic
+
 ID = "avaritia"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # orig/avaritia: the original mod's src/main/resources/assets/avaritia (not shipped).
@@ -128,6 +131,16 @@ def armor(points, slot):
 
 TOOL = {"!minecraft:max_damage": {}, "!minecraft:damage": {}}
 
+
+def boots():
+    """The boots: their armour, and InfinityArmorRuntimeHandler.jumpBoost's `motionY += 0.4 + 0.4` on each jump as
+    a jump strength modifier (26.3's jump velocity is the jump strength)."""
+    c = armor(6, "feet")
+    c["minecraft:attribute_modifiers"].append(
+        {"type": "minecraft:jump_strength", "id": f"{ID}:infinity_jump", "amount": 0.8, "operation": "add_value",
+         "slot": "feet"})
+    return c
+
 # The other items (LudicrousItems.grind): (26.3 id, 1.7 registry name, 1.7 unlocalized key, template, rarity,
 # max stack, texture, extra components). Their behaviour (tools, armour, pearl, clusters) comes in later alphas;
 # alpha.1 registers them with their names, textures, rarities and stack sizes.
@@ -160,9 +173,15 @@ ITEMS = [
     ("infinity_pants", "Infinity_Pants", "item.infinity_armor_2.name", "minecraft:netherite_leggings", "cosmic", 1,
      "infinity_armor_2", armor(12, "legs")),
     ("infinity_shoes", "Infinity_Shoes", "item.infinity_armor_3.name", "minecraft:netherite_boots", "cosmic", 1,
-     "infinity_armor_3", armor(6, "feet")),
+     "infinity_armor_3", boots()),
 ]
 HANDHELD = {"skull_sword", "infinity_pickaxe", "infinity_sword", "infinity_shovel", "infinity_axe"}
+# Java's createEntity overrides and the two ItemResource variants it protects.
+IMMORTAL_ITEMS = {
+    "infinity_catalyst", "infinity_ingot", "infinity_axe", "infinity_pickaxe",
+    "infinity_shovel", "infinity_sword", "infinity_helm", "infinity_chest",
+    "infinity_pants", "infinity_shoes",
+}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Ingredients. 1.7 items to 26.3 ones; Avaritia's metadata items by their 26.3 ids.
@@ -432,6 +451,19 @@ class Writer:
         shutil.copyfile(os.path.join(ORIG, src), path)
         self.written.add(rel)
 
+    def copy_repo(self, src_rel, rel):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.copyfile(os.path.join(HERE, src_rel), path)
+        self.written.add(rel)
+
+    def bytes(self, rel, data):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+        self.written.add(rel)
+
 
 def ingredient(x):
     return x
@@ -485,17 +517,34 @@ def conditioned(recipe, *conds):
 
 
 def write_all(w):
-    # Textures, sound, language.
+    # Textures, generated cosmic overlays, shaders, sound, language.
     for src, rel in texture_files():
         if rel.endswith(".mcmeta"):
             w.json(rel, read_mcmeta(src))
         else:
             w.copy(src, rel)
+    for rel, data in make_cosmic.generate_files().items():
+        w.bytes(rel, data)
+    # Entity textures for posed Infinity armour + wings layer (BlockEntityDrawContext::model_part).
+    for name in ["infinity_armor.png", "infinity_armor_eyes.png", "infinity_armor_wing.png", "infinity_armor_wingglow.png"]:
+        w.copy(f"textures/models/{name}", f"assets/{ID}/textures/entity/{name}")
+    # Ported GTNHLib universium core shaders (LGPL-3.0, header preserved).
+    w.copy_repo("shaders/universium.vsh", f"assets/{ID}/shaders/core/universium.vsh")
+    w.copy_repo("shaders/universium.fsh", f"assets/{ID}/shaders/core/universium.fsh")
     w.copy("sounds/gapingVoid.ogg", f"assets/{ID}/sounds/gaping_void.ogg")
     w.json(f"assets/{ID}/sounds.json",
            {"gaping_void": {"category": "hostile", "sounds": [f"{ID}:gaping_void"]}})
+    w.json("assets/minecraft/atlases/blocks.json",
+           {"sources": [{"type": "minecraft:single", "resource": a(f"entity/{texture}")}
+                        for texture in ("void", "voidhalo")]})
+    w.json(f"data/{ID}/sunrise/entity_type/endest_pearl.json",
+           {"template": "minecraft:snowball", "item": a("endest_pearl"), "damage": 0.0})
     for old, new in LANGS.items():
-        w.json(f"assets/{ID}/lang/{new}.json", convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang"))))
+        names = convert_lang(read_lang(os.path.join(ORIG, "lang", f"{old}.lang")))
+        if new == "en_us":
+            names[f"entity.{ID}.endest_pearl"] = "Endest Pearl"
+            names[f"entity.{ID}.gaping_void"] = "Gaping Void"
+        w.json(f"assets/{ID}/lang/{new}.json", dict(sorted(names.items())))
 
     mineable = {"pickaxe": [], "axe": []}
     needs = {3: [], 2: []}
@@ -553,18 +602,73 @@ def write_all(w):
     w.json("data/minecraft/tags/block/wither_immune.json", {"values": immune})
     w.json("data/minecraft/tags/block/dragon_immune.json", {"values": immune})
 
+    # IHaloRenderItem specs: id -> (halo_sprite, spread_px, argb_color, pulse).
+    # Mirrors ItemResource.java (metas 2-6, 8-9), ItemSingularity.java (all 12), ItemEndestPearl.java.
+    halo_specs = {
+        "neutron_pile": (f"{ID}:item/halonoise", 8, 0x33FFFFFF, False),
+        "neutron_nugget": (f"{ID}:item/halonoise", 8, 0x4DFFFFFF, False),
+        "neutronium_ingot": (f"{ID}:item/halonoise", 8, 0x99FFFFFF, False),
+        "neutronium_gear": (f"{ID}:item/halonoise", 8, 0x99FFFFFF, False),
+        "infinity_catalyst": (f"{ID}:item/halo", 10, 0xFF000000, True),
+        "infinity_ingot": (f"{ID}:item/halo", 10, 0xFF000000, True),
+        "starfuel": (f"{ID}:item/halo", 8, 0xFF000000, False),
+        "endest_pearl": (f"{ID}:item/halo", 4, 0xFF000000, True),
+    }
+    for s, *_ in SINGULARITIES:
+        halo_specs[f"{s}_singularity"] = (f"{ID}:item/halo", 8 if s == "enderium" else 4, 0xFF000000, False)
+
+    # ICosmicRenderItem layered models (animated cosmic overlay sprite generated by tools/make_cosmic.py).
+    cosmic_item_layers = {
+        "infinity_sword": ["infinity_sword", "infinity_sword_pommel", "cosmic_infinity_sword"],
+        "infinity_helm": ["infinity_armor_0", "cosmic_infinity_armor_0"],
+        "infinity_chest": ["infinity_armor_1", "cosmic_infinity_armor_1"],
+        "infinity_pants": ["infinity_armor_2", "cosmic_infinity_armor_2"],
+        "infinity_shoes": ["infinity_armor_3", "cosmic_infinity_armor_3"],
+        "matter_cluster": ["mattercluster", "cosmic_mattercluster"],
+    }
+
     # Items.
     def item_files(iid, texture, handheld=False, tints=None, layers=None):
         parent = "minecraft:item/handheld" if handheld else "minecraft:item/generated"
-        textures = {f"layer{i}": f"{ID}:item/{t}" for i, t in enumerate(layers or [texture])}
+        tex_layers = layers or cosmic_item_layers.get(iid) or [texture]
+        textures = {f"layer{i}": f"{ID}:item/{t}" for i, t in enumerate(tex_layers)}
         w.json(f"assets/{ID}/models/item/{iid}.json", {"parent": parent, "textures": textures})
-        model = {"type": "minecraft:model", "model": f"{ID}:item/{iid}"}
-        if tints:
-            model["tints"] = [{"type": "minecraft:constant", "value": t} for t in tints]
-        w.json(f"assets/{ID}/items/{iid}.json", {"model": model})
+        if iid in halo_specs:
+            halo_sprite, spread, color, pulse = halo_specs[iid]
+            special = {
+                "type": f"{ID}:halo_item",
+                "model": f"{ID}:item/{iid}",
+                "halo_sprite": halo_sprite,
+                "halo_size": spread,
+                "halo_color": color,
+                "pulse": pulse,
+            }
+            if tints:
+                # Pass unsigned 0xAARRGGBB values to the special renderer.
+                special["tints"] = [t & 0xFFFFFFFF for t in tints]
+            w.json(f"assets/{ID}/items/{iid}.json", {
+                "model": {
+                    "type": "minecraft:special",
+                    "base": f"{ID}:item/{iid}",
+                    "model": special,
+                }
+            })
+        else:
+            model = {"type": "minecraft:model", "model": f"{ID}:item/{iid}"}
+            if tints:
+                model["tints"] = [{"type": "minecraft:constant", "value": t} for t in tints]
+            w.json(f"assets/{ID}/items/{iid}.json", {"model": model})
+
+    def item_content(iid, template, rarity, components=None, **props):
+        item = {"template": template, "rarity": RARITY[rarity], **props}
+        if iid in IMMORTAL_ITEMS:
+            components = {**(components or {}), "minecraft:damage_resistant": {"types": "#minecraft:is_fire"}}
+        if components:
+            item["components"] = components
+        w.json(f"data/{ID}/sunrise/item/{iid}.json", item)
 
     for name, rarity, _ in RESOURCES:
-        w.json(f"data/{ID}/sunrise/item/{name}.json", {"template": "minecraft:diamond", "rarity": RARITY[rarity]})
+        item_content(name, "minecraft:diamond", rarity)
         item_files(name, f"resource_{name}")
     for s, fg, bg in SINGULARITIES:
         rarity = "cosmic" if s == "clay" else "uncommon"
@@ -574,12 +678,48 @@ def write_all(w):
         item_files(f"{s}_singularity", None, layers=["singularity2", "singularity"],
                    tints=[argb(bg), argb(fg)])
     for (iid, _, _, template, rarity, stack, texture, comps) in ITEMS:
-        item = {"template": template, "rarity": RARITY[rarity], "max_stack_size": stack}
-        if comps:
-            item["components"] = comps
-        w.json(f"data/{ID}/sunrise/item/{iid}.json", item)
-        item_files(iid, texture, handheld=iid in HANDHELD)
+        item_content(iid, template, rarity, comps, max_stack_size=stack)
+        if iid == "infinity_bow":
+            # Infinity Bow: standby + 3 pull frames (ItemBowInfinity.java: RAPID_FIRE_USE_DURATION = 13 ticks, gear/bow.rs),
+            # each paired with its animated cosmic overlay sprite.
+            bow_frames = [
+                ("infinity_bow", "infinity_bow_standby", "cosmic_infinity_bow_standby"),
+                ("infinity_bow_pulling_0", "infinity_bow_pulling_0", "cosmic_infinity_bow_pulling_0"),
+                ("infinity_bow_pulling_1", "infinity_bow_pulling_1", "cosmic_infinity_bow_pulling_1"),
+                ("infinity_bow_pulling_2", "infinity_bow_pulling_2", "cosmic_infinity_bow_pulling_2"),
+            ]
+            for model_name, base_tex, cosmic_tex in bow_frames:
+                w.json(f"assets/{ID}/models/item/{model_name}.json", {
+                    "parent": "minecraft:item/bow",
+                    "textures": {
+                        "layer0": f"{ID}:item/{base_tex}",
+                        "layer1": f"{ID}:item/{cosmic_tex}",
+                    },
+                })
+            w.json(f"assets/{ID}/items/infinity_bow.json", {
+                "model": {
+                    "type": "minecraft:condition",
+                    "property": "minecraft:using_item",
+                    "on_false": {"type": "minecraft:model", "model": f"{ID}:item/infinity_bow"},
+                    "on_true": {
+                        "type": "minecraft:range_dispatch",
+                        "property": "minecraft:use_duration",
+                        # ItemBowInfinity.getIcon: pull = getDrawProgress = ticks into the current 13-tick shot (the
+                        # bow's on_use_tick resets the use every shot, so use_duration cycles 0..12). pull 0 is the
+                        # standby icon, pull > 0 frame 0, pull > 13/3 frame 1, pull >= 26/3 frame 2.
+                        "entries": [
+                            {"threshold": 1, "model": {"type": "minecraft:model", "model": f"{ID}:item/infinity_bow_pulling_0"}},
+                            {"threshold": 5, "model": {"type": "minecraft:model", "model": f"{ID}:item/infinity_bow_pulling_1"}},
+                            {"threshold": 9, "model": {"type": "minecraft:model", "model": f"{ID}:item/infinity_bow_pulling_2"}},
+                        ],
+                        "fallback": {"type": "minecraft:model", "model": f"{ID}:item/infinity_bow"},
+                    },
+                }
+            })
+        else:
+            item_files(iid, texture, handheld=iid in HANDHELD)
 
+    w.json(f"data/{ID}/tags/item/immortal_items.json", {"values": [a(i) for i in sorted(IMMORTAL_ITEMS)]})
     w.json(f"data/{ID}/tags/item/singularities.json", {"values": [a(f"{s}_singularity") for s, *_ in SINGULARITIES]})
     for tag, values in C_TAGS.items():
         w.json(f"data/c/tags/item/{tag}.json", {"values": values})
@@ -594,6 +734,12 @@ def write_all(w):
 
     # The menu of the Dire (Extreme) Crafting Table: slot 0 the result, 1..81 the grid (TileEntityDireCrafting).
     w.json(f"data/{ID}/sunrise/menu/dire_crafting.json", {"slots": 82, "data_slots": 0, "results": [0]})
+    # The machines' menus: ContainerNeutron (slot 0 the neutrons), ContainerCompressor (0 the input, 1 the output;
+    # progress and target as two 15-bit halves each) and the cluster opener's panel (0 the cluster, 1 the output).
+    w.json(f"data/{ID}/sunrise/menu/neutron_collector.json", {"slots": 1, "data_slots": 0, "results": [0]})
+    w.json(f"data/{ID}/sunrise/menu/neutronium_compressor.json",
+           {"slots": 2, "data_slots": 4, "results": [1], "inputs": [0]})
+    w.json(f"data/{ID}/sunrise/menu/cluster_opener.json", {"slots": 2, "data_slots": 0, "results": [1], "inputs": [0]})
 
     # Recipes.
     for name, result, count, pattern, key in GRID:
@@ -652,6 +798,76 @@ def write_all(w):
             adv["display"]["background"] = "minecraft:block/obsidian"
             adv["display"]["announce_to_chat"] = True
         w.json(f"data/{ID}/advancement/{name}.json", adv)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# alpha.3, the Infinity gear's data (the Rust is in src/gear/).
+
+# DamageSourceInfinitySword ("infinity"): the sword's execution (setHealth(0) + onDeath: through everything) and its
+# 4-damage hit on a player in full Infinity armour (setDamageBypassesArmor). isDifficultyScaled false.
+DAMAGE_TYPES = {
+    "infinity": ["bypasses_invulnerability", "bypasses_armor", "bypasses_shield", "bypasses_effects",
+                 "bypasses_resistance", "bypasses_enchantments", "bypasses_cooldown"],
+    "infinity_hit": ["bypasses_armor", "bypasses_cooldown"],
+}
+
+# Java's Materials as block tags.
+GEAR_BLOCK_TAGS = {
+    # ItemPickaxeInfinity.MATERIALS: rock, iron, ice, glass, piston, anvil, grass, ground, sand, snow, craftedSnow,
+    # clay. Bedrock and end portal frames are rock in 1.7: the hammer breaks them.
+    "hammer_mineable": ["#minecraft:mineable/pickaxe", "#minecraft:mineable/shovel", "#minecraft:ice",
+                        {"id": "#c:glass_blocks", "required": False}, {"id": "#c:glass_panes", "required": False},
+                        "minecraft:glowstone", "minecraft:bedrock", "minecraft:end_portal_frame"],
+    # ToolHelper.materialsAxe: coral (no 1.7 block), leaves, plants, wood, vine.
+    "axe_mineable": ["#minecraft:mineable/axe", "#minecraft:leaves", "#minecraft:flowers", "#minecraft:saplings",
+                     "#minecraft:crops", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern",
+                     "minecraft:large_fern", "minecraft:dead_bush", "minecraft:vine", "minecraft:sugar_cane",
+                     "minecraft:lily_pad", "minecraft:brown_mushroom", "minecraft:red_mushroom",
+                     "minecraft:nether_wart"],
+    # LudicrousEvents.isGarbageBlock: ore names cobblestone, stone, netherrack.
+    "destroyer_harvestable": [{"id": "#c:cobblestones", "required": False}, {"id": "#c:stones", "required": False},
+                              {"id": "#c:netherracks", "required": False}, "minecraft:cobblestone",
+                              "minecraft:stone", "minecraft:netherrack"],
+}
+# LudicrousEvents.trash: ore names dirt, sand, gravel, cobblestone, netherrack.
+GEAR_ITEM_TAGS = {
+    "destroyer_trash": ["minecraft:dirt", {"id": "#c:sands", "required": False},
+                        {"id": "#c:gravels", "required": False}, {"id": "#c:cobblestones", "required": False},
+                        {"id": "#c:netherracks", "required": False}, "minecraft:sand", "minecraft:gravel",
+                        "minecraft:cobblestone", "minecraft:netherrack"],
+}
+
+# getIcon: the hammer and destroyer icons, by the tools' custom model data flag the Rust sets with the mode.
+MODE_MODELS = {"infinity_pickaxe": "infinity_hammer", "infinity_shovel": "infinity_destroyer"}
+
+
+def write_gear(w):
+    for name, tags in DAMAGE_TYPES.items():
+        w.json(f"data/{ID}/damage_type/{name}.json", {"message_id": "infinity", "scaling": "never", "exhaustion": 0.0})
+    by_tag = {}
+    for name, tags in DAMAGE_TYPES.items():
+        for t in tags:
+            by_tag.setdefault(t, []).append(a(name))
+    for t, values in sorted(by_tag.items()):
+        w.json(f"data/minecraft/tags/damage_type/{t}.json", {"values": values})
+    for name, values in GEAR_BLOCK_TAGS.items():
+        w.json(f"data/{ID}/tags/block/{name}.json", {"values": values})
+    for name, values in GEAR_ITEM_TAGS.items():
+        w.json(f"data/{ID}/tags/item/{name}.json", {"values": values})
+    for tool, mode in MODE_MODELS.items():
+        w.json(f"assets/{ID}/models/item/{mode}.json",
+               {"parent": "minecraft:item/handheld", "textures": {"layer0": f"{ID}:item/{mode}"}})
+        w.json(f"assets/{ID}/items/{tool}.json", {"model": {
+            "type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
+            "on_true": {"type": "minecraft:model", "model": f"{ID}:item/{mode}"},
+            "on_false": {"type": "minecraft:model", "model": f"{ID}:item/{tool}"}}})
+    # Achievements.creative_kill (its icon the player head, skull meta 3): given by the sword in Rust.
+    w.json(f"data/{ID}/advancement/creative_kill.json", {
+        "parent": f"{ID}:crystal_matrix",
+        "display": {"icon": {"id": "minecraft:player_head"}, "title": {"translate": f"advancements.{ID}.creative_kill.title"},
+                    "description": {"translate": f"advancements.{ID}.creative_kill.description"},
+                    "frame": "challenge", "hidden": True},
+        "criteria": {"killed_a_creative_player": {"trigger": "minecraft:impossible"}}})
 
 
 def argb(rgb):
@@ -835,6 +1051,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         w = Writer(tmp)
         write_all(w)
+        write_gear(w)
         mapping = mapping_md()
         errors = self_check(tmp)
         if errors:

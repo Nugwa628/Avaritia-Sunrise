@@ -1,0 +1,21 @@
+{
+  "parent": "avaritia:crystal_matrix",
+  "display": {
+    "icon": {
+      "id": "minecraft:player_head"
+    },
+    "title": {
+      "translate": "advancements.avaritia.creative_kill.title"
+    },
+    "description": {
+      "translate": "advancements.avaritia.creative_kill.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "criteria": {
+    "killed_a_creative_player": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

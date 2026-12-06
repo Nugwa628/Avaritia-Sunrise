@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "avaritia:item/mattercluster"
+    "layer0": "avaritia:item/mattercluster",
+    "layer1": "avaritia:item/cosmic_mattercluster"
   }
 }

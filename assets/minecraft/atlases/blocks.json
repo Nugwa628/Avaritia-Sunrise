@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "avaritia:entity/void"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "avaritia:entity/voidhalo"
+    }
+  ]
+}
