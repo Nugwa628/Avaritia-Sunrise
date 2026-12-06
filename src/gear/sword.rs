@@ -28,9 +28,8 @@ fn damage_source(host: &mut dyn ServerHost, armored_hit: bool) -> &'static str {
 
 #[mod_api::sunrise_part]
 impl ItemPart for InfinitySword {
-    /// `hitEntity`: anything else dies outright (the execution: `setHealth(0)` and `onDeath` with the infinity
-    /// source). A player in full Infinity armour takes 4 instead, through armour; one blocking with this sword
-    /// takes nothing.
+    /// `hitEntity` for a mob: it dies outright (the execution: `setHealth(0)` and `onDeath` with the infinity
+    /// source). A player hit is `on_left_click_entity`'s; the player branches stay for a game that tells this hook.
     fn hurt_enemy(&self, host: &mut dyn ServerHost, event: &mut HurtEnemyEvent<'_>) {
         let Some(attacker) = host.players().acting_player() else { return };
         let Some(victim) = host.entity(event.entity) else { return };
@@ -52,19 +51,34 @@ impl ItemPart for InfinitySword {
     }
 
     /// `onLeftClickEntity`: a creative player (alive, not in full Infinity armour) dies at the first blow, and the
-    /// attacker gets the creative kill.
+    /// attacker gets the creative kill. `hitEntity` for a player hit (the game tells `hurt_enemy` of mobs only):
+    /// one in full Infinity armour takes 4, one blocking with this sword nothing, any other dies.
     fn on_left_click_entity(&self, host: &mut dyn ServerHost, event: &mut OnLeftClickEntityEvent<'_>) -> Flow {
         let Some(victim) = host.entity(event.entity as u32) else { return Flow::Continue };
         let Some((l, p)) = living_player(&*host, victim) else { return Flow::Continue };
-        let creative = p.is_creative(&*host).unwrap_or(false);
-        let alive = l.alive(&*host).unwrap_or(false) && l.health(&*host).is_some_and(|h| h > 0.0);
-        if !creative || !alive || is_infinite(&*host, l) {
-            return Flow::Continue;
-        }
         let Some(attacker) = host.player(event.player) else { return Flow::Continue };
         let by = Some(attacker.entity());
+        let alive = l.alive(&*host).unwrap_or(false) && l.health(&*host).is_some_and(|h| h > 0.0);
+        if !alive {
+            return Flow::Continue;
+        }
+        let creative = p.is_creative(&*host).unwrap_or(false);
+        if is_infinite(&*host, l) {
+            // A creative player is never hurt by `attackEntityFrom` (its source doesn't bypass that).
+            if !creative {
+                let damage = damage_source(host, true);
+                let _ = victim.hurt(host, damage, 4.0, by, by);
+            }
+            return Flow::Continue;
+        }
+        if blocking_with_sword(&*host, l) {
+            return Flow::Continue;
+        }
         let damage = damage_source(host, false);
         let _ = victim.hurt(host, damage, f32::MAX, by, by);
+        if !creative {
+            return Flow::Continue;
+        }
         if let Ok(id) = Identifier::parse(CREATIVE_KILL) {
             let _ = attacker.award_advancement(host, &id, None);
         }
