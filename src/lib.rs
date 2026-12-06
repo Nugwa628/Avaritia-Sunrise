@@ -57,6 +57,7 @@ struct Mod {
     universium: render::universium::UniversiumState,
     fast_boots: AtomicBool,
     punch_hits: Mutex<heaven::PunchHits>,
+    immortal_drops: immortal::ImmortalDrops,
 }
 
 /// `{"type": "avaritia:config", "option": "endStone", "value": true}`: the recipe loads only while the option has
@@ -100,7 +101,7 @@ impl Hooks for Mod {
         panel_sync::register(r);
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
-        r.item_part_tag("avaritia:immortal_items", immortal::Immortal);
+        self.immortal_drops.register(r);
 
         // ExtremeCraftingManager's recipes and CompressorManager's: Avaritia's own types, read by this mod.
         r.register_recipe_type(dire::RECIPE_TYPE);
@@ -347,6 +348,43 @@ impl Hooks for Mod {
 
     fn explosion_detonate(&self, host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
         gaping_void::filter_collapse(host, event);
+    }
+
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        if event.kind == immortal::ITEM {
+            self.immortal_drops.refresh(host, event.subject);
+        }
+        Flow::Continue
+    }
+
+    fn entity_leave_level(&self, side: HostSide<'_>, event: &mut EntityLeaveLevelEvent<'_>) {
+        if matches!(side, HostSide::Server(_)) && event.kind == immortal::ITEM {
+            self.immortal_drops.leave(event.entity);
+        }
+    }
+
+    fn entity_tick_pre(&self, side: HostSide<'_>, event: &mut EntityTickPreEvent<'_>) -> Flow {
+        // Commands and mods may replace a resident drop's stack without respawning it.
+        if event.kind == immortal::ITEM
+            && let HostSide::Server(host) = side
+            && let Some(entity) = host.entity(event.entity)
+        {
+            self.immortal_drops.refresh(host, entity);
+        }
+        Flow::Continue
+    }
+
+    fn entity_invulnerability_check(&self, level: LevelSide<'_>, event: &mut EntityInvulnerabilityCheckEvent<'_>) {
+        if event.kind == immortal::ITEM
+            && matches!(level, LevelSide::Server(_))
+            && self.immortal_drops.blocks_damage(event.entity as u32, event.source.damage_type)
+        {
+            event.invulnerable = true;
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        self.immortal_drops.clear();
     }
 
     fn entity_tick_post(&self, side: HostSide<'_>, event: &mut EntityTickPostEvent<'_>) {
