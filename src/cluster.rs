@@ -200,7 +200,12 @@ pub(crate) fn custom_data(stack: &ItemStack) -> Option<&Compound> {
 }
 
 pub(crate) fn total(stack: &ItemStack) -> i32 {
-    data(custom_data(stack)).map_or(0, |main| int(main, MAINCOUNTTAG))
+    total_in(custom_data(stack))
+}
+
+/// The total saved in custom data (`clusteritems.total`), 0 without one.
+pub(crate) fn total_in(custom: Option<&Compound>) -> i32 {
+    data(custom).map_or(0, |main| int(main, MAINCOUNTTAG))
 }
 
 fn name_key(total: i32) -> &'static str {

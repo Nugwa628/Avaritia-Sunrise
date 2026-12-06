@@ -105,6 +105,22 @@ pub(crate) fn cosmic_world_mask(item_id: &str, cluster_total: i32) -> Option<(&'
     }
 }
 
+/// A dropped item's id and, for a Matter Cluster, its total, read from the client replica's saved data
+/// (`ItemEntity.addAdditionalSaveData`'s `Item`): `Host::item_entity` answers None on a client.
+fn dropped_item(host: &dyn ClientHost, entity: EntityRef) -> Option<(String, i32)> {
+    let nbt = entity.client_nbt(host)?;
+    let Some(Tag::Compound(item)) = nbt.get(&"Item".into()) else { return None };
+    let Some(Tag::String(id)) = item.get(&"id".into()) else { return None };
+    let custom = match item.get(&"components".into()) {
+        Some(Tag::Compound(c)) => match c.get(&crate::cluster::CUSTOM_DATA.into()) {
+            Some(Tag::Compound(d)) => Some(d),
+            _ => None,
+        },
+        _ => None,
+    };
+    Some((id.to_string_lossy(), crate::cluster::total_in(custom)))
+}
+
 pub(crate) struct UniversiumState {
     pipeline: Mutex<Option<RenderPipelineRef>>,
 }
@@ -169,22 +185,11 @@ impl UniversiumState {
 
         let mut drops = Vec::new();
         let _ = level.visit_entities_in(host, min, max, &mut |entity| {
-            let Some(item_ent) = host.item_entity(entity) else {
-                return ControlFlow::Continue(());
-            };
-            let found = item_ent
-                .with_stack(host, |stack| {
-                    let id = stack.item().id(host)?;
-                    let (total, opacity) = if id == crate::cluster::ITEM {
-                        let total = crate::cluster::total(&stack.project()?);
-                        (total, crate::cluster::mask_opacity(total))
-                    } else {
-                        (0, 1.0)
-                    };
-                    let (mask, frames) = cosmic_world_mask(id, total)?;
-                    (opacity > 0.0).then_some((mask, frames, opacity))
-                })
-                .flatten();
+            let found = dropped_item(host, entity).and_then(|(id, total)| {
+                let opacity = if id == crate::cluster::ITEM { crate::cluster::mask_opacity(total) } else { 1.0 };
+                let (mask, frames) = cosmic_world_mask(&id, total)?;
+                (opacity > 0.0).then_some((mask, frames, opacity))
+            });
             if let (Some((mask_id, frames, opacity)), Some(pos)) = (found, entity.position(host)) {
                 let rel = [
                     (pos[0] - cam_pos[0]) as f32,
