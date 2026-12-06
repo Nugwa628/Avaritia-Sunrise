@@ -1,7 +1,7 @@
 //! `ItemSwordInfinity` (Sword of the Cosmos), `DamageSourceInfinitySword` and `ItemSwordSkulls` (Skullfire Sword,
 //! with `LudicrousEvents.onLivingDrops`).
 
-use super::{INFINITY_DAMAGE, INFINITY_HIT_DAMAGE, blocking_with_sword, is_infinite, keys};
+use super::{INFINITY_DAMAGE_VARIANTS, blocking_with_sword, is_infinite, keys};
 use mod_api::*;
 
 pub(crate) struct InfinitySword;
@@ -17,6 +17,15 @@ fn living_player(host: &dyn Host, entity: EntityRef) -> Option<(LivingRef, Playe
     Some((l, l.player(host)?))
 }
 
+/// DamageSourceInfinitySword.java:16-21. Each damage type supplies one message ID.
+fn damage_source(host: &mut dyn ServerHost, armored_hit: bool) -> &'static str {
+    let index = host.level(host.dimension())
+        .and_then(|level| level.with_random(host, |rng| rng.next_int_bound(INFINITY_DAMAGE_VARIANTS.len() as i32)))
+        .unwrap_or(0) as usize;
+    let (execution, hit) = INFINITY_DAMAGE_VARIANTS[index];
+    if armored_hit { hit } else { execution }
+}
+
 #[mod_api::sunrise_part]
 impl ItemPart for InfinitySword {
     /// `hitEntity`: anything else dies outright (the execution: `setHealth(0)` and `onDeath` with the infinity
@@ -28,7 +37,8 @@ impl ItemPart for InfinitySword {
         let by = Some(attacker.entity());
         if let Some((l, _)) = living_player(&*host, victim) {
             if is_infinite(&*host, l) {
-                let _ = victim.hurt(host, INFINITY_HIT_DAMAGE, 4.0, by, by);
+                let damage = damage_source(host, true);
+                let _ = victim.hurt(host, damage, 4.0, by, by);
                 return;
             }
             if blocking_with_sword(&*host, l) {
@@ -36,7 +46,8 @@ impl ItemPart for InfinitySword {
             }
         }
         if host.living(victim).is_some() {
-            let _ = victim.hurt(host, INFINITY_DAMAGE, f32::MAX, by, by);
+            let damage = damage_source(host, false);
+            let _ = victim.hurt(host, damage, f32::MAX, by, by);
         }
     }
 
@@ -52,7 +63,8 @@ impl ItemPart for InfinitySword {
         }
         let Some(attacker) = host.player(event.player) else { return Flow::Continue };
         let by = Some(attacker.entity());
-        let _ = victim.hurt(host, INFINITY_DAMAGE, f32::MAX, by, by);
+        let damage = damage_source(host, false);
+        let _ = victim.hurt(host, damage, f32::MAX, by, by);
         if let Ok(id) = Identifier::parse(CREATIVE_KILL) {
             let _ = attacker.award_advancement(host, &id, None);
         }
@@ -91,14 +103,11 @@ impl ItemPart for InfinitySword {
     }
 }
 
-/// `Config.skeletonTypes` (`EntitySkeleton`, which in 1.7 was both the skeleton and the wither skeleton).
-const SKELETONS: [&str; 2] = ["minecraft:skeleton", "minecraft:wither_skeleton"];
-
 /// `onLivingDrops`: a skeleton killed by a player holding the Skullfire Sword drops a wither skeleton skull. Its
 /// own skeleton skulls become wither skulls; with none at all, one is added.
 pub(crate) fn living_drops(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
     let Some(k) = keys() else { return };
-    if !event.recently_hit || !SKELETONS.contains(&event.kind) {
+    if !event.recently_hit || !crate::config::current().is_skeleton(event.kind) {
         return;
     }
     // The killer is the blow's causing entity: `event.player` is the dying entity's own UUID (a player's death).
@@ -122,14 +131,5 @@ pub(crate) fn living_drops(host: &mut dyn ServerHost, event: &mut LivingDropsEve
     if skulls == 0 {
         let pos = host.entity(event.entity).and_then(|e| e.position(&*host)).unwrap_or([0.0; 3]);
         event.drops.push(ItemDrop::new(ItemStack::of(k.wither_skull), pos, [0.0; 3], 10));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn skeletons_are_the_1_7_entity_skeleton() {
-        assert!(super::SKELETONS.contains(&"minecraft:wither_skeleton"));
-        assert!(!super::SKELETONS.contains(&"minecraft:stray"));
     }
 }

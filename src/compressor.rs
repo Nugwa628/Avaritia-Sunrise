@@ -14,6 +14,7 @@
 
 use mod_api::serde_json::Value;
 use mod_api::*;
+use std::ops::Range;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -152,6 +153,72 @@ pub(crate) fn container() -> ModContainer {
         insert_rules: Vec::new(),
         menu: Some(MENU.to_owned()),
     }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum QuickMove {
+    Input,
+    Player(Range<usize>, bool),
+}
+
+/// ContainerCompressor.java:51-70. Player inventory indices are hotbar first.
+fn quick_move_route(slot: usize, has_recipe: bool) -> Option<QuickMove> {
+    match slot {
+        INPUT => Some(QuickMove::Player(0..36, false)),
+        OUTPUT => Some(QuickMove::Player(0..36, true)),
+        2..38 if has_recipe => Some(QuickMove::Input),
+        2..29 => Some(QuickMove::Player(0..9, false)),
+        29..38 => Some(QuickMove::Player(9..36, false)),
+        _ => None,
+    }
+}
+
+pub(crate) fn quick_move(event: &mut MenuQuickMoveEvent<'_>) -> Flow {
+    if event.container_slots != 2 {
+        return Flow::Continue;
+    }
+    let Some(stack) = event.stack.clone() else { return Flow::Cancel };
+    let host = event.subject.host();
+    let Some(player) = host.players().acting_player() else { return Flow::Cancel };
+    let has_recipe = event.slot >= 2 && table(host).for_input(stack.item()).is_some();
+    let Some(route) = quick_move_route(event.slot, has_recipe) else { return Flow::Cancel };
+    let max = crate::cluster::stack_limit(host, &stack);
+    let moved = event.subject.transaction(|scope, _| -> Result<u32, ()> {
+        match route {
+            QuickMove::Input => scope.with_view(|mut view| {
+                let input = view.item_slot(INPUT as u32);
+                let mut slots = [input.as_ref().and_then(|s| s.to_owned())];
+                if input.is_some() && slots[0].is_none() {
+                    return Err(());
+                }
+                let left = crate::crafting::merge(&mut slots, &[0], &stack, stack.count(), max);
+                if left < stack.count() {
+                    let [input] = slots;
+                    view.set_item_slot(INPUT as u32, input).map_err(|_| ())?;
+                }
+                Ok(left)
+            }).ok_or(())?,
+            QuickMove::Player(range, backwards) => {
+                // Java's forward menu order is main inventory then hotbar.
+                let mut order: Vec<usize> = (9..36).chain(0..9).filter(|s| range.contains(s)).collect();
+                if backwards {
+                    order.reverse();
+                }
+                let host = scope.host();
+                let (inventory, blocked) = crate::dire::read_inventory(host, player).ok_or(())?;
+                order.retain(|&slot| !blocked[slot]);
+                let mut after = inventory.clone();
+                let left = crate::crafting::merge(&mut after, &order, &stack, stack.count(), max);
+                crate::dire::write_inventory(host, player, &inventory, &after)?;
+                Ok(left)
+            }
+        }
+    });
+    if let Ok(left) = moved {
+        let transferred = stack.count() - left;
+        *event.stack = stack.shrink(transferred);
+    }
+    Flow::Cancel
 }
 
 // ---- The recipes, resolved against the game once per load of the recipe table.
@@ -500,6 +567,18 @@ mod tests {
         assert!(accepts(Some(&SING), Some(&SING)));
         assert!(!accepts(Some(&SING), Some(&GOLD_SING)));
         assert!(!accepts(Some(&SING), None));
+    }
+
+    #[test]
+    fn quick_move_routes_recipes_exclusively_to_input_and_other_items_across_inventory() {
+        assert_eq!(quick_move_route(INPUT, true), Some(QuickMove::Player(0..36, false)));
+        assert_eq!(quick_move_route(OUTPUT, false), Some(QuickMove::Player(0..36, true)));
+        for slot in 2..38 {
+            assert_eq!(quick_move_route(slot, true), Some(QuickMove::Input));
+            let range = if slot < 29 { 0..9 } else { 9..36 };
+            assert_eq!(quick_move_route(slot, false), Some(QuickMove::Player(range, false)));
+        }
+        assert_eq!(quick_move_route(38, true), None);
     }
 
     #[test]

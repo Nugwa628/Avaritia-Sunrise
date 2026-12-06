@@ -67,9 +67,17 @@ pub(crate) const INFINITY_DAMAGE: &str = "avaritia:infinity";
 /// The same source on an Infinity-armoured player (`setDamageBypassesArmor`, 4 damage): armour only.
 pub(crate) const INFINITY_HIT_DAMAGE: &str = "avaritia:infinity_hit";
 
+pub(crate) const INFINITY_DAMAGE_VARIANTS: [(&str, &str); 5] = [
+    (INFINITY_DAMAGE, INFINITY_HIT_DAMAGE),
+    ("avaritia:infinity_1", "avaritia:infinity_hit_1"),
+    ("avaritia:infinity_2", "avaritia:infinity_hit_2"),
+    ("avaritia:infinity_3", "avaritia:infinity_hit_3"),
+    ("avaritia:infinity_4", "avaritia:infinity_hit_4"),
+];
+
 /// `event.source.damageType.equals("infinity")`.
 pub(crate) fn is_infinity_damage(damage_type: &str) -> bool {
-    damage_type == INFINITY_DAMAGE || damage_type == INFINITY_HIT_DAMAGE
+    INFINITY_DAMAGE_VARIANTS.iter().any(|&(execution, hit)| damage_type == execution || damage_type == hit)
 }
 
 pub(crate) struct Keys {
@@ -323,6 +331,10 @@ mod tests {
     #[test]
     fn infinity_damage_types() {
         assert!(is_infinity_damage(INFINITY_DAMAGE) && is_infinity_damage(INFINITY_HIT_DAMAGE));
+        for (execution, hit) in INFINITY_DAMAGE_VARIANTS {
+            assert!(is_infinity_damage(execution) && is_infinity_damage(hit));
+        }
+        assert!(!is_infinity_damage("avaritia:infinity_5"));
         assert!(!is_infinity_damage("minecraft:player_attack"));
     }
 }

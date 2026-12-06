@@ -4,6 +4,7 @@
 //! enabled.
 
 use crate::text;
+use mod_api::text::TextContent;
 use mod_api::*;
 
 /// `ItemResource.types` with a tooltip (`meta != 0 && meta < 9`).
@@ -31,6 +32,21 @@ pub(crate) fn tooltip_key(id: &str) -> Option<&'static str> {
 
 pub(crate) fn tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>, fast_boots: bool) {
     let Some(id) = event.stack.item().id(host) else { return };
+    if id == crate::cluster::ITEM {
+        crate::cluster::tooltip(host, event);
+        return;
+    }
+    if id == "avaritia:infinity_sword" {
+        let attribute = host.translate(ATTACK_DAMAGE).unwrap_or_else(|| "Attack Damage".to_owned());
+        let index = event.lines.iter().position(|line| {
+            line.is_ok_and(|(line, _)| attack_damage_line(&line, &attribute))
+        });
+        if let Some(index) = index {
+            let infinity = host.translate("tip.infinity").unwrap_or_else(|| "Infinity".to_owned());
+            let _ = event.lines.set(index, infinity_damage_line(&infinity), u32::MAX);
+        }
+        return;
+    }
     if id == "avaritia:infinity_shoes" && fast_boots {
         let _ = event.lines.push(Text::literal(""), 0xFF_FFFFFF);
         let _ = event.lines.push(text::sanic_boots_line(), 0xFF_FFFFFF);
@@ -48,13 +64,52 @@ pub(crate) fn tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>, f
     }
 }
 
+const ATTACK_DAMAGE: &str = "attribute.name.attack_damage";
+
+fn attack_damage_line(line: &Text, attribute: &str) -> bool {
+    let matches = match &line.content {
+        TextContent::Literal(value) => value.contains(attribute),
+        TextContent::Translatable { key, arguments, .. } => {
+            key == ATTACK_DAMAGE || arguments.iter().any(|arg| attack_damage_line(arg, attribute))
+        }
+        _ => false,
+    };
+    matches || line.children.iter().any(|child| attack_damage_line(child, attribute))
+}
+
+/// LudicrousEvents.java:178-194.
+fn infinity_damage_line(infinity: &str) -> Text {
+    let mut line = Text::literal("+");
+    line.style.color = Some("blue".to_owned());
+    line.append(text::make_fabulous(infinity))
+        .append(Text::literal(" "))
+        .append(Text::translate(ATTACK_DAMAGE, Vec::new()))
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn diamond_lattice_and_gear_have_no_line() {
         assert_eq!(super::tooltip_key("avaritia:diamond_lattice"), None);
         assert_eq!(super::tooltip_key("avaritia:neutronium_gear"), None);
         assert_eq!(super::tooltip_key("avaritia:infinity_ingot"), Some("tooltip.infinity_ingot.desc"));
         assert_eq!(super::tooltip_key("avaritia:skull_sword"), Some("tooltip.skullfire_sword.desc"));
+    }
+
+    #[test]
+    fn only_the_damage_stat_matches_the_cosmos_tooltip_replacement() {
+        let translated = Text::translate("attribute.modifier.equals.0", vec![
+            Text::literal("8"),
+            Text::translate(ATTACK_DAMAGE, Vec::new()),
+        ]);
+        assert!(attack_damage_line(&translated, "Урон при атаке"));
+        assert!(attack_damage_line(&Text::literal("8 Attack Damage"), "Attack Damage"));
+        assert!(!attack_damage_line(&Text::literal("1.6 Attack Speed"), "Attack Damage"));
+        let replacement = infinity_damage_line("Infinity");
+        assert_eq!(replacement.style.color.as_deref(), Some("blue"));
+        assert_eq!(replacement.children[0].children.len(), 8);
+        assert!(attack_damage_line(&replacement, "Attack Damage"));
     }
 }

@@ -26,11 +26,10 @@ pub(crate) const SANIC: [&str; 30] = [
 
 /// Items with `LudicrousItems.cosmic` rarity in Java (red name: `EnumChatFormatting.RED`).
 /// Mirrors `ItemResource` meta 6 (`infinity_ingot`), `ItemSingularity` meta 11 (`clay_singularity`),
-/// `ItemMatterCluster`, `ItemArmorInfinity`, and the 5 Infinity tools.
-pub(crate) const COSMIC_ITEMS: [(&str, &str); 12] = [
+/// `ItemArmorInfinity` and the 5 Infinity tools. Matter Clusters handle their own fill-dependent name.
+pub(crate) const COSMIC_ITEMS: [(&str, &str); 11] = [
     ("avaritia:infinity_ingot", "item.avaritia.infinity_ingot"),
     ("avaritia:clay_singularity", "item.avaritia.clay_singularity"),
-    ("avaritia:matter_cluster", "item.avaritia.matter_cluster"),
     ("avaritia:infinity_pickaxe", "item.avaritia.infinity_pickaxe"),
     ("avaritia:infinity_sword", "item.avaritia.infinity_sword"),
     ("avaritia:infinity_shovel", "item.avaritia.infinity_shovel"),
@@ -141,8 +140,8 @@ mod tests {
     }
 
     #[test]
-    fn cosmic_item_table_has_all_12_items() {
-        assert_eq!(COSMIC_ITEMS.len(), 12);
+    fn cosmic_item_table_has_all_fixed_names() {
+        assert_eq!(COSMIC_ITEMS.len(), 11);
         assert!(COSMIC_ITEMS.iter().any(|(id, _)| *id == "avaritia:infinity_sword"));
         assert!(COSMIC_ITEMS.iter().any(|(id, _)| *id == "avaritia:clay_singularity"));
     }

@@ -427,6 +427,11 @@ def convert_lang(src):
             out[m[k]] = v
         elif k.startswith(KEEP_PREFIXES) and not k.startswith(DROP_TOOLTIPS):
             out[k] = v.replace("%,d", "%s")
+    # Modern DamageSource uses the .item key if the attacker named their sword.
+    # Java's infinity source ignores the sword name and uses the same text.
+    for variant in range(1, 5):
+        key = f"death.attack.infinity.{variant}"
+        out[f"{key}.item"] = out[key]
     return dict(sorted(out.items()))
 
 
@@ -624,12 +629,30 @@ def write_all(w):
         "infinity_chest": ["infinity_armor_1", "cosmic_infinity_armor_1"],
         "infinity_pants": ["infinity_armor_2", "cosmic_infinity_armor_2"],
         "infinity_shoes": ["infinity_armor_3", "cosmic_infinity_armor_3"],
-        "matter_cluster": ["mattercluster", "cosmic_mattercluster"],
     }
 
     # Items.
     def item_files(iid, texture, handheld=False, tints=None, layers=None):
         parent = "minecraft:item/handheld" if handheld else "minecraft:item/generated"
+        if iid == "matter_cluster":
+            def cluster_model(model, texture):
+                w.json(f"assets/{ID}/models/item/{model}.json", {
+                    "parent": parent, "textures": {
+                        "layer0": f"{ID}:item/{texture}",
+                        "layer1": {"sprite": f"{ID}:item/cosmic_{texture}", "force_translucent": True},
+                    },
+                })
+                return {
+                    "type": "minecraft:model", "model": f"{ID}:item/{model}",
+                    "tints": [{"type": "minecraft:constant", "value": -1}, {"type": f"{ID}:cluster_mask"}],
+                }
+
+            w.json(f"assets/{ID}/items/{iid}.json", {"model": {
+                "type": "minecraft:condition", "property": f"{ID}:cluster_full",
+                "on_true": cluster_model("matter_cluster_full", "mattercluster_full"),
+                "on_false": cluster_model(iid, "mattercluster"),
+            }})
+            return
         tex_layers = layers or cosmic_item_layers.get(iid) or [texture]
         textures = {f"layer{i}": f"{ID}:item/{t}" for i, t in enumerate(tex_layers)}
         w.json(f"assets/{ID}/models/item/{iid}.json", {"parent": parent, "textures": textures})
@@ -842,12 +865,15 @@ MODE_MODELS = {"infinity_pickaxe": "infinity_hammer", "infinity_shovel": "infini
 
 
 def write_gear(w):
-    for name, tags in DAMAGE_TYPES.items():
-        w.json(f"data/{ID}/damage_type/{name}.json", {"message_id": "infinity", "scaling": "never", "exhaustion": 0.0})
     by_tag = {}
     for name, tags in DAMAGE_TYPES.items():
-        for t in tags:
-            by_tag.setdefault(t, []).append(a(name))
+        for variant in range(5):
+            suffix = f"_{variant}" if variant else ""
+            message = f"infinity.{variant}" if variant else "infinity"
+            w.json(f"data/{ID}/damage_type/{name}{suffix}.json",
+                   {"message_id": message, "scaling": "never", "exhaustion": 0.0})
+            for tag in tags:
+                by_tag.setdefault(tag, []).append(a(f"{name}{suffix}"))
     for t, values in sorted(by_tag.items()):
         w.json(f"data/minecraft/tags/damage_type/{t}.json", {"values": values})
     for name, values in GEAR_BLOCK_TAGS.items():
@@ -973,6 +999,8 @@ def self_check(root):
             with open(os.path.join(dirpath, name), encoding="utf-8") as f:
                 model = json.load(f)
             for t in model.get("textures", {}).values():
+                if isinstance(t, dict):
+                    t = t["sprite"]
                 ns, path = t.split(":")
                 png = os.path.join(root, "assets", ns, "textures", path + ".png")
                 if ns == ID and not os.path.exists(png):
