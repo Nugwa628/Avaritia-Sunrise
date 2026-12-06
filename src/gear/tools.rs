@@ -28,6 +28,12 @@ struct Hammering {
 
 static HAMMERING: Mutex<Option<Hammering>> = Mutex::new(None);
 
+/// Java's `World.setBlock(x, y, z, block)` flags (3): neighbours notified and the change sent to clients.
+/// `BlockUpdateFlags::default()` is none of them, which left the clients showing the old block.
+fn set_block_flags() -> BlockUpdateFlags {
+    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS
+}
+
 /// `ItemAxeInfinity.blockSwappers`: fellings waiting for their level's next tick.
 static FELLINGS: Mutex<Vec<(LevelRef, u128, Felling)>> = Mutex::new(Vec::new());
 
@@ -221,7 +227,7 @@ fn remove_block(
             return None;
         }
         if let Some(dirt) = host.block_state_default(k.dirt) {
-            let _ = level.set_block(host, pos, dirt, BlockUpdateFlags::default());
+            let _ = level.set_block(host, pos, dirt, set_block_flags());
         }
         return None;
     }
@@ -469,7 +475,7 @@ pub(crate) fn left_click_block(host: &mut dyn ServerHost, event: &mut LeftClickB
         drop_item(host, level, pos, ItemStack::of(item));
     }
     if let Some(air) = host.block_state_id("minecraft:air") {
-        let _ = level.set_block(host, pos, air, BlockUpdateFlags::default());
+        let _ = level.set_block(host, pos, air, set_block_flags());
     }
     let _ = level.block_break_effect(host, pos, state);
     Flow::Continue
