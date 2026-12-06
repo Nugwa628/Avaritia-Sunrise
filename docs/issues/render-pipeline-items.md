@@ -1,5 +1,7 @@
 # Draft Sunrise Engine Issue: Honour `RenderSetup.pipeline`, custom textures, and per-draw uniforms on special item renderers and posed entity layers
 
+> **Status (2026-12-06):** not filed as its own issue. Posted as a use case on sunrise#5992: https://github.com/sunrise-org/sunrise/issues/5992#issuecomment-7456638013 (see also sunrise#5786; #7109 did the lightmap, outline and glint parts but not the pipeline).
+
 > **Status:** Draft only (not filed). Prepared during the Avaritia 1.100 port (`alpha.4` rendering) against Sunrise Dev `814d486a73389a36d02a4e5b1e04e43edd13a439`.
 
 ## Summary

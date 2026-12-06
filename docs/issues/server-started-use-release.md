@@ -1,5 +1,7 @@
 # Draft Sunrise Engine Issue: A use started by `LivingRef::start_using_item` on the server is never released by the player's client
 
+> **Status (2026-12-06):** shelved, not filed. No PARITY row depends on it any more (the bow and sword use the game's own item use). Related but different: sunrise#7155 / PR #7831 (stop a use without releasing it).
+
 > **Status:** Draft only (not filed). Prepared during the Avaritia 1.100 port against Sunrise Dev
 > `814d486a73389a36d02a4e5b1e04e43edd13a439`. No existing Sunrise issue found for this in the pin's docs
 > (`docs/modding/src`, `ROADMAP.md`, `nightly-notes.md`). Before filing, check the mod-side alternative at the end:

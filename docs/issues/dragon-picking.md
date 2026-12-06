@@ -1,5 +1,7 @@
 # Draft Sunrise Engine Issue: the Ender Dragon is invisible to `sunrise-ctl` targeting and to `hurt_enemy`
 
+> **Status (2026-12-06):** filed as https://github.com/sunrise-org/sunrise/issues/8279 (the agent-control half cross-references #7300 / #7940).
+
 > **Status:** Draft only (not filed). Prepared during the Avaritia 1.100 port against Sunrise Dev
 > `814d486a73389a36d02a4e5b1e04e43edd13a439`, from reading the source only (no game run; behaviour below is Untested in
 > game). No existing Sunrise issue found for this in the pin's docs. Evidence and the test recipe:

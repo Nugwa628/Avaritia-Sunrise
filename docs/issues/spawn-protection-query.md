@@ -1,5 +1,7 @@
 # Draft Sunrise Engine Issue: Ask spawn protection (`ServerLevel.mayInteract`) for a connected player and a position
 
+> **Status (2026-12-06):** not filed; already covered by sunrise#8009 (`PlayerRef::may_interact`, claimed). Our use case is posted there: https://github.com/sunrise-org/sunrise/issues/8009#issuecomment-7456638293
+
 > **Status:** Draft only (not filed). Prepared during the Avaritia 1.100 port against Sunrise Dev
 > `814d486a73389a36d02a4e5b1e04e43edd13a439`. No existing Sunrise issue found for this in the pin's docs
 > (`docs/modding/src`, `ROADMAP.md`, `nightly-notes.md`); the only Sunrise issue this repository tracks is
