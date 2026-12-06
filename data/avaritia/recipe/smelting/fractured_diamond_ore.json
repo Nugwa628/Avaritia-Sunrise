@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
+      "option": "fractured",
+      "value": true
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "type": "avaritia:fractured_ore",
+    "ore": "minecraft:diamond_ore"
+  },
+  "result": {
+    "id": "minecraft:diamond"
+  },
+  "experience": 1.0,
+  "cookingtime": 200
+}

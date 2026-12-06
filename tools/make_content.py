@@ -174,6 +174,34 @@ ITEMS = [
      "infinity_armor_2", armor(12, "legs")),
     ("infinity_shoes", "Infinity_Shoes", "item.infinity_armor_3.name", "minecraft:netherite_boots", "cosmic", 1,
      "infinity_armor_3", boots()),
+    ("fractured_ore", "Fractured_Ore", "item.avaritia_fracturedore.name", "minecraft:diamond", "common", 64,
+     "fracturedore", {}),
+]
+# ItemFracturedOre.getSubItems is empty in Java so fractured ores don't clutter the creative tab.
+CREATIVE_TAB_EXCLUDE = {"fractured_ore"}
+
+# Vanilla 26.3 ores for c:ores/* tags and ItemFracturedOre smelting/blasting recipes:
+# (material_tag, ore_id, smelting_result, experience)
+VANILLA_ORES = [
+    ("coal", "minecraft:coal_ore", "minecraft:coal", 0.1),
+    ("coal", "minecraft:deepslate_coal_ore", "minecraft:coal", 0.1),
+    ("iron", "minecraft:iron_ore", "minecraft:iron_ingot", 0.7),
+    ("iron", "minecraft:deepslate_iron_ore", "minecraft:iron_ingot", 0.7),
+    ("copper", "minecraft:copper_ore", "minecraft:copper_ingot", 0.7),
+    ("copper", "minecraft:deepslate_copper_ore", "minecraft:copper_ingot", 0.7),
+    ("gold", "minecraft:gold_ore", "minecraft:gold_ingot", 1.0),
+    ("gold", "minecraft:deepslate_gold_ore", "minecraft:gold_ingot", 1.0),
+    ("gold", "minecraft:nether_gold_ore", "minecraft:gold_ingot", 1.0),
+    ("redstone", "minecraft:redstone_ore", "minecraft:redstone", 0.7),
+    ("redstone", "minecraft:deepslate_redstone_ore", "minecraft:redstone", 0.7),
+    ("emerald", "minecraft:emerald_ore", "minecraft:emerald", 1.0),
+    ("emerald", "minecraft:deepslate_emerald_ore", "minecraft:emerald", 1.0),
+    ("lapis", "minecraft:lapis_ore", "minecraft:lapis_lazuli", 0.2),
+    ("lapis", "minecraft:deepslate_lapis_ore", "minecraft:lapis_lazuli", 0.2),
+    ("diamond", "minecraft:diamond_ore", "minecraft:diamond", 1.0),
+    ("diamond", "minecraft:deepslate_diamond_ore", "minecraft:diamond", 1.0),
+    ("quartz", "minecraft:nether_quartz_ore", "minecraft:quartz", 0.2),
+    ("netherite_scrap", "minecraft:ancient_debris", "minecraft:netherite_scrap", 2.0),
 ]
 HANDHELD = {"skull_sword", "infinity_pickaxe", "infinity_sword", "infinity_shovel", "infinity_axe"}
 # Java's createEntity overrides and the two ItemResource variants it protects.
@@ -392,6 +420,7 @@ def lang_map():
         m[f"item.singularity_{s}.name"] = f"item.{ID}.{s}_singularity"
     for i in ITEMS:
         m[i[2]] = f"item.{ID}.{i[0]}"
+    m["item.avaritia_fracturedore.prefix"] = f"item.{ID}.fractured_ore.prefix"
     m["item.avaritia_mattercluster.full.name"] = f"item.{ID}.matter_cluster.full"
     m["item.avaritia_mattercluster.veryfull.name"] = f"item.{ID}.matter_cluster.veryfull"
     for b in BLOCKS:
@@ -716,6 +745,31 @@ def write_all(w):
                     },
                 }
             })
+        elif iid == "fractured_ore":
+            # FracturedOreRenderer: tinted fracturedore sprite when `ore` component is set, else fracturedore + unknown.
+            w.json(f"assets/{ID}/models/item/fractured_ore.json", {
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": f"{ID}:item/fracturedore"},
+            })
+            w.json(f"assets/{ID}/models/item/fractured_ore_unknown.json", {
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": f"{ID}:item/fracturedore", "layer1": f"{ID}:item/unknown"},
+            })
+            w.json(f"assets/{ID}/items/fractured_ore.json", {
+                "model": {
+                    "type": "minecraft:condition",
+                    "property": f"{ID}:fractured_ore_known",
+                    "on_true": {
+                        "type": "minecraft:model",
+                        "model": f"{ID}:item/fractured_ore",
+                        "tints": [{"type": f"{ID}:fractured_ore"}],
+                    },
+                    "on_false": {
+                        "type": "minecraft:model",
+                        "model": f"{ID}:item/fractured_ore_unknown",
+                    },
+                }
+            })
         else:
             item_files(iid, texture, handheld=iid in HANDHELD)
 
@@ -723,12 +777,21 @@ def write_all(w):
     w.json(f"data/{ID}/tags/item/singularities.json", {"values": [a(f"{s}_singularity") for s, *_ in SINGULARITIES]})
     for tag, values in C_TAGS.items():
         w.json(f"data/c/tags/item/{tag}.json", {"values": values})
+    # c:ores and c:ores/<material> item & block tags for vanilla ores (used by Config.fractured).
+    ores_by_mat = {}
+    for mat, ore_id, _, _ in VANILLA_ORES:
+        ores_by_mat.setdefault(mat, []).append(ore_id)
+    for kind in ("item", "block"):
+        for mat, ore_ids in sorted(ores_by_mat.items()):
+            w.json(f"data/c/tags/{kind}/ores/{mat}.json", {"values": ore_ids})
+        w.json(f"data/c/tags/{kind}/ores.json", {"values": [f"#c:ores/{mat}" for mat in sorted(ores_by_mat)]})
 
     # The creative tab (Avaritia.tab, its icon the Resource item: the Diamond Lattice), in registration order.
     tab = ([a(b) for b in ["double_craft", "triple_craft", "dire_crafting"]] + [a(r[0]) for r in RESOURCES] +
            [a(b) for b in ["crystal_matrix", "neutronium_block", "infinity_block", "neutron_collector",
                            "neutronium_compressor", "cluster_opener"]] +
-           [a(f"{s}_singularity") for s, *_ in SINGULARITIES] + [a(i[0]) for i in ITEMS])
+           [a(f"{s}_singularity") for s, *_ in SINGULARITIES] +
+           [a(i[0]) for i in ITEMS if i[0] not in CREATIVE_TAB_EXCLUDE])
     w.json(f"data/{ID}/sunrise/creative_tab/avaritia.json",
            {"title": "itemGroup.avaritia", "icon": a("diamond_lattice"), "items": tab})
 
@@ -784,6 +847,21 @@ def write_all(w):
             conds.append({"type": f"{ID}:config", "option": option, "value": True})
         r = conditioned(r, *conds)
         w.json(f"data/{ID}/recipe/compressor/{s}_singularity.json", r)
+    # ItemFracturedOre smelting/blasting recipes (gated on Config.fractured and not craftingOnly).
+    fractured_cond = {"type": f"{ID}:config", "option": "fractured", "value": True}
+    for _, ore_id, result_id, xp in VANILLA_ORES:
+        ore_path = ore_id.split(":", 1)[1]
+        ing = {"type": f"{ID}:fractured_ore", "ore": ore_id}
+        for kind, folder, time in [("minecraft:smelting", "smelting", 200), ("minecraft:blasting", "blasting", 100)]:
+            r = conditioned({
+                "type": kind,
+                "category": "misc",
+                "ingredient": ing,
+                "result": {"id": result_id},
+                "experience": xp,
+                "cookingtime": time,
+            }, NOT_CRAFTING_ONLY, fractured_cond)
+            w.json(f"data/{ID}/recipe/{folder}/fractured_{ore_path}.json", r)
 
     # Advancements.
     for name, icon, parent, trigger in ADVANCEMENTS:
@@ -904,10 +982,9 @@ def mapping_md():
         out.append(f"| `{old}` | {meta} | `{new}` | {name} |")
     out += [
         "",
-        "Not registered by this port: `Avaritia:Fractured_Ore` (off by default, `Config.fractured`; it needs other",
-        "mods' ores), `Avaritia:Akashic_Record`, `Avaritia:Orb_Armok`, the combs and `beesource`, `Avaritia:big_pearl`,",
-        "`Avaritia:Infinitato` and the Botania flowers: they belong to the Thaumcraft, Blood Magic, Forestry and Botania",
-        "compat modules, which wait until those mods exist on Sunrise.",
+        "Not registered by this port: `Avaritia:Akashic_Record`, `Avaritia:Orb_Armok`, the combs and `beesource`,",
+        "`Avaritia:big_pearl`, `Avaritia:Infinitato` and the Botania flowers: they belong to the Thaumcraft, Blood Magic,",
+        "Forestry and Botania compat modules, which wait until those mods exist on Sunrise.",
         "",
     ]
     return "\n".join(out)

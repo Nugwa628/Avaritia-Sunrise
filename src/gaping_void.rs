@@ -3,6 +3,7 @@ use mod_api::*;
 use std::cell::Cell;
 use std::f64::consts::TAU;
 use std::ops::ControlFlow;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 pub(crate) const PEARL: &str = "avaritia:endest_pearl";
@@ -18,6 +19,18 @@ const PARTICLE_RANGE: f64 = 32.0;
 
 /// The age attachment and the portal particle, for the client's own particles.
 static CLIENT: OnceLock<(AttachmentKey<i32>, ParticleOptions)> = OnceLock::new();
+
+/// Nearby Gaping Voids sampled on the client tick, used per frame to drive the fullscreen fade overlay.
+#[derive(Clone, Copy)]
+struct VoidSnapshot {
+    pos: [f64; 3],
+    age: i32,
+}
+
+static NEARBY_VOIDS: Mutex<Vec<VoidSnapshot>> = Mutex::new(Vec::new());
+/// Current frame's fullscreen fade ARGB (`0` when outside every void's fade range).
+static VOID_FADE_ARGB: AtomicU32 = AtomicU32::new(0);
+pub(crate) const FADE_LAYER_ID: &str = "avaritia:gaping_void_fade";
 
 pub(crate) fn register(r: &mut dyn Registrar) -> AttachmentKey<i32> {
     r.declare_general_entity(
@@ -393,10 +406,12 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
             ControlFlow::Continue(())
         },
     );
+    let mut snapshots = Vec::with_capacity(voids.len());
     for void in voids {
         let Some(center) = void.position(&*host) else { continue };
         let host_any: &mut dyn Host = &mut *host;
         let Ok(age) = age_key.get(host_any, Holder::Entity(void.id()), |age| *age) else { continue };
+        snapshots.push(VoidSnapshot { pos: center, age });
         let size = void_scale(f64::from(age)) * 0.5 - 0.2;
         let mut rng = ORBIT_RANDOM.lock().unwrap_or_else(|e| e.into_inner());
         for _ in 0..ORBIT_PARTICLES {
@@ -406,6 +421,42 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
             let _ = host.add_particle(portal, pos, direction.map(|d| d * 4.5));
         }
     }
+    *NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner()) = snapshots;
+}
+
+/// Computes the current frame's fullscreen fade ARGB from the camera's distance to all nearby Gaping Voids
+/// (`RenderGapingVoid.java:40-41, 104-132`). Called once per world frame from `submit_custom_geometry`, before HUD
+/// layers draw, so the fade works regardless of look direction (never frustum-culled) and clears immediately once
+/// out of range.
+pub(crate) fn update_fade(view: &WorldRenderView<'_>) {
+    let camera = view.camera_position();
+    let partial = f64::from(view.partial_tick);
+    let voids = NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
+    let argb = combine_fades(voids.iter().map(|v| {
+        let offset = std::array::from_fn(|axis| v.pos[axis] - camera[axis]);
+        fade_argb(f64::from(v.age) + partial, length(offset))
+    }));
+    VOID_FADE_ARGB.store(argb, Ordering::Relaxed);
+}
+
+/// Registers the `avaritia:gaping_void_fade` HUD layer (`GuiLayerPlacement::BelowAll`, matching Java drawing the
+/// fade in the world pass underneath the HUD, and still dispatching under F1).
+pub(crate) fn register_fade_layer(event: &mut RegisterGuiLayersEvent<'_>) {
+    event.layers.register(
+        FADE_LAYER_ID.into(),
+        GuiLayerPlacement::BelowAll,
+        Box::new(|host, draw| {
+            if host.local_player().is_none() {
+                VOID_FADE_ARGB.store(0, Ordering::Relaxed);
+                return;
+            }
+            let argb = VOID_FADE_ARGB.load(Ordering::Relaxed);
+            if (argb >> 24) != 0 {
+                let [w, h] = draw.size();
+                draw.fill([0.0, 0.0, w, h], argb);
+            }
+        }),
+    );
 }
 
 fn length(vector: [f64; 3]) -> f64 {
@@ -451,6 +502,72 @@ fn void_damage(distance: f64, radius: f64) -> f32 {
     }
 }
 
+/// `RenderGapingVoid.setColour`: white flash at birth (`life < 1/30`) and collapse (`life > 0.95`), black in between.
+pub(crate) fn void_glow(age: f64) -> f64 {
+    let life = age.clamp(0.0, f64::from(LIFETIME)) / f64::from(LIFETIME);
+    ((life - COLLAPSE) / (1.0 - COLLAPSE))
+        .max(0.0)
+        .max(1.0 - life * 30.0)
+        .clamp(0.0, 1.0)
+}
+
+/// `RenderGapingVoid.java:40-41`: `(fullfadedist, fadedist)` for a void of `scale`.
+pub(crate) fn fade_distances(scale: f64) -> (f64, f64) {
+    let full = 0.6 * scale;
+    (full, full + 1.5)
+}
+
+/// `RenderGapingVoid.java:104-109`: smoothstep fullscreen fade alpha for camera `distance` and void `scale`.
+pub(crate) fn fade_alpha(distance: f64, scale: f64) -> f64 {
+    if scale <= 0.0 {
+        return 0.0;
+    }
+    let (full, fade) = fade_distances(scale);
+    if distance > fade {
+        return 0.0;
+    }
+    if distance < full {
+        return 1.0;
+    }
+    let t = (1.0 - (distance - full) / (fade - full)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Fullscreen fade ARGB (`0xAARRGGBB`) for a single Gaping Void at `age` and camera `distance`.
+pub(crate) fn fade_argb(age: f64, distance: f64) -> u32 {
+    let alpha = fade_alpha(distance, void_scale(age));
+    let a = (alpha * 255.0).round().clamp(0.0, 255.0) as u32;
+    if a == 0 {
+        return 0;
+    }
+    let c = (void_glow(age) * 255.0).round().clamp(0.0, 255.0) as u32;
+    (a << 24) | (c * 0x010101)
+}
+
+/// Composites multiple grayscale fade ARGB overlays using standard source-over blending.
+pub(crate) fn combine_fades(fades: impl IntoIterator<Item = u32>) -> u32 {
+    let mut dst_a = 0.0_f64;
+    let mut dst_c = 0.0_f64;
+    for argb in fades {
+        let sa = f64::from(argb >> 24) / 255.0;
+        if sa <= 0.0 {
+            continue;
+        }
+        let sc = f64::from(argb & 0xFF) / 255.0;
+        let out_a = sa + dst_a * (1.0 - sa);
+        if out_a > 0.0 {
+            dst_c = (sc * sa + dst_c * dst_a * (1.0 - sa)) / out_a;
+            dst_a = out_a;
+        }
+    }
+    let a = (dst_a * 255.0).round().clamp(0.0, 255.0) as u32;
+    if a == 0 {
+        return 0;
+    }
+    let c = (dst_c * 255.0).round().clamp(0.0, 255.0) as u32;
+    (a << 24) | (c * 0x010101)
+}
+
 pub(crate) struct Renderer(pub AttachmentKey<i32>);
 
 impl EntityRenderer for Renderer {
@@ -468,11 +585,7 @@ impl EntityRenderer for Renderer {
         let age = f64::from(age) + f64::from(entity.partial);
         let scale = void_scale(age) as f32;
         let distance = entity.distance_to_camera_sq.sqrt() as f32;
-        let life = age / f64::from(LIFETIME);
-        let glow = ((1.0 - life * 30.0)
-            .max((life - COLLAPSE) / (1.0 - COLLAPSE))
-            .clamp(0.0, 1.0)
-            * 255.0) as u32;
+        let glow = (void_glow(age) * 255.0) as u32;
         let up = draw.view().camera_up();
         let horizontal = draw.view().camera_left();
         let point =
@@ -568,5 +681,38 @@ mod tests {
         assert_eq!(void_damage(1.0, early), 0.0);
         assert_eq!(void_damage(4.75, full), 3.0);
         assert_eq!(void_damage(4.751, full), 0.0);
+    }
+
+    #[test]
+    fn fullscreen_fade_follows_java_smoothstep_and_glow_curve() {
+        // At peak size (scale = 10.0), fullfadedist = 6.0 and fadedist = 7.5.
+        let peak_age = f64::from(LIFETIME) * COLLAPSE;
+        assert_eq!(fade_distances(10.0), (6.0, 7.5));
+        assert_eq!(fade_alpha(0.0, 10.0), 1.0);
+        assert_eq!(fade_alpha(5.99, 10.0), 1.0);
+        assert_eq!(fade_alpha(6.0, 10.0), 1.0);
+        // Midpoint of [6.0, 7.5] is 6.75 -> smoothstep(0.5) == 0.5.
+        assert!((fade_alpha(6.75, 10.0) - 0.5).abs() < 1e-12);
+        assert_eq!(fade_alpha(7.5, 10.0), 0.0);
+        assert_eq!(fade_alpha(7.51, 10.0), 0.0);
+        assert_eq!(fade_alpha(0.0, 0.0), 0.0);
+
+        // Birth flash (age 0) is white; mid-life (age 90) is pitch black; collapse (age 186) is white.
+        assert_eq!(void_glow(0.0), 1.0);
+        assert_eq!(void_glow(90.0), 0.0);
+        assert_eq!(void_glow(f64::from(LIFETIME)), 1.0);
+
+        // Inside full fade at mid-life: opaque black (0xFF00_0000).
+        assert_eq!(fade_argb(90.0, 1.0), 0xFF00_0000);
+        // Inside full fade at birth: opaque white (0xFFFF_FFFF).
+        assert_eq!(fade_argb(0.0, 0.0), 0xFFFF_FFFF);
+        // Outside fade range: transparent (0).
+        assert_eq!(fade_argb(peak_age, 8.0), 0);
+
+        // Combining fades: single void unchanged; empty is 0; two overlapping black fades intensify alpha.
+        assert_eq!(combine_fades([]), 0);
+        assert_eq!(combine_fades([0x8000_0000]), 0x8000_0000);
+        let combined = combine_fades([0x8000_0000, 0x8000_0000]);
+        assert!((combined >> 24) > 0xB0 && (combined & 0x00FF_FFFF) == 0);
     }
 }

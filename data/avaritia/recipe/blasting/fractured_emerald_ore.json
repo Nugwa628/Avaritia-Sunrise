@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "avaritia:config",
+      "option": "craftingOnly",
+      "value": false
+    },
+    {
+      "type": "avaritia:config",
+      "option": "fractured",
+      "value": true
+    }
+  ],
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": {
+    "type": "avaritia:fractured_ore",
+    "ore": "minecraft:emerald_ore"
+  },
+  "result": {
+    "id": "minecraft:emerald"
+  },
+  "experience": 1.0,
+  "cookingtime": 100
+}

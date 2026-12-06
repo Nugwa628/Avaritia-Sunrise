@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "avaritia:fractured_ore_known",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "avaritia:item/fractured_ore",
+      "tints": [
+        {
+          "type": "avaritia:fractured_ore"
+        }
+      ]
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "avaritia:item/fractured_ore_unknown"
+    }
+  }
+}
