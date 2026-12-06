@@ -193,6 +193,13 @@ impl Hooks for Mod {
         panel_sync::disconnect();
     }
 
+    /// Every join that reaches configuration (a new server, a transfer; not a play-to-configuration switch) starts
+    /// from the client's own panel config until that server's task sends its own. Gives no identity (abstains).
+    fn client_identity(&self, _context: &dyn ClientIdentityHost, _event: &mut ClientIdentityEvent) -> Option<ClientIdentity> {
+        panel_sync::disconnect();
+        None
+    }
+
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
         if let Some(player) = host.player(event.player) {
             dire::award_catalyst(host, player, event.stack);
