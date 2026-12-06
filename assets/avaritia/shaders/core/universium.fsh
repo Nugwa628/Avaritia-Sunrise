@@ -60,6 +60,10 @@ void main() {
 
     vec3 light = vertexColor.rgb * ColorModulator.rgb * lightlevel;
     vec4 mask = texture(maskTexture, texCoord0);
+    float alpha = mask.a * opacity * vertexColor.a * ColorModulator.a;
+    if (alpha <= 0.001) {
+        discard;
+    }
 
     float oneOverExternalScale = 1.0 / externalScale;
     int uvtiles = 16;
@@ -167,5 +171,5 @@ void main() {
     // apply lighting
     vec3 shade = light * lightmix + vec3(1.0 - lightmix);
 
-    fragColor = vec4(col * shade, mask.a * opacity * vertexColor.a * ColorModulator.a);
+    fragColor = vec4(col * shade, alpha);
 }
