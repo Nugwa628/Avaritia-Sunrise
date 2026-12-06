@@ -221,8 +221,8 @@ fn thrower(host: &dyn Host, void: EntityRef) -> Option<PlayerRef> {
     host.living(void.owner(host)?)?.player(host)
 }
 
-/// The Void's destruction asks the thrower's break checks and the server's `break_block` vetoes (protection) for
-/// each block, as the thrower breaking it would. Java breaks without asking; a Void with no thrower here (gone,
+/// The Void's destruction asks the thrower's break checks, the server's `break_block` vetoes (protection mods) and
+/// vanilla's spawn protection for the thrower for each block, as the thrower breaking it would. Java breaks without asking; a Void with no thrower here (gone,
 /// in another level, or none) breaks nothing.
 fn break_blocks(
     host: &mut dyn ServerHost,
@@ -345,8 +345,8 @@ pub(crate) fn filter_collapse(host: &mut dyn ServerHost, event: &mut ExplosionDe
         COLLAPSE_BLAST.set(Some(blast));
         return;
     }
-    // Keep the air cells the explosion uses to place fire. A thrower here has their break vetoes asked, as for the
-    // Void's own destruction (a veto drops the block; no answer leaves the explosion's own rules); without a thrower
+    // Keep the air cells the explosion uses to place fire. A thrower here has their break vetoes and spawn protection
+    // asked, as for the Void's own destruction (a veto drops the block; no answer leaves the explosion's own rules); without a thrower
     // it is an ordinary explosion under the server's explosion rules.
     event.blocks.retain(|&pos| {
         let Some(state) = blast.level.block_state(host, pos) else {
