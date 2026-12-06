@@ -274,14 +274,16 @@ echo "== explosion resistance: a powered creeper's blast of power 240 beside eac
 # A ray reaching a block loses (resistance + 0.3) * 0.3 and breaks it while any is left: power 240 rays arrive with
 # about 165 to 310, so a resistance of 400 breaks and Java's 1200 (setResistance(2000) * 3 / 5, obsidian's) holds.
 # Far (1000 blocks) from everything else: rays of that power run a few hundred blocks through air.
-cmd "gamemode creative"; cmd "forceload add 992 992 1008 1008"; tpp 1000.5 280 990.5; w 60
+# The player stands on a block near the blast: a hostile mob more than 128 blocks from every player despawns.
+cmd "gamemode creative"; cmd "forceload add 992 992 1008 1008"; w 20; cmd "setblock 1000 279 990 minecraft:glass"
+tpp 1000.5 280 990.5; w 60
 EX=1000; EY=300; EZ=1000
 cmd "setblock $((EX+1)) $EY $EZ avaritia:neutronium_block"; cmd "setblock $((EX-1)) $EY $EZ minecraft:obsidian"
 cmd "setblock $EX $EY $((EZ+1)) avaritia:crystal_matrix"; cmd "setblock $EX $EY $((EZ-1)) avaritia:infinity_block"
 cmd "setblock $EX $((EY+1)) $EZ avaritia:dire_crafting"; cmd "setblock $EX $((EY-1)) $EZ avaritia:neutron_collector"; w 5
-cmd "difficulty easy"; cmd "gamerule spawn_mobs true"   # with spawn_mobs false the summoned creeper never goes off
+cmd "difficulty easy"
 cmd "summon creeper $EX.5 $EY $EZ.5 {powered:1b,ExplosionRadius:120b,Fuse:0s,ignited:1b,NoGravity:1b,NoAI:1b}"; w 60
-cmd "difficulty peaceful"; cmd "gamerule spawn_mobs false"
+cmd "difficulty peaceful"
 for p in "$((EX-1)) $EY $EZ obsidian" "$((EX+1)) $EY $EZ neutronium_block" "$EX $EY $((EZ+1)) crystal_matrix" "$EX $EY $((EZ-1)) infinity_block" "$EX $((EY+1)) $EZ dire_crafting"; do
   read -r -a q <<< "$p"; set -- "${q[@]}"
   check "the blast leaves $4 standing" "$(c block "$1" "$2" "$3")" "\"$4\"\\|:$4\""
