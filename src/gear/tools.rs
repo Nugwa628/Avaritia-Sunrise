@@ -5,6 +5,7 @@
 //!
 //! Every block an area break or a felling takes is broken as the player breaks it (`PlayerRef::destroy_block`),
 //! so loot, fortune, statistics and protection follow the player's break, as `removedByPlayer` + `harvestBlock` did.
+//! Vanilla's spawn protection, which that break doesn't ask, is asked first (`crate::protection`).
 //! An area break's drops are kept while it runs (`block_drops`) and come out as Matter Clusters at the block mined.
 
 use super::area::{self, Felling, Neighbour, Tool};
@@ -57,9 +58,8 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// `CommonHooks.fireBlockBreak` asked for `player` at `pos` without breaking anything
 /// (`PlayerRef::break_canceled`): the player's own break checks and every `break_block` veto (protection mods).
-/// This mod's own `break_block` stays quiet meanwhile. True when the break would be refused, or the game can't say.
-/// Sunrise has no spawn-protection ask for a connected player (`ServerLevel.mayInteract` is only checked on a fake
-/// player's actions), so spawn protection is not part of it.
+/// This mod's own `break_block` stays quiet meanwhile, and vanilla's spawn protection (`crate::protection`), which
+/// Sunrise's ask leaves out, comes first. True when the break would be refused, or the game can't say.
 pub(crate) fn break_refused(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> bool {
     break_canceled(host, player, pos) != Some(false)
 }
@@ -67,6 +67,9 @@ pub(crate) fn break_refused(host: &mut dyn ServerHost, player: PlayerRef, pos: [
 /// [`break_refused`]'s raw answer: None when the game can't say (the player isn't here, an unloaded block, too
 /// deeply nested).
 pub(crate) fn break_canceled(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> Option<bool> {
+    if crate::protection::protects(&*host, player, pos) {
+        return Some(true);
+    }
     let was = std::mem::replace(&mut *lock(&BUSY), true);
     let canceled = player.break_canceled(host, pos);
     *lock(&BUSY) = was;
@@ -223,6 +226,10 @@ fn remove_block(
         return None;
     }
     if !block_in(&*host, block, tag) || !player.has_correct_tool_for_drops(host, level, pos, state).unwrap_or(false) {
+        return None;
+    }
+    // `PlayerRef::destroy_block` breaks under spawn protection (Sunrise asks it only of the player's own dig).
+    if crate::protection::protects(&*host, player, pos) {
         return None;
     }
     let unbreakable = player.destroy_progress(host, level, pos, state).is_some_and(|p| p <= 0.0);
@@ -447,6 +454,11 @@ pub(crate) fn left_click_block(host: &mut dyn ServerHost, event: &mut LeftClickB
         if let Some(face) = face_looked_at(&*host, player) {
             area_break(host, player, Tool::Pickaxe, pos, area::hammer_area(area::HAMMER_RANGE, face));
         }
+        return Flow::Continue;
+    }
+    // The bedrock comes out by a block change of this mod's own: it asks the break vetoes and spawn protection a
+    // break does (the hammer's area asks them per block above).
+    if break_refused(host, player, pos) {
         return Flow::Continue;
     }
     // `quantityDropped == 0` ? the pick block : `harvestBlock`; bedrock has no loot here, so its item either way.

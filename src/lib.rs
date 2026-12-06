@@ -35,6 +35,7 @@ mod items;
 mod machine_screens;
 mod machines;
 mod opener;
+mod protection;
 mod render;
 mod screen;
 mod text;
