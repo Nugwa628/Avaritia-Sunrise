@@ -1,3 +1,35 @@
+# 1.100.0-alpha.4
+
+Unreleased. The manifests are still stamped `1.100.0-alpha.3`; `cargo sunrise-mod release 1.100.0-alpha.4` bumps them
+when the release is approved. Targets Sunrise Dev `dev-2026-12-02-814d486`. Parity is 89% (181 of 204 rows Same,
+13 Differs, 3 Missing, 1 Untested, 6 Engine-blocked; see `PARITY.md`), judged against standalone Avaritia where the
+owner chose it and against native JEI for the recipe screens.
+
+A standalone mod, not a GTNH-pack build (`docs/standalone-audit.md`):
+
+- Compressor costs default to the original Avaritia counts (iron 400, gold 200, lapis 400, redstone 500, quartz 300,
+  copper 400, tin 400, lead 300, silver 300, nickel 400; enderium 608). `[balance]` scales them; GTNH's counts ship as
+  the optional data pack `extras/datapacks/gtnh-costs/`.
+- The Record Fragment is back: any music disc makes 8, and the Infinity Catalyst needs one.
+- Table-only mode (`craftingOnly`) keeps the Diamond Lattice and Crystal Matrix Ingot recipes, so survival can finish.
+
+JEI:
+
+- JEI is a required dependency (`jei = ">=0.5"`) and loads with Avaritia.
+- Native JEI cards for Extreme Crafting and the Neutronium Compressor; "+" fills the Dire Crafting Table's grid;
+  one entry per Fractured Ore; information pages.
+- JEI-Sunrise (the separate JEI mod that replaces Sunrise's built-in one after `814d486`) is supported through data
+  files and code behind the `jei` feature, switched on at the next pin bump (`docs/jei-sunrise.md`). Untested in game.
+
+Also: Fractured Ores show their own ore's texture inside the fracture; the vanilla ore colour table is gone. The package
+holds only what the game and the launcher's build need (633 files, 910 KB); page, icon and licence
+(`MIT AND LGPL-3.0-only`, see `NOTICE`) are filled in for the Sunrise mod registry (`docs/releasing.md`).
+
+In game at `4c04ae0` on `814d486`, offscreen, none failed: `ingame` 202, `ingame-next` 95, `ingame-coverage` 254,
+`ingame-round2` 86, `ingame-round3` 130 (1 skipped), `ingame-round4` 64 (1 skipped), `ingame-round5` 34,
+`ingame-universium` 13, `ingame-fractured-look` 30, `ingame-jei` 33, `ingame-standalone` 80. The skips are the
+Ender Dragon (sunrise#8279, fixed upstream by PR #8280). 178 unit tests pass.
+
 # 1.100.0-alpha.3
 
 Unreleased: no release is published. The manifests (`Cargo.toml`, `sunrise-mod.toml`) are stamped `1.100.0-alpha.3`.
