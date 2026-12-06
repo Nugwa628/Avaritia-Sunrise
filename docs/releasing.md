@@ -76,3 +76,21 @@ pull request. Each step below that does is marked **[Fitz]**.
   star atlas are generated from the original's masks.
 - `tests/results` holds in-game screenshots that show Minecraft's textures; they are in the repo, **not** in the package.
   If the repo should carry no such images, that is Fitz's call (they are evidence for PARITY.md).
+
+## Registry policy check (2026-12-06)
+
+MOD-POLICY.md asks that a project contain no Minecraft game files or assets and no tables or values generated from them.
+
+- Every tracked file, and every blob over 100 bytes in the repository's whole git history (1609), was hashed (SHA-256)
+  and compared with the 25 846 asset, data and shader files of the Sunrise 26.3 client resources at 814d486. No match,
+  except five tiny `.mcmeta` settings (`{"animation":{"frametime":2}}`, `{"texture":{"blur":true}}` and the like, 21-44
+  bytes) that Avaritia's own textures use and that happen to equal vanilla ones byte for byte. These are settings, not assets.
+- The generators read only `orig/` (Avaritia's MIT assets); the vanilla ore colour table was removed (`e928087`).
+- `data/minecraft/` holds only tags that list Avaritia's own blocks (beacon base, mineable, tool tiers, dragon and
+  wither immunity, armour-bypassing damage).
+- `avaritia:music_discs` lists vanilla item ids (references, not assets), so the Record Fragment recipe accepts any disc.
+- Screenshots under `tests/results/` and `page/` are pictures of the game running, as the registry's own page format
+  expects; they are excluded from the `.smod`.
+- Licences: MIT (Avaritia, this port), LGPL-3.0-only (the universium shader ported from GTNHLib); per-file table in `NOTICE`.
+
+Left before release: the page screenshots (`page.toml` `[[screenshots]]`), taken offscreen by a game lane.
