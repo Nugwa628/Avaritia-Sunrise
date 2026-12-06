@@ -166,7 +166,8 @@ cell = min(px(off, 27, 27)); margin = max(px(off, 4, 176))
 print(grey, cell, margin, min(px(off, 0.4, 9)), min(px(hov, 0.4, 9)))
 PY
 )"
-old=$("$PY" -c 'import sys; from PIL import Image; print(sum(1 for p in Image.open(sys.argv[1]).convert("RGB").getdata() if p == (198, 198, 198)))' tests/results/screens/round2/jei-sword-r.png 2>/dev/null || echo "?")
+# The old NEI-textured card from alpha-4 (ff52199): round2 now overwrites its own shot with the JEI look.
+old=$(git show ff52199:tests/results/screens/round2/jei-sword-r.png 2>/dev/null | "$PY" -c 'import io, sys; from PIL import Image; print(sum(1 for p in Image.open(io.BytesIO(sys.stdin.buffer.read())).convert("RGB").getdata() if p == (198, 198, 198)))' 2>/dev/null || echo "?")
 cond "(a) no NEI texture grey on the card (old NEI card: $old px of it)" "$grey == 0" "$grey px"
 cond "(b) JEI's slot background: an empty cell is lighter than the card margin" "$cell >= $margin + 8" "cell $cell, margin $margin"
 cond "(c) JEI's hover: the slot frame brightens under the mouse" "$h1 >= $h0 + 60" "$h0 -> $h1"
