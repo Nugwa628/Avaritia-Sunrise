@@ -4,6 +4,8 @@
 
 Same 178 · Differs 13 · Missing 3 · Untested 1 · Engine-blocked 4
 
+> **Pending re-check (alpha-4, `c0cee77`):** the standalone defaults changed the compressor counts (iron 400, gold 200, lapis 400, redstone 500, quartz 300, copper 400, tin 400, lead 300, silver 300, nickel 400), restored the Record Fragment recipe and catalyst slot, and fixed the table-only path. The rows for the Infinity Catalyst, Record Fragment, the ten singularities, the extreme recipe set, the compressor recipes and cost balance, the compressor card, the server-synced costs and `craftingOnly` still describe the GTNH data and earlier runs. Their rewrites, and the checks a game lane must run before they count again, are in `tests/results/PARITY-evidence-standalone-defaults.md`. The counts above will be redone when they are folded in.
+
 Original: [GTNH Avaritia](https://github.com/GTNewHorizons/Avaritia) 1.100 (Minecraft 1.7.10, commit `8e87ad1e`),
 outside the GTNH pack's own recipes (NewHorizonsCoreMod). Port: Sunrise Dev 814d486.
 
