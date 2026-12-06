@@ -41,7 +41,8 @@ OUT_DIRS = ["assets", "data"]
 # Blocks: (26.3 id, 1.7 registry name, meta, 1.7 unlocalized name, template, sounds, hardness, resistance (the
 # 1.7 setResistance value), tool, harvest level, faces, extra tags)
 # faces: "all" texture | ("bottom_top", top, side, bottom) | ("machine", top, side, front)
-# 1.7's getExplosionResistance is resistance / 5 (setHardness alone leaves it at hardness * 5 / 5 = hardness).
+# 1.7's setResistance stores resistance * 3 and getExplosionResistance returns that / 5, so 26.3's explosion
+# resistance is resistance * 3 / 5 (2000 -> 1200, obsidian's); setHardness alone leaves it at hardness * 5 / 5.
 BLOCKS = [
     ("double_craft", "Double_Craft", 0, "compressed_workbench", "minecraft:crafting_table", "minecraft:oak_planks", 4.0, None,
      "axe", 0, "double_craft", []),
@@ -550,7 +551,7 @@ def write_all(w):
     needs = {3: [], 2: []}
     beacon, immune = [], []
     for (bid, _, _, _, template, sounds, hardness, resistance, tool, level, faces, tags) in BLOCKS:
-        res = hardness if resistance is None else resistance / 5.0
+        res = hardness if resistance is None else resistance * 3.0 / 5.0
         props = {"hardness": hardness, "explosion_resistance": res, "sounds": sounds,
                  "requires_tool": template != "minecraft:crafting_table"}
         block = {"template": template, "properties": props}
