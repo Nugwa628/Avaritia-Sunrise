@@ -60,11 +60,11 @@ thread_local! {
     static TABLE: RefCell<Option<Table>> = const { RefCell::new(None) };
 }
 
-fn ingredient(host: &dyn Host, json: &Value) -> Option<Ingredient> {
+pub(crate) fn ingredient(host: &dyn Host, json: &Value) -> Option<Ingredient> {
     host.recipe_ingredient(&json.to_string()).ok().flatten()
 }
 
-fn has_members(host: &dyn Host, tag: &str) -> bool {
+pub(crate) fn has_members(host: &dyn Host, tag: &str) -> bool {
     ingredient(host, &Value::String(format!("#{tag}")))
         .and_then(|i| i.item_keys(host).ok())
         .is_some_and(|k| !k.is_empty())

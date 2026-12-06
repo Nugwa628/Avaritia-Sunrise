@@ -103,15 +103,17 @@ socket, game directory and world, and the world is deleted and made afresh each 
 
 ## What does not exist yet
 
-- The recipe-panel categories (Extreme Crafting, Compressor) and the W guide.
+- The W guide.
+- The recipe-panel categories (Xtreme Crafting, Xtreme Shapeless, Neutronium Compressor) need the built-in JEI
+  switched on and are not yet checked in game.
 - The Matter Cluster's right-click spill, tooltip, `.full` and `.veryfull` names and full icon; the Sword of the
-  Cosmos's rainbow attack-damage tooltip; the `Skeleton Types` option; fractured ores.
+  Cosmos's rainbow attack-damage tooltip; the `Skeleton Types` option.
 - The cosmic shader on inventory and hand items and on worn armour (Engine-blocked at this pin: the workaround is
   animated overlay sprites, whose look has not been confirmed), and distinct Heaven Arrow entities (Engine-blocked:
   vanilla arrows carry a tag instead).
 - Checks still to run: the machines' screens, the armour's night vision, water breathing, extinguishing, death
-  immunity and boots, the sword on other players, the halo, two-tint and bow-frame rendering, and any run with two
-  clients (other players' wings).
+  immunity and boots, the sword on other players, the halo, two-tint and bow-frame rendering, fractured ores, the
+  Gaping Void's fade, and any run with two clients (other players' wings).
 
 ## Singularities with no source item on a plain Sunrise install
 
@@ -147,10 +149,11 @@ Construct, Draconic Evolution, MineTweaker) and the fractured ores are left out 
 - `src/`: the Rust, mirroring the Java class by class: `crafting.rs` (9×9 matching), `dire.rs` (the table's block
   entity and menu), `screen.rs`, `machines.rs`, `collector.rs`, `compressor.rs`, `cluster.rs`, `opener.rs`,
   `machine_screens.rs`, `gear/` (tools, sword, bow, armour, area shapes), `heaven.rs`, `gaping_void.rs`,
-  `immortal.rs`, `render/` (universium, halo, armour layer), `text.rs`, `items.rs`, `config.rs`.
+  `immortal.rs`, `fractured.rs`, `protection.rs`, `panel.rs` (NEI's handlers as JEI categories), `render/`
+  (universium, halo, armour layer), `text.rs`, `items.rs`, `config.rs`.
 - `tests/`: `ingame.sh` and `ingame-next.sh`, the in-game suites driven through `sunrise-ctl`, and their logs,
   screenshots and evidence notes in `tests/results/`.
-- `docs/`: `engine-checks.md` (what the pinned engine can and cannot do) and `issues/` (a draft engine issue).
+- `docs/`: `engine-checks.md` (what the pinned engine can and cannot do) and `issues/` (draft engine issues).
 
 ## Build
 

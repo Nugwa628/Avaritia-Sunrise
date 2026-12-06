@@ -36,6 +36,7 @@ mod items;
 mod machine_screens;
 mod machines;
 mod opener;
+mod panel;
 mod protection;
 mod render;
 mod screen;
@@ -136,6 +137,23 @@ impl Hooks for Mod {
         for &(id, lang_key) in &text::COSMIC_ITEMS {
             let key = r.item_key(id);
             r.item_part(key, text::CosmicItemName(lang_key));
+        }
+    }
+
+    /// `NEIAvaritiaConfig.loadConfig`: the Xtreme Crafting, Xtreme Shapeless and Neutronium Compressor categories,
+    /// asked each time JEI rebuilds (joining, recipes arriving, a resource reload) while JEI is switched on.
+    #[subscribe]
+    fn on_jei_plugins(&self, host: &mut dyn ClientHost, event: &mut jei::RegisterJeiPluginsEvent) {
+        event.register(Arc::new(panel::plugin(host)));
+    }
+
+    /// The client's recipe categories show the server's extreme and compressor recipes, the ones its config let
+    /// load, not the window's own.
+    fn datapack_sync(&self, _host: &mut dyn ServerHost, event: &mut DatapackSyncEvent<'_>) {
+        for kind in [dire::RECIPE_TYPE, compressor::RECIPE_TYPE] {
+            if !event.recipe_types.iter().any(|t| t == kind) {
+                event.recipe_types.push(kind.to_owned());
+            }
         }
     }
 
