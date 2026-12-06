@@ -30,6 +30,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_cosmic
+import make_guide
 
 ID = "avaritia"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -583,6 +584,9 @@ def write_all(w):
         else:
             w.copy(src, rel)
     for rel, data in make_cosmic.generate_files().items():
+        w.bytes(rel, data)
+    # The W guide (GuideME pages), from the recipe tables above (tools/make_guide.py).
+    for rel, data in make_guide.generate_files(EXTREME_SHAPED, COMPRESSOR).items():
         w.bytes(rel, data)
     # Entity textures for posed Infinity armour + wings layer (BlockEntityDrawContext::model_part).
     for name in ["infinity_armor.png", "infinity_armor_eyes.png", "infinity_armor_wing.png", "infinity_armor_wingglow.png"]:

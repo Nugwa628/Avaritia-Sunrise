@@ -1,0 +1,7 @@
+{
+ "title": "Avaritia",
+ "start": "index.md",
+ "recipe_types": [
+  "avaritia:compressor"
+ ]
+}

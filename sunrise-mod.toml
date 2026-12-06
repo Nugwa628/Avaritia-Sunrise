@@ -10,6 +10,9 @@ credits = "Sunrise port of Avaritia by SpitefulFox and TTFTCUTS (credits: Vazkii
 [dependencies]
 # NEI's handlers as JEI categories (src/panel.rs): the built-in JEI of this Sunrise build, when switched on.
 jei = { version = "^26.3", optional = true }
+# The W guide (pages in assets/avaritia/ae2guide, written by tools/make_guide.py), drawn by the shared GuideME
+# library when installed. Files only: no Rust link, nothing in Cargo.toml.
+guideme = { version = "^0.1", optional = true }
 
 [native]
 game = "26.3"
