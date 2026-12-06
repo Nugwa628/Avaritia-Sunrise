@@ -34,30 +34,37 @@ licence and the rest of the mod is MIT.
 # Up to eight ids from registry/categories.toml in sunrise-mods (checked against that file).
 categories = ["equipment", "game-mechanics", "technology"]
 
-# TODO(screenshots): a game lane takes these offscreen (`--offscreen`), as PNG at most 5 MiB each, into page/. The
-# registry needs at least one real entry before a release: `cargo sunrise-mod check --release` refuses a page without
-# one. Uncomment each entry once its file exists. Proposed shots and captions:
-#
-# [[screenshots]]
-# path = "page/extreme-crafting-table.png"
-# caption = "The Dire Crafting Table's 9x9 grid, filled with the Infinity Catalyst recipe"
-#
-# [[screenshots]]
-# path = "page/jei-extreme-recipe.png"
-# caption = "An Extreme Crafting recipe in JEI, with the + button"
-#
-# [[screenshots]]
-# path = "page/neutronium-compressor.png"
-# caption = "The Neutronium Compressor turning a stack into a singularity"
-#
-# [[screenshots]]
-# path = "page/infinity-gear.png"
-# caption = "The Infinity armour and sword with their cosmic shader"
-#
-# [[screenshots]]
-# path = "page/gaping-void.png"
-# caption = "The Gaping Void and its halo"
-#
-# [[screenshots]]
-# path = "page/guide.png"
-# caption = "Avaritia's guide in GuideME"
+# Screenshots: taken in game offscreen (`--offscreen`, 1600x900, HUD hidden) on Sunrise Dev 814d486, as PNG under page/
+# (at most 5 MiB each, losslessly compressed). The first is the page's lead image.
+
+[[screenshots]]
+path = "page/infinity-gear.png"
+caption = "Full Infinity armour in flight, wings spread, with the Sword of the Cosmos in hand and the Infinity tools and Longbow of the Heavens at its feet"
+
+[[screenshots]]
+path = "page/extreme-crafting-table.png"
+caption = "The Dire Crafting Table's 9x9 grid, filled with the Infinity Catalyst recipe"
+
+[[screenshots]]
+path = "page/jei-extreme-recipe.png"
+caption = "The Sword of the Cosmos' Xtreme Crafting recipe in JEI, with the + button that fills the grid"
+
+[[screenshots]]
+path = "page/cosmic-items.png"
+caption = "The cosmic shader on dropped items: a full Matter Cluster, the Sword of the Cosmos and the Infinity Breastplate"
+
+[[screenshots]]
+path = "page/gaping-void.png"
+caption = "A Gaping Void opened by a thrown Endest Pearl, with its soft halo and orbiting particles"
+
+[[screenshots]]
+path = "page/neutronium-compressor.png"
+caption = "The Neutronium Compressor at 300 of the 400 Blocks of Iron that make an Iron Singularity"
+
+[[screenshots]]
+path = "page/jei-compressor-recipes.png"
+caption = "The Neutronium Compressor's recipes in JEI: a block in, a singularity out, and how many it takes"
+
+[[screenshots]]
+path = "page/guide.png"
+caption = "Avaritia's guide in GuideME (an optional library), with a 3D scene of the mod's blocks"
