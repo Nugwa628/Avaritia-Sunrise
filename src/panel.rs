@@ -19,7 +19,9 @@
 //!   (`transfer.rs`; the server half is the table's `menu_transfer` part). The compressor's input has no "+": the
 //!   machine takes its thousands of blocks over time through its slot, not as one placement.
 //! - Fractured Ore is one ingredient-list entry per ore (a subtype interpreter on its `custom_data` `ore`, and one
-//!   extra stack per `#c:ores` item); the other items carry their identity in their ids.
+//!   extra stack per `#c:ores` item); lookups still treat them as one item (see [`fractured_subtype_in`]). The other
+//!   items (the singularities, the Matter Cluster, the Infinity Catalyst) carry their identity in their ids, and a
+//!   cluster's contents are its load, not a kind.
 //! - Short information pages (JEI's `jei:information`) for the Neutron Collector, the Matter Cluster, the Endest
 //!   Pearl's Gaping Void and the Matter Cluster Decompressor.
 //!
@@ -110,10 +112,34 @@ pub(crate) struct Card<S> {
 }
 
 impl<S> Card<S> {
-    /// JEI's slot indices for the transfer check's missing cells: input slots come first in `set_card`, in `cells`'
-    /// order. A cell the card has no slot for is dropped.
+    /// An extreme card: JEI gets a slot for every grid cell, as its vanilla crafting card has one for each of its 9.
+    pub(crate) fn full_grid(&self) -> bool {
+        self.cost.is_none()
+    }
+
+    /// The JEI input slots in `set_card`'s order: (frame, index into `inputs` of what the slot holds). An extreme
+    /// card has all 81 cells, row-major, empty ones holding nothing; the compressor's its one input.
+    pub(crate) fn slot_list(&self) -> Vec<([i32; 2], Option<usize>)> {
+        if !self.full_grid() {
+            return self.inputs.iter().enumerate().map(|(k, (at, _))| (*at, Some(k))).collect();
+        }
+        (0..SIDE * SIDE)
+            .map(|n| {
+                let at = extreme_cell(n % SIDE, n / SIDE);
+                (at, self.inputs.iter().position(|(a, _)| *a == at))
+            })
+            .collect()
+    }
+
+    /// JEI's slot indices for the transfer check's missing cells (input slots come first, in [`Card::slot_list`]'s
+    /// order). A cell the card has no slot for is dropped.
     pub(crate) fn slots_of_cells(&self, cells: &[u32]) -> Vec<usize> {
-        let mut out: Vec<usize> = cells.iter().filter_map(|c| self.cells.iter().position(|x| x == c)).collect();
+        let list = self.slot_list();
+        let mut out: Vec<usize> = cells
+            .iter()
+            .filter_map(|c| self.cells.iter().position(|x| x == c))
+            .filter_map(|k| list.iter().position(|(_, held)| *held == Some(k)))
+            .collect();
         out.sort_unstable();
         out.dedup();
         out
@@ -166,6 +192,14 @@ pub(crate) fn cost_text(cost: u32) -> String {
 /// The Fractured Ore subtype: the ore its `custom_data` names, or none for the bare item.
 pub(crate) fn fractured_subtype(custom_data: Option<&mod_api::Compound>) -> Option<String> {
     crate::fractured::extract_ore_id(custom_data?)
+}
+
+/// The subtype as JEI asks for it: in the ingredient list and bookmarks (`UidContext::Ingredient`) each ore is its own
+/// entry; in recipe lookups (`UidContext::Recipe`) every Fractured Ore is one, because the smelting recipes' input is
+/// the `avaritia:fractured_ore` ingredient kind, which JEI sees as the bare item, and R/U on Fractured Iron Ore must
+/// still find them.
+pub(crate) fn fractured_subtype_in(ingredient_list: bool, custom_data: Option<&mod_api::Compound>) -> Option<String> {
+    if ingredient_list { fractured_subtype(custom_data) } else { None }
 }
 
 /// The information pages: item and translation key (`jei.avaritia.info.<path>`).
@@ -343,8 +377,8 @@ mod jei_plugin {
     struct FracturedSubtypes;
 
     impl SubtypeInterpreter for FracturedSubtypes {
-        fn subtype_uid(&self, ingredient: &TypedIngredient, _context: UidContext) -> Option<String> {
-            fractured_subtype(ingredient.as_item()?.get(&CustomData).as_ref())
+        fn subtype_uid(&self, ingredient: &TypedIngredient, context: UidContext) -> Option<String> {
+            fractured_subtype_in(context == UidContext::Ingredient, ingredient.as_item()?.get(&CustomData).as_ref())
         }
     }
 
@@ -395,8 +429,11 @@ mod jei_plugin {
         if card.shapeless {
             builder.set_shapeless();
         }
-        for ([x, y], stacks) in &card.inputs {
-            builder.add_input_slot(*x, *y).add_item_stacks(stacks.iter().cloned());
+        for ([x, y], held) in card.slot_list() {
+            let slot = builder.add_input_slot(x, y);
+            if let Some(k) = held {
+                slot.add_item_stacks(card.inputs[k].1.iter().cloned());
+            }
         }
         let [x, y] = card.output.0;
         builder.add_output_slot(x, y).add_item_stack(card.output.1.clone());
@@ -574,12 +611,51 @@ mod tests {
     }
 
     #[test]
+    fn an_extreme_card_has_a_slot_for_every_grid_cell() {
+        let data = parse(&json!({
+            "type": "avaritia:extreme_shaped",
+            "pattern": ["A ", " B"],
+            "key": {"A": "minecraft:stone", "B": "minecraft:dirt"},
+            "result": {"id": "minecraft:stone"}
+        }))
+        .unwrap();
+        let card = extreme_card(&data, String::new(), |j| Some(vec![j.as_str().unwrap().to_owned()])).unwrap();
+        let list = card.slot_list();
+        assert_eq!(list.len(), 81);
+        assert_eq!(list[0], (extreme_cell(0, 0), Some(0)));
+        assert_eq!(list[1], (extreme_cell(1, 0), None));
+        assert_eq!(list[10], (extreme_cell(1, 1), Some(1)));
+        assert_eq!(list[80], (extreme_cell(8, 8), None));
+        // The compressor's card has its one input.
+        let card = compressor_card(vec![1], 2, 3).unwrap();
+        assert_eq!(card.slot_list(), vec![(COMPRESSOR_INPUT, Some(0))]);
+    }
+
+    #[test]
     fn missing_cells_map_onto_the_cards_slots() {
-        // Pattern cells 0, 3 and 5 have slots 0, 1 and 2; JEI's slot list starts with the inputs.
-        let card = Card { shapeless: false, inputs: vec![([0, 0], vec![1]), ([18, 18], vec![1]), ([36, 18], vec![1])], cells: vec![0, 3, 5], output: ([0, 0], 0), cost: None };
-        assert_eq!(card.slots_of_cells(&[5, 0]), vec![0, 2]);
-        assert_eq!(card.slots_of_cells(&[4, 255]), Vec::<usize>::new());
-        assert_eq!(card.slots_of_cells(&[3, 3]), vec![1]);
+        // A 2-wide pattern "A.", ".B", "C.": cells 0, 3 and 4 sit in grid cells 0, 10 and 18, JEI's slots 0, 10, 18.
+        let data = parse(&json!({
+            "type": "avaritia:extreme_shaped",
+            "pattern": ["A ", " B", "C "],
+            "key": {"A": "minecraft:stone", "B": "minecraft:dirt", "C": "minecraft:sand"},
+            "result": {"id": "minecraft:stone"}
+        }))
+        .unwrap();
+        let card = extreme_card(&data, String::new(), |j| Some(vec![j.as_str().unwrap().to_owned()])).unwrap();
+        assert_eq!(card.cells, vec![0, 3, 4]);
+        assert_eq!(card.slots_of_cells(&[4, 0]), vec![0, 18]);
+        assert_eq!(card.slots_of_cells(&[1, 255]), Vec::<usize>::new());
+        assert_eq!(card.slots_of_cells(&[3, 3]), vec![10]);
+        // Shapeless: entry n is grid cell n.
+        let card = extreme_card(
+            &parse(&json!({"type": "avaritia:extreme_shapeless", "ingredients": ["minecraft:stone", "minecraft:dirt"], "result": {"id": "minecraft:stone"}})).unwrap(),
+            String::new(),
+            |j| Some(vec![j.as_str().unwrap().to_owned()]),
+        )
+        .unwrap();
+        assert_eq!(card.slots_of_cells(&[1]), vec![1]);
+        // The compressor's one input is slot 0.
+        assert_eq!(compressor_card(vec![1], 2, 3).unwrap().slots_of_cells(&[0]), vec![0]);
     }
 
     #[test]
@@ -669,6 +745,9 @@ mod tests {
         assert_eq!(fractured_subtype(None), None);
         assert_eq!(fractured_subtype(Some(&crate::fractured::make_ore_custom_data(""))), None);
         assert_eq!(fractured_subtype(Some(&mod_api::Compound::new())), None);
+        // Lookups group them all, so the smelting recipes (input: the bare item) are found from any of them.
+        assert_eq!(fractured_subtype_in(true, Some(&iron)).as_deref(), Some("minecraft:iron_ore"));
+        assert_eq!(fractured_subtype_in(false, Some(&iron)), None);
     }
 
     #[test]
