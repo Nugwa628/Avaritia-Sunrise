@@ -13,6 +13,7 @@ use crate::crafting::{self, CELLS, RecipeData, Shape};
 use mod_api::serde_json::Value;
 use mod_api::*;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 pub(crate) const BLOCK: &str = "avaritia:dire_crafting";
@@ -316,41 +317,35 @@ pub(crate) fn quick_move(event: &mut MenuQuickMoveEvent<'_>) -> Flow {
 
 // ---- A recipe viewer's "+" (JEI's recipe transfer; the plan is `transfer.rs`).
 
-/// `menu_transfer`: the recipe `event.recipe` (an `avaritia:extreme_crafting` recipe's id) from the player's main
-/// inventory into the open table's grid, the grid's stacks back to the inventory first. A dry run (JEI's check) only
-/// answers, naming the cells nothing fills. The result slot follows the new grid.
-pub(crate) fn transfer(host: &mut dyn ServerHost, event: &mut MenuTransferEvent<'_>) -> Option<RecipeTransferResult> {
-    if event.menu != MENU {
-        return None;
-    }
+/// What a transfer did or would do, and the recipe's cells nothing fills.
+fn transfer_into(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    entity: BlockEntityRef,
+    recipe: &str,
+    max: bool,
+    dry_run: bool,
+) -> (RecipeTransferResult, Vec<u32>) {
     let source = host.recipes_of_type(RECIPE_TYPE);
-    let Some(recipe) = source.iter().find(|r| r.id == event.recipe) else { return Some(RecipeTransferResult::NotIntoMenu) };
-    let Some(compiled) = compile(&*host, recipe) else { return Some(RecipeTransferResult::NotIntoMenu) };
-    let (Some(player), Some(pos)) = (host.player(event.player), event.pos) else { return Some(RecipeTransferResult::NotIntoMenu) };
-    let Some(entity) = player.entity().level(&*host).and_then(|level| host.block_entity(level, pos)) else {
-        return Some(RecipeTransferResult::NotIntoMenu);
+    let Some(compiled) = source.iter().find(|r| r.id == recipe).and_then(|r| compile(&*host, r)) else {
+        return (RecipeTransferResult::NotIntoMenu, Vec::new());
     };
     let grid: Vec<Option<ItemStack>> = (1..SLOTS as u32).map(|s| entity.item_slot(&*host, s).ok().flatten()).collect();
-    let Some((inventory, blocked)) = read_inventory(&*host, player) else { return Some(RecipeTransferResult::NotIntoMenu) };
+    let Some((inventory, blocked)) = read_inventory(&*host, player) else { return (RecipeTransferResult::NotIntoMenu, Vec::new()) };
     let order: Vec<usize> = (0..INVENTORY).filter(|&s| !blocked[s]).collect();
     let targets = crate::transfer::targets(&compiled.shape);
     let plan = {
         let h: &dyn Host = &*host;
         let test = |i: usize, s: &ItemStack| compiled.ingredients.get(i).and_then(Option::as_ref).is_some_and(|ing| ing.test(h, s));
-        crate::transfer::plan(&targets, &grid, &inventory, &order, &test, &|s| max_stack(h, s), event.max)
+        crate::transfer::plan(&targets, &grid, &inventory, &order, &test, &|s| max_stack(h, s), max)
     };
     let (new_grid, new_inventory) = match plan {
-        crate::transfer::Plan::NoRoom => return Some(RecipeTransferResult::NoRoom),
-        crate::transfer::Plan::Missing(cells) => {
-            if event.dry_run {
-                event.missing_cells.extend(cells);
-            }
-            return Some(RecipeTransferResult::Missing);
-        }
+        crate::transfer::Plan::NoRoom => return (RecipeTransferResult::NoRoom, Vec::new()),
+        crate::transfer::Plan::Missing(cells) => return (RecipeTransferResult::Missing, cells),
         crate::transfer::Plan::Moves { grid, inventory } => (grid, inventory),
     };
-    if event.dry_run {
-        return Some(RecipeTransferResult::Moves);
+    if dry_run {
+        return (RecipeTransferResult::Moves, Vec::new());
     }
     let result = find(&*host, &new_grid);
     let written = host.transaction(|host, tx| -> Result<(), ()> {
@@ -364,10 +359,85 @@ pub(crate) fn transfer(host: &mut dyn ServerHost, event: &mut MenuTransferEvent<
         Ok(())
     });
     if written.is_err() {
-        return Some(RecipeTransferResult::NotIntoMenu);
+        return (RecipeTransferResult::NotIntoMenu, Vec::new());
     }
     let _ = entity.set_changed(host);
-    Some(RecipeTransferResult::Moves)
+    (RecipeTransferResult::Moves, Vec::new())
+}
+
+/// `menu_transfer`: the game's own route for a viewer's "+" (`transfer_recipe_id` / `transfer_recipe_check`), with
+/// the table's menu open: the recipe `event.recipe` (an `avaritia:extreme_crafting` recipe's id) from the player's
+/// main inventory into the grid, the grid's stacks back to the inventory first. A dry run only answers, naming the
+/// cells nothing fills. The result slot follows the new grid.
+pub(crate) fn transfer(host: &mut dyn ServerHost, event: &mut MenuTransferEvent<'_>) -> Option<RecipeTransferResult> {
+    if event.menu != MENU {
+        return None;
+    }
+    let (Some(player), Some(pos)) = (host.player(event.player), event.pos) else { return Some(RecipeTransferResult::NotIntoMenu) };
+    let Some(entity) = player.entity().level(&*host).and_then(|level| host.block_entity(level, pos)) else {
+        return Some(RecipeTransferResult::NotIntoMenu);
+    };
+    let (answer, missing) = transfer_into(host, player, entity, event.recipe, event.max, event.dry_run);
+    if event.dry_run {
+        event.missing_cells.extend(missing);
+    }
+    Some(answer)
+}
+
+thread_local! {
+    /// The table each player last opened (server thread): the built-in JEI's recipe screen replaces the table's
+    /// screen, so its "+" comes back on Avaritia's own payload ([`transfer_request`]) and names no table.
+    static LAST_OPENED: RefCell<HashMap<u128, ([i32; 3], BlockEntityRef)>> = RefCell::new(HashMap::new());
+}
+
+/// `Container.canInteractWith` / 26.3's `stillValid`: within 8 blocks of the block's centre.
+pub(crate) fn in_reach(eye: [f64; 3], pos: [i32; 3]) -> bool {
+    let d: f64 = (0..3).map(|i| (eye[i] - (f64::from(pos[i]) + 0.5)).powi(2)).sum();
+    d <= 64.0
+}
+
+/// Avaritia's `avaritia:dire_transfer` payload, the "+" on an Xtreme card: into the table the player last opened,
+/// while it is still there and in reach; its menu then opens again, as the recipe screen closes, so the player is back
+/// at the table with the recipe laid out. A transfer that cannot be made still reopens the menu and moves nothing.
+pub(crate) fn transfer_request(host: &mut dyn ServerHost, player: PlayerRef, recipe: &str, max: bool) {
+    let Some((pos, entity)) = LAST_OPENED.with(|o| o.borrow().get(&player.uuid()).copied()) else { return };
+    let Some(eye) = player.entity().eye_position(&*host) else { return };
+    let Some(level) = player.entity().level(&*host) else { return };
+    if !in_reach(eye, pos) || host.block_entity(level, pos) != Some(entity) || entity.item_slot(&*host, 0).is_err() {
+        return;
+    }
+    let _ = transfer_into(host, player, entity, recipe, max, false);
+    let _ = player.open_menu(host, entity);
+}
+
+/// The typed payload: the recipe's id and Shift.
+#[derive(Clone, Debug, PartialEq, Wire)]
+pub(crate) struct TransferRequest {
+    pub recipe: String,
+    pub max: bool,
+}
+
+pub(crate) const TRANSFER_CHANNEL: &str = "avaritia:dire_transfer";
+
+static TRANSFER_TOKEN: std::sync::OnceLock<ToServer<TransferRequest>> = std::sync::OnceLock::new();
+
+pub(crate) fn register_transfer(registrar: &mut dyn Registrar) {
+    let token = registrar.payload_handlers().registrar("1").play_to_server_typed::<TransferRequest>(
+        PayloadId(TRANSFER_CHANNEL.into()),
+        |msg, ctx| {
+            let player = ctx.player().map_err(|e| format!("{e:?}"))?;
+            let host = ctx.server_host().map_err(|e| format!("{e:?}"))?;
+            transfer_request(host, player, &msg.recipe, msg.max);
+            Ok(())
+        },
+    );
+    let _ = TRANSFER_TOKEN.set(token);
+}
+
+/// The client half: ask the server for a transfer into the table last opened. False when the payload isn't
+/// registered or the send was refused.
+pub(crate) fn send_transfer(host: &mut dyn ClientHost, recipe: &str, max: bool) -> bool {
+    TRANSFER_TOKEN.get().is_some_and(|t| t.send(host, &TransferRequest { recipe: recipe.to_owned(), max }).is_ok())
 }
 
 /// `onBlockActivated`: the table's menu opens.
@@ -375,7 +445,9 @@ pub(crate) fn open(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<
     let level = host.level(host.dimension())?;
     let player = host.player(click.player)?;
     let entity = host.block_entity(level, click.pos)?;
-    let _ = player.open_menu(host, entity);
+    if player.open_menu(host, entity) == Ok(true) {
+        LAST_OPENED.with(|o| o.borrow_mut().insert(click.player, (click.pos, entity)));
+    }
     Some(InteractionResult::SuccessServer)
 }
 
@@ -388,6 +460,24 @@ pub(crate) fn before_removal(level: &mut dyn LevelRandomHost, event: &mut PreRem
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reach_is_eight_blocks_from_the_blocks_centre() {
+        assert!(in_reach([0.5, 1.6, 2.5], [0, 0, 0]));
+        assert!(in_reach([8.5, 0.5, 0.5], [0, 0, 0]));
+        assert!(!in_reach([8.6, 0.5, 0.5], [0, 0, 0]));
+        assert!(!in_reach([0.5, 100.0, 0.5], [0, 0, 0]));
+    }
+
+    #[test]
+    fn the_transfer_payload_round_trips() {
+        use mod_api::wire::{Reader, Writer};
+        let mut w = Writer::new();
+        w.put(&TransferRequest { recipe: "avaritia:extreme/neutron_collector".into(), max: true });
+        let bytes = w.into_bytes();
+        let back: TransferRequest = Reader::decode(&bytes).unwrap();
+        assert_eq!(back, TransferRequest { recipe: "avaritia:extreme/neutron_collector".into(), max: true });
+    }
 
     #[test]
     fn the_menu_has_java_s_slot_ranges() {

@@ -2,9 +2,10 @@
 //! 26.3.0), as a native JEI addon has it. A required dependency in `sunrise-mod.toml`, so JEI loads with Avaritia.
 //!
 //! - Categories. Xtreme Crafting (`avaritia:extreme_crafting`) and Xtreme Shapeless (`avaritia:extreme_shapeless`),
-//!   from `compat/nei`'s two handlers: a 9x9 grid, an arrow and the result, laid out as JEI's vanilla crafting
-//!   category lays out its 3x3 (`vanilla.rs`: slots on an 18-pixel pitch from the card's corner, the arrow ten pixels
-//!   right of the grid, the result centred on the grid's height, three pixels of margin on the right). Neutronium
+//!   from `compat/nei`'s two handlers: a 9x9 grid, an arrow and the result, from JEI's vanilla crafting card
+//!   (`vanilla.rs`: a slot for every cell, on an 18-pixel pitch from the card's corner, then the arrow and the
+//!   result), with the arrow and the result under the grid rather than beside it so the card stays 162 wide and
+//!   clear of the ingredient list (see [`EXTREME_SIZE`]). Neutronium
 //!   Compressor (`avaritia:compressor`), from `CompressionHandler`: the input, an arrow filling over 48 ticks (NEI's
 //!   `drawProgressBar`), the singularity, and the cost under the arrow, laid out as JEI's cooking categories are.
 //!   JEI draws the cards, the slot backgrounds, the items, the hover and the tooltips; `draw` adds only the arrows and
@@ -16,7 +17,9 @@
 //!   (`RecipeData::keep_entries`), and a recipe with an ingredient nothing fills (an empty tag) is left out, as NEI
 //!   left it out. A tag ingredient's slot cycles through all its members.
 //! - "+" on an extreme card over an open Dire Crafting Table moves the recipe from the inventory into the grid
-//!   (`transfer.rs`; the server half is the table's `menu_transfer` part). The compressor's input has no "+": the
+//!   (`transfer.rs`): on Avaritia's `avaritia:dire_transfer` payload, because the built-in recipe screen replaces the
+//!   table's screen and the game's `transfer_recipe_id` then refuses; the table's `menu_transfer` part answers the
+//!   game's route too, for the check and for a JEI that keeps the container screen. The compressor's input has no "+": the
 //!   machine takes its thousands of blocks over time through its slot, not as one placement.
 //! - Fractured Ore is one ingredient-list entry per ore (a subtype interpreter on its `custom_data` `ore`, and one
 //!   extra stack per `#c:ores` item); lookups still treat them as one item (see [`fractured_subtype_in`]). The other
@@ -41,16 +44,20 @@ pub(crate) const SLOT: i32 = 18;
 /// The arrow `draw` paints: 24 by 16, as the furnace's and NEI's.
 pub(crate) const ARROW_SIZE: [i32; 2] = [24, 16];
 
-// ---- Xtreme Crafting: vanilla's crafting card, three times the side.
+// ---- Xtreme Crafting: vanilla's crafting card for a 9x9 grid.
 
 /// The grid's side in pixels.
 const GRID: i32 = SIDE as i32 * SLOT;
-/// Vanilla's 116 by 54 for a 54-pixel grid: grid + 41 to the result + 18 + 3.
-pub(crate) const EXTREME_SIZE: [i32; 2] = [GRID + 41 + SLOT + 3, GRID];
-/// Vanilla's output at (95, 19) for the 3x3: 41 right of the grid, centred on its height.
-pub(crate) const EXTREME_RESULT: [i32; 2] = [GRID + 41, (GRID - SLOT) / 2];
-/// Vanilla draws its arrow 10 right of the grid; here centred on the result's row.
-pub(crate) const EXTREME_ARROW: [i32; 2] = [GRID + 10, (GRID - ARROW_SIZE[1]) / 2];
+/// Vanilla's card is the grid, the arrow and the result in one row (116 by 54 for the 3x3: 41 from the grid to the
+/// result, 3 of margin). Here that row would make the card 224 wide, and the built-in JEI lays its ingredient list out
+/// as if every card were 140 wide (`gui.rs` `compute_layouts`), so on the usual GUI sizes (427 to 534 wide) a card
+/// wider than 180 runs under the list and the result is hidden. So the row turns: the grid fills the card's width and
+/// the arrow and the result sit under it, centred, four pixels down (vanilla's gap from grid to arrow, less the
+/// arrow's own margin). JEI's "+" keeps the bottom-right corner (see the tests).
+pub(crate) const EXTREME_SIZE: [i32; 2] = [GRID, GRID + 4 + SLOT];
+pub(crate) const EXTREME_RESULT: [i32; 2] = [(GRID - SLOT) / 2, GRID + 4];
+/// The arrow, left of the result and pointing at it, on its row.
+pub(crate) const EXTREME_ARROW: [i32; 2] = [EXTREME_RESULT[0] - 4 - ARROW_SIZE[0], GRID + 5];
 
 /// The slot frame of grid cell (col, row).
 pub(crate) const fn extreme_cell(col: usize, row: usize) -> [i32; 2] {
@@ -382,8 +389,8 @@ mod jei_plugin {
         }
     }
 
-    /// "+" over an open Dire Crafting Table: the built-in vanilla handler's route (`transfer_recipe_id`, checked with
-    /// `transfer_recipe_check`), which the server hands to the table's `menu_transfer` part.
+    /// "+" over an open Dire Crafting Table. The check is the game's route (`transfer_recipe_check`, which the server
+    /// hands to the table's `menu_transfer` part); the move goes on Avaritia's payload (see `transfer`).
     struct DireTransfer {
         id: &'static str,
     }
@@ -417,10 +424,12 @@ mod jei_plugin {
             }
         }
 
+        /// The built-in JEI's recipe screen replaces the table's screen, and `transfer_recipe_id` refuses with no
+        /// container screen open (the built-in's own vanilla "+" fails the same way at this pin), so the transfer goes
+        /// on Avaritia's payload to the table the player last opened, which reopens its menu.
         fn transfer(&self, host: &mut dyn ClientHost, recipe: &RegisteredRecipe, _slots: &[RecipeSlot], max: bool) -> Result<(), RecipeTransferError> {
             let Some(id) = recipe.id.as_deref() else { return Err(RecipeTransferError::Internal) };
-            host.transfer_recipe_id(id, max);
-            Ok(())
+            if crate::dire::send_transfer(host, id, max) { Ok(()) } else { Err(RecipeTransferError::Internal) }
         }
     }
 
@@ -536,13 +545,26 @@ mod tests {
     }
 
     #[test]
-    fn the_extreme_card_is_vanillas_crafting_card_at_three_times_the_side() {
-        // Vanilla: 116 x 54, output at (95, 19) for a 54-pixel grid. Here the grid is 162.
-        assert_eq!(EXTREME_SIZE, [224, 162]);
-        assert_eq!(EXTREME_RESULT, [203, 72]);
+    fn the_extreme_card_is_the_grid_with_the_arrow_and_result_under_it() {
+        assert_eq!(EXTREME_SIZE, [162, 184]);
+        assert_eq!(EXTREME_RESULT, [72, 166]);
         assert_eq!(extreme_cell(0, 0), [0, 0]);
         assert_eq!(extreme_cell(8, 8), [144, 144]);
-        assert_eq!(EXTREME_ARROW, [172, 73]);
+        assert_eq!(EXTREME_ARROW, [44, 167]);
+    }
+
+    #[test]
+    fn the_extreme_card_clears_the_ingredient_list() {
+        // The built-in JEI puts its ingredient list 2 pixels right of a 176-wide recipe panel centred on the screen
+        // (it lays out for a 140 x 64 card); our card is centred the same way. At every common GUI width the card
+        // ends left of the list.
+        for screen_w in [427, 480, 534, 640, 960] {
+            let list_left = (screen_w + 176) / 2 + 2;
+            let card_right = (screen_w - EXTREME_SIZE[0]) / 2 + EXTREME_SIZE[0];
+            assert!(card_right < list_left, "{screen_w}: card to {card_right}, list from {list_left}");
+        }
+        // The compressor's too.
+        assert!((480 + COMPRESSOR_SIZE[0]) / 2 < (480 + 176) / 2);
     }
 
     #[test]

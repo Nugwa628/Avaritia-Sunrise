@@ -102,6 +102,7 @@ impl Hooks for Mod {
         self.fast_boots.store(cfg.fast, Ordering::Relaxed);
         r.register_load_condition("avaritia:config", ConfigCondition(dir));
         panel_sync::register(r);
+        dire::register_transfer(r);
         *self.void_renderer.lock().unwrap() = Some(gaping_void::register(r));
         *self.portal.lock().unwrap() = Some(ParticleOptions::simple(r.particle_key("minecraft:portal")));
         self.immortal_drops.register(r);
