@@ -30,6 +30,9 @@ GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-r4}
 SERVER_DIR=${SERVER_DIR:-$GAME_DIR-server}
 PORT=${PORT:-25598}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+# The game renders offscreen: no window, so it never takes the mouse or the focus. AVARITIA_SHOW_WINDOW=1 shows it.
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaRound4}
 PHASES=${PHASES:-1 2 3}
 PY=${PY:-$HOME/code/avaritia-port/.venv/bin/python}
@@ -114,7 +117,7 @@ cp "$CONFIG" "$SAVED_CONFIG" 2>/dev/null || : > "$SAVED_CONFIG"
 cp "$MODS_TXT" "$SAVED_MODS" 2>/dev/null || : > "$SAVED_MODS"
 GAME_PID=
 launch(){
-  cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+  cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
     --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
   GAME_PID=$!
   for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done
@@ -715,7 +718,7 @@ stop_multiplayer(){
 trap 'stop_multiplayer; cleanup' EXIT
 start_client(){ # SOCKET NAME GAME_DIR
   mkdir -p "$3" "$GAME_DIR/players/$2"
-  "$APP/sunrise-client" --resources "$RESOURCES" --control --control-socket "$1" --game-dir "$3" \
+  "$APP/sunrise-client" --resources "$RESOURCES" --control "${WINDOW_ARGS[@]}" --control-socket "$1" --game-dir "$3" \
     --player-dir "$GAME_DIR/players/$2" --name "$2" --server "127.0.0.1:$PORT" --render-distance 4 --width 960 --height 540 \
     > "$GAME_DIR/../$(basename "$GAME_DIR")-$2.log" 2>&1 &
   CLIENT_PIDS="$CLIENT_PIDS $!"

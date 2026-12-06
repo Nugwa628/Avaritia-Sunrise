@@ -36,6 +36,9 @@ GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-r2}
 SERVER_DIR=${SERVER_DIR:-$GAME_DIR-server}
 PORT=${PORT:-25599}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+# The game renders offscreen: no window, so it never takes the mouse or the focus. AVARITIA_SHOW_WINDOW=1 shows it.
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaRound2}
 PHASES=${PHASES:-1 2 3 4}
 COMMIT=$(git rev-parse --short HEAD)
@@ -136,7 +139,7 @@ cp "$CONFIG" "$SAVED_CONFIG" 2>/dev/null || : > "$SAVED_CONFIG"
 cp "$MODS_TXT" "$SAVED_MODS" 2>/dev/null || : > "$SAVED_MODS"
 GAME_PID=
 launch(){
-  cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+  cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
     --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
   GAME_PID=$!
   for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done
@@ -579,7 +582,7 @@ gtxt(){ c2 command "$*" | python3 -c 'import json, sys; print("\n".join(json.loa
 ghealth(){ c2 state | python3 -c 'import json, sys; print(json.load(sys.stdin)["player"]["health"])'; }
 start_client(){ # SOCKET NAME
   mkdir -p "$GAME_DIR/players/$2"
-  "$APP/sunrise-client" --resources "$RESOURCES" --control --control-socket "$1" --game-dir "$GAME_DIR" \
+  "$APP/sunrise-client" --resources "$RESOURCES" --control "${WINDOW_ARGS[@]}" --control-socket "$1" --game-dir "$GAME_DIR" \
     --player-dir "$GAME_DIR/players/$2" --name "$2" --server "127.0.0.1:$PORT" --render-distance 4 --width 960 --height 540 \
     > "$GAME_DIR/../$(basename "$GAME_DIR")-$2.log" 2>&1 &
   CLIENT_PIDS="$CLIENT_PIDS $!"

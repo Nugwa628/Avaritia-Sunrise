@@ -26,6 +26,9 @@ GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-r5}
 SERVER_DIR=${SERVER_DIR:-$GAME_DIR-server}
 PORT=${PORT:-25599}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+# The game renders offscreen: no window, so it never takes the mouse or the focus. AVARITIA_SHOW_WINDOW=1 shows it.
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaRound5}
 PHASES=${PHASES:-1 2}
 PY=${PY:-$HOME/code/avaritia-port/.venv/bin/python}
@@ -65,7 +68,7 @@ cp "$CONFIG" "$SAVED_CONFIG" 2>/dev/null || : > "$SAVED_CONFIG"
 cp "$MODS_TXT" "$SAVED_MODS" 2>/dev/null || : > "$SAVED_MODS"
 GAME_PID=
 launch(){
-  cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+  cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
     --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
   GAME_PID=$!
   for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done
@@ -341,7 +344,7 @@ CL=$GAME_DIR/client-r5
 rm -rf "${CL:?}/saves"; mkdir -p "$CL/config" "$GAME_DIR/players/$NAME"
 echo "mod.jei:true" > "$CL/sunrise-mods.txt"; cp "$GAME_DIR/options.txt" "$CL/" 2>/dev/null
 printf '[general]\nendestGriefing = false\n[balance]\ncostModifier = 4\ncostMultiplier = 0\n' > "$CL/config/avaritia.toml"
-"$APP/sunrise-client" --resources "$RESOURCES" --control --control-socket "$SOCK" --game-dir "$CL" \
+"$APP/sunrise-client" --resources "$RESOURCES" --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$CL" \
   --player-dir "$GAME_DIR/players/$NAME" --name "$NAME" --world R5LocalA --creative --test-terrain --render-distance 4 \
   --width 960 --height 540 > "$GAME_DIR/../$(basename "$GAME_DIR")-$NAME.log" 2>&1 &
 CLIENT_PID=$!

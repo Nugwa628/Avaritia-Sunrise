@@ -31,6 +31,9 @@ CTL=${CTL:-$SDK/sunrise-ctl}
 SOCK=${SOCK:-$XDG_RUNTIME_DIR/avaritia-fc.sock}
 GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-fc}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+# The game renders offscreen: no window, so it never takes the mouse or the focus. AVARITIA_SHOW_WINDOW=1 shows it.
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaFractured}
 PY=${PY:-$HOME/code/avaritia-port/.venv/bin/python}
 COMMIT=$(git rev-parse --short HEAD)
@@ -83,7 +86,7 @@ if pgrep -x sunrise >/dev/null; then echo "FAIL a sunrise game is already runnin
 echo "== Avaritia Fractured Ore look in game: commit $COMMIT, $(date -u +%Y-%m-%dT%H:%MZ), world $WORLD in $GAME_DIR"
 rm -rf "${GAME_DIR:?}/saves/${WORLD:?}" "${RAW:?}"/*.png "$GAME_DIR/fc-drop.txt"
 
-SUNRISE_STILL=1 cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+SUNRISE_STILL=1 cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
   --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
 GAME_PID=$!
 for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done

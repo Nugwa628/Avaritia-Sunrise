@@ -24,6 +24,9 @@ CTL=${CTL:-$SDK/sunrise-ctl}
 SOCK=${SOCK:-$XDG_RUNTIME_DIR/avaritia-next.sock}
 GAME_DIR=${GAME_DIR:-$HOME/code/avaritia-port/run/game-next}
 RESOURCES=${RESOURCES:-$SDK/.local/sunrise-client/26.3}
+# The game renders offscreen: no window, so it never takes the mouse or the focus. AVARITIA_SHOW_WINDOW=1 shows it.
+WINDOW_ARGS=(--offscreen)
+[ "${AVARITIA_SHOW_WINDOW:-}" = 1 ] && WINDOW_ARGS=()
 WORLD=${WORLD:-AvaritiaNext}
 COMMIT=$(git rev-parse --short HEAD)
 [ -z "$(git status --porcelain -- src data assets)" ] || COMMIT="$COMMIT-dirty"
@@ -95,7 +98,7 @@ SAVED_CONFIG=$(mktemp)
 cp "$CONFIG" "$SAVED_CONFIG" 2>/dev/null || : > "$SAVED_CONFIG"
 GAME_PID=
 launch(){
-  cargo sunrise-mod run --resources "$RESOURCES" -- --control --control-socket "$SOCK" --game-dir "$GAME_DIR" \
+  cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
     --world "$WORLD" --creative --test-terrain --render-distance 4 > "$GAMELOG" 2>&1 &
   GAME_PID=$!
   for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done
