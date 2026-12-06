@@ -36,8 +36,8 @@ COMMIT=$(git rev-parse --short HEAD)
 SHOTS=$PWD/tests/results/screens/jei-native
 SUFFIX=""; [ "$PHASES" = "1 2" ] || SUFFIX="-phase$(echo "$PHASES" | tr -d " ")"
 LOG=tests/results/ingame-jei-$COMMIT$SUFFIX.log
-GAMELOG=$GAME_DIR/../$(basename "$GAME_DIR").log
-RAW=$GAME_DIR/../$(basename "$GAME_DIR")-raw
+GAMELOG=$(dirname "$GAME_DIR")/$(basename "$GAME_DIR").log
+RAW=$(dirname "$GAME_DIR")/$(basename "$GAME_DIR")-raw
 mkdir -p "$SHOTS" "$RAW"
 exec > >(tee "$LOG") 2>&1
 
@@ -194,19 +194,19 @@ plus(){ # SHIFT(0/1) NAME: R on the Neutron Collector (hotbar 5) inside the open
   c drag-at "$((gw / 2))" "$((gh - 4))" $b >/dev/null; w 20; c key r tap >/dev/null; w 20
   read -r gw gh <<< "$(gui)"; read -r cx cy <<< "$(card_at 162 184 "$gw" "$gh")"
   shot "$2-card"
-  [ "$1" = 1 ] && c key shift press >/dev/null
+  [ "$1" = 1 ] && c key shift down >/dev/null
   c click-at "$((cx + 162 - 9))" "$((cy + 184 - 9))" >/dev/null; w 20
-  [ "$1" = 1 ] && c key shift release >/dev/null
+  [ "$1" = 1 ] && c key shift up >/dev/null
   shot "$2-after"
 }
 open_at 0 100 0
 plus 0 plus
 same "the table's screen is back after \"+\"" "$(screen_title)" "Dire Crafting Table"
-same "  the grid holds the collector's 59 inputs and the result is a Neutron Collector" "$(grid_state 0 100 0)" "59 avaritia:neutron_collector"
-same "  one set left the inventory (iron 21, quartz 10, redstone 20, crystal matrix 7)" "$(counts)" "crystal_matrix_ingot=57 iron_block=43 neutron_collector=1 quartz_block=54 redstone_block=44"
+same "  the grid holds the collector's 58 inputs and the result is a Neutron Collector" "$(grid_state 0 100 0)" "58 avaritia:neutron_collector"
+same "  one set left the inventory (iron 21, quartz 10, redstone 20, crystal matrix 7)" "$(counts)" "crystal_matrix_ingot=57 neutron_collector=1 iron_block=43 quartz_block=54 redstone_block=44"
 plus 1 plus-shift
-same "Shift-\"+\": whole sets while every ingredient lasts (iron 64 = 3 sets of 21)" "$(grid_state 0 100 0)" "59 avaritia:neutron_collector"
-same "  three sets in the grid: one iron block and four redstone blocks left" "$(counts)" "crystal_matrix_ingot=43 iron_block=1 neutron_collector=1 quartz_block=34 redstone_block=4"
+same "Shift-\"+\": whole sets while every ingredient lasts (iron 64 = 3 sets of 21)" "$(grid_state 0 100 0)" "58 avaritia:neutron_collector"
+same "  three sets in the grid: one iron block and four redstone blocks left" "$(counts)" "crystal_matrix_ingot=43 neutron_collector=1 iron_block=1 quartz_block=34 redstone_block=4"
 c container 0 100 0 | python3 -c 'import json, sys; s = json.load(sys.stdin)["slots"]; print("  grid cell 1 (iron):", s[1])'
 c close >/dev/null; w 5
 cmd "clear @s"; cmd "setblock 0 100 0 minecraft:air"; cmd "kill @e[type=item]"; cmd "setblock 0 100 0 avaritia:dire_crafting"; w 5
@@ -214,22 +214,24 @@ cmd "item replace entity @s hotbar.4 with avaritia:neutron_collector"; cmd "item
 open_at 0 100 0
 plus 0 plus-missing
 same "\"+\" with too few items: the table's screen is back" "$(screen_title)" "Dire Crafting Table"
-same "  and nothing moved (empty grid, the five iron blocks kept)" "$(grid_state 0 100 0) $(counts)" "0 - iron_block=5 neutron_collector=1"
+same "  and nothing moved (empty grid, the five iron blocks kept)" "$(grid_state 0 100 0) $(counts)" "0 - neutron_collector=1 iron_block=5"
 c close >/dev/null; w 5; cmd "clear @s"
 
 echo "-- Fractured Ore: one ingredient-list entry per ore (survival inventory, 176 wide)"
 cmd "gamemode survival"; cmd "clear @s"
 search(){ # TEXT NAME: type TEXT into JEI's search box on the open inventory screen, screenshot
-  local f; f=$(c ui | python3 -c 'import json, sys; d = json.load(sys.stdin); s = next(x for x in d["widgets"] if x["kind"] == "field"); print(int(s["bounds"][0] + 20), int(s["bounds"][1] + 10))')
+  # Click the field's right end (the caret goes to the end of the text), then backspace it empty; ui does not
+  # report this field's text, the screenshots show it.
+  local f; f=$(c ui | python3 -c 'import json, sys; d = json.load(sys.stdin); b = next(x for x in d["widgets"] if x["kind"] == "field")["bounds"]; r = b[2] if b[2] > b[0] else b[0] + b[2]; print(int(r - 3), int(b[1] + 6))')
   # shellcheck disable=SC2086
   c click-at $f >/dev/null; w 3
-  for _ in $(seq 1 20); do c key backspace tap >/dev/null; done
+  for _ in $(seq 1 40); do c key backspace tap >/dev/null; done; w 3
   c type "$1" >/dev/null; w 20; raw "$2"
 }
 c open-inventory >/dev/null; w 10
 search "zzqqxxnothing" search-empty
 search "fractured" search-fractured; small search-fractured
-search "neutron_collector" search-one
+search "neutron collector" search-one
 read -r gw gh <<< "$(gui)"
 search "" search-cleared
 # Occupied cells of the ingredient list against the empty search, the cells placed as the built-in JEI's
@@ -254,7 +256,7 @@ print(n)
 PY
 }
 nf=$(cells search-fractured); n1=$(cells search-one)
-cond "the search \"fractured\" lists one entry per ore, the bare item one of them (one before subtypes)" "$nf >= 10" "$nf cells hold an icon; control \"neutron_collector\": $n1"
+cond "the search \"fractured\" lists one entry per ore, the bare item one of them (one before subtypes)" "$nf >= 10" "$nf cells hold an icon; control \"neutron collector\": $n1"
 cond "  the control search finds the one Neutron Collector" "$n1 == 1" "$n1"
 close2
 

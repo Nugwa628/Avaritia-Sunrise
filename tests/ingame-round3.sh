@@ -167,7 +167,7 @@ on 1 && rm -rf "${GAME_DIR:?}/saves/${WORLD:?}"
 
 # ======================================================================================================== phase 1
 phase1(){
-echo "== phase 1: defaults (endestGriefing on), JEI off, a data pack giving the empty material tags a member"
+echo "== phase 1: defaults (endestGriefing on), mod.jei:false (JEI still loads: Avaritia requires it), a data pack giving the empty material tags a member"
 set_config; jei false
 launch; site
 write_pack; pack_on

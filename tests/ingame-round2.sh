@@ -197,7 +197,9 @@ launch
 cmd "forceload add -32 -32 96 96"; c tp 10 101 10 >/dev/null; w 60
 cmd "fill -10 99 -10 90 99 90 minecraft:stone"; cmd "fill -10 100 -10 90 110 90 minecraft:air"; w 10
 check "the launch's enabled mods list Avaritia (sunrise-enabled-mods.json)" "$(enabled_mods)" '"avaritia":"both"'
-nocheck "JEI is off by default (default_enabled = false; sunrise-enabled-mods.json)" "$(enabled_mods)" '"jei"'
+# Was: nocheck "JEI is off by default". Avaritia now requires JEI (sunrise-mod.toml), and a required built-in loads
+# even over the mod.jei:false this phase writes (loading.rs select_active_builtins).
+check "JEI loads with Avaritia, over mod.jei:false (a required dependency; sunrise-enabled-mods.json)" "$(enabled_mods)" '"jei":"both"'
 nocheck "no missing textures for avaritia: at load" "$(grep "missing texture for avaritia:" "$GAMELOG")" "avaritia:"
 
 echo "== Matter Cluster: names by total"
@@ -589,8 +591,8 @@ start_client(){ # SOCKET NAME
 phase4(){
 echo "== phase 4: a dedicated server (the dev app's sunrise-client --dedicated) with an op ($OP) and a non-op ($GUEST) client"
 APP=$SERVER_DIR/app
-jei false # the server runs without JEI; a client with it on is refused ("Your mods don't match this server's")
-# phase 3 played the world with JEI on; without it the game stops at a "missing mods: jei" prompt, so start afresh
+jei false # JEI is required by Avaritia, so the server and both clients load it whatever mod.jei says
+# start afresh (phase 3's world is not needed here)
 rm -rf "${GAME_DIR:?}/saves/${WORLD:?}"
 launch; shutdown # cargo sunrise-mod run makes target/sunrise-mod/run/app from this commit
 rm -rf "${SERVER_DIR:?}"; mkdir -p "$SERVER_DIR/config"
@@ -614,6 +616,7 @@ if ! grep -q 'Done (' "$SERVER_DIR/server.out"; then
   skip "phase 4: the dedicated server did not start: $(tail -3 "$SERVER_DIR/server.out" | tr '\n' ' ' | head -c 300)"; return
 fi
 check "the dedicated server loaded Avaritia" "$(grep -i 'avaritia' "$SERVER_DIR/server.out" | head -3; grep -c 'Compiled native mods cannot' "$SERVER_DIR/server.out")" "avaritia"
+echo "  the dedicated server's JEI lines: $(grep -i 'jei' "$SERVER_DIR/server.out" | head -3 | tr '\n' ' ' | head -c 400)"
 start_client "$SOCK" "$OP" || { skip "phase 4: the op's client did not join"; return; }
 start_client "$SOCK2" "$GUEST" || { skip "phase 4: the guest's client did not join (two clients on one machine)"; return; }
 check "both players are on the server" "$(grep -c -e "$OP joined the game" -e "$GUEST joined the game" "$SERVER_DIR/server.out")" 2
