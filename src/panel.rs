@@ -68,6 +68,41 @@ pub(crate) const fn extreme_cell(col: usize, row: usize) -> [i32; 2] {
     [col as i32 * SLOT, row as i32 * SLOT]
 }
 
+/// The slot frame's edge colours, painted over a cell's background: the top and left edges dark, the bottom and right
+/// edges light, so a cell reads as a recessed 18-pixel square and the 81 of the grid as separate slots.
+#[cfg_attr(feature = "jei", allow(dead_code))]
+pub(crate) const FRAME_DARK: u32 = 0xB0101014;
+#[cfg_attr(feature = "jei", allow(dead_code))]
+pub(crate) const FRAME_LIGHT: u32 = 0x40FFFFFF;
+
+/// The four edges of the 18 by 18 slot frame at `at` as (x, y, width, height, colour): top and left, then bottom and
+/// right, the corners belonging to the dark edges.
+#[cfg_attr(feature = "jei", allow(dead_code))]
+pub(crate) const fn frame_edges(at: [i32; 2]) -> [([i32; 4], u32); 4] {
+    let [x, y] = at;
+    [
+        ([x, y, SLOT, 1], FRAME_DARK),
+        ([x, y + 1, 1, SLOT - 1], FRAME_DARK),
+        ([x + 1, y + SLOT - 1, SLOT - 1, 1], FRAME_LIGHT),
+        ([x + SLOT - 1, y + 1, 1, SLOT - 2], FRAME_LIGHT),
+    ]
+}
+
+/// The frames the category's `draw` paints: all 81 grid cells, row-major, whether or not they hold an ingredient.
+/// The cell under the mouse (`mouse`, card pixels) is left out, for JEI's hover highlight to show whole. These are
+/// painted pixels only: the cells' JEI slots are what take hover, tooltips, R/U and "+".
+#[cfg_attr(feature = "jei", allow(dead_code))]
+pub(crate) fn grid_frames(mouse: [f32; 2]) -> Vec<([i32; 4], u32)> {
+    (0..SIDE * SIDE)
+        .map(|n| extreme_cell(n % SIDE, n / SIDE))
+        .filter(|at| {
+            let (x, y) = (at[0] as f32, at[1] as f32);
+            !(mouse[0] >= x && mouse[0] < x + SLOT as f32 && mouse[1] >= y && mouse[1] < y + SLOT as f32)
+        })
+        .flat_map(frame_edges)
+        .collect()
+}
+
 /// The frame of a transfer target's grid cell.
 fn target_frame(t: &Target) -> [i32; 2] {
     extreme_cell(t.grid % SIDE, t.grid / SIDE)
@@ -500,7 +535,11 @@ mod jei_plugin {
         fn set_recipe(&self, builder: &mut RecipeLayoutBuilder, recipe: &RegisteredRecipe, _focuses: &FocusGroup) {
             set_card(builder, recipe);
         }
-        fn draw(&self, _recipe: &RegisteredRecipe, _slots: &[RecipeSlot], draw: &mut dyn DrawContext, origin: [f32; 2], _mouse: [f32; 2], _gui_ticks: i32) {
+        fn draw(&self, _recipe: &RegisteredRecipe, _slots: &[RecipeSlot], draw: &mut dyn DrawContext, origin: [f32; 2], mouse: [f32; 2], _gui_ticks: i32) {
+            // The built-in JEI fills a slot flat, so cells side by side run together; frame all 81, the empty ones too.
+            for ([x, y, w, h], color) in grid_frames(mouse) {
+                draw.fill([origin[0] + x as f32, origin[1] + y as f32, w as f32, h as f32], color);
+            }
             draw_arrow(draw, origin, EXTREME_ARROW, ARROW_SIZE[0], ARROW_BACK);
         }
     }
@@ -669,6 +708,38 @@ mod tests {
         // The compressor's card has its one input.
         let card = compressor_card(vec![1], 2, 3).unwrap();
         assert_eq!(card.slot_list(), vec![(COMPRESSOR_INPUT, Some(0))]);
+    }
+
+    #[test]
+    fn every_one_of_the_81_cells_is_framed_whether_or_not_it_holds_an_ingredient() {
+        let edges = grid_frames([-1.0, -1.0]);
+        assert_eq!(edges.len(), 81 * 4);
+        for n in 0..81usize {
+            let at = extreme_cell(n % 9, n / 9);
+            assert_eq!(edges[n * 4..n * 4 + 4], frame_edges(at), "cell {n}");
+        }
+        // Each frame is the 18 x 18 square at its cell: edges inside it, the top edge and the bottom one 17 apart.
+        for at in [extreme_cell(0, 0), extreme_cell(8, 8), extreme_cell(3, 5)] {
+            let e = frame_edges(at);
+            for ([x, y, w, h], _) in e {
+                assert!(x >= at[0] && y >= at[1] && x + w <= at[0] + SLOT && y + h <= at[1] + SLOT);
+            }
+            assert_eq!(e[0].0, [at[0], at[1], 18, 1]);
+            assert_eq!(e[2].0[1] - e[0].0[1], 17);
+            assert_eq!(e[3].0[0] - e[1].0[0], 17);
+        }
+        // Painted pixels stay inside the grid, clear of the arrow and the result under it.
+        for ([x, y, w, h], _) in &edges {
+            assert!(*x >= 0 && *y >= 0 && x + w <= GRID && y + h <= GRID);
+        }
+    }
+
+    #[test]
+    fn the_frame_under_the_mouse_is_left_to_jeis_hover() {
+        let edges = grid_frames([20.0, 40.0]);
+        assert_eq!(edges.len(), 80 * 4);
+        let at = extreme_cell(1, 2);
+        assert!(frame_edges(at).iter().all(|e| !edges.contains(e)));
     }
 
     #[test]
