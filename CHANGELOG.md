@@ -28,6 +28,10 @@ What alpha.2 adds:
   with `costMultiplier = -1` and `endestGriefing = false`), with screenshots.
 - `docs/engine-checks.md` and `docs/issues/render-pipeline-items.md`: what the pinned engine can and cannot do, and a
   draft issue for the render-pipeline gap.
+- The W guide: an English GuideME guide (`assets/avaritia/ae2guide/`, 20 pages and a scene, written by
+  `tools/make_guide.py`; the optional `guideme` dependency in `sunrise-mod.toml`, no Rust link). W over an Avaritia item
+  opens its page, `/guideme avaritia` the start page. A port addition, not a parity row; its in-game drawing is not yet
+  checked.
 - 70 more unit tests (93 in all) and `tools/make_cosmic.py` (the cosmic overlay frames; `--check` is a gate).
 
 Differs from the original on purpose (see `PARITY.md` for each): the compressor's cost base is 1, not GTNH's 0, with a
@@ -64,7 +68,7 @@ Fixed from the in-game runs (one commit each):
 
 Not yet (the Missing and Untested rows of `PARITY.md`):
 
-- The recipe-panel categories and the W guide.
+- The recipe-panel categories checked in game, and the W guide drawn in game.
 - The Matter Cluster's right-click spill, tooltip, names and full icon; the sword's rainbow attack-damage tooltip; the
   `Skeleton Types` option; fractured ores.
 - In-game checks of the machines' screens, the helmet, pants and boots, the sword on other players, most of the

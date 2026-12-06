@@ -1,0 +1,26 @@
+{
+  DataVersion: 4325,
+  size: [9, 1, 1],
+  palette: [
+    {Name:"avaritia:double_craft"},
+    {Name:"avaritia:triple_craft"},
+    {Name:"avaritia:dire_crafting"},
+    {Name:"avaritia:crystal_matrix"},
+    {Name:"avaritia:neutronium_block"},
+    {Name:"avaritia:infinity_block"},
+    {Name:"avaritia:neutron_collector",Properties:{facing:"south"}},
+    {Name:"avaritia:neutronium_compressor",Properties:{facing:"south"}},
+    {Name:"avaritia:cluster_opener",Properties:{facing:"south"}}
+  ],
+  blocks: [
+    {pos:[0,0,0],state:0},
+    {pos:[1,0,0],state:1},
+    {pos:[2,0,0],state:2},
+    {pos:[3,0,0],state:3},
+    {pos:[4,0,0],state:4},
+    {pos:[5,0,0],state:5},
+    {pos:[6,0,0],state:6},
+    {pos:[7,0,0],state:7},
+    {pos:[8,0,0],state:8}
+  ]
+}

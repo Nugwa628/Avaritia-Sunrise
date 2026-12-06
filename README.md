@@ -101,9 +101,19 @@ earlier one saved, with a changed config). Both use the `sunrise-ctl` of the pin
 variables `CTL`, `SOCK`, `GAME_DIR`, `RESOURCES` and `WORLD` override their defaults (each suite has its own default
 socket, game directory and world, and the world is deleted and made afresh each run). Run one at a time.
 
+## The W guide
+
+With the optional GuideME library installed (mod id `guideme`, `^0.1`), hold
+the mouse over any Avaritia item in a container screen and press **W** to open its page; `/guideme avaritia` opens the
+guide's start page, and the main menu of `/guideme` lists it among the installed guides. The guide is files only
+(`assets/avaritia/ae2guide/`, written by `tools/make_guide.py`, with no Rust link and nothing in `Cargo.toml`) and is
+English. It covers getting started, the Dire Crafting Table and the extreme recipes, the compressor and the twelve
+singularities, the Infinity Catalyst and Ingot, every tool and armour piece, the Endest Pearl and Gaping Void, the
+Matter Cluster and its decompressor, Fractured Ores and the options. It is an addition of this port and is not counted
+in the parity rows. Its in-game drawing is not yet checked.
+
 ## What does not exist yet
 
-- The W guide.
 - The recipe-panel categories (Xtreme Crafting, Xtreme Shapeless, Neutronium Compressor) need the built-in JEI
   switched on and are not yet checked in game.
 - The Matter Cluster's right-click spill, tooltip, `.full` and `.veryfull` names and full icon; the Sword of the
@@ -162,4 +172,5 @@ cargo sunrise-mod build
 cargo test    # 93 unit tests
 python3 tools/make_content.py --check
 python3 tools/make_cosmic.py --check
+python3 tools/make_guide.py --check
 ```
