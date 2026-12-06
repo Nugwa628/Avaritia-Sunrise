@@ -349,7 +349,7 @@ for _ in $(seq 1 150); do c hello >/dev/null 2>&1 && break; sleep 2; done
 c --timeout 240 wait-ready >/dev/null || { skip "phase 2: the client did not start: $(tail -3 "$GAME_DIR/../$(basename "$GAME_DIR")-$NAME.log" | tr '\n' ' ' | head -c 300)"; return; }
 c options-set tutorialStep none >/dev/null; c options-set chatVisibility 2 >/dev/null; cmd "gamemode creative"; w 20
 
-echo "== The compressor card (iron): own config (7296 + 4) x 1 = 7300; the server's (7296 + 0) x 2 = 14592"
+echo "== The compressor card (iron): own config (400 + 4) x 1 = 404; the server's (400 + 0) x 2 = 800"
 # Pass criteria (lane/small3, lane/differs): on the server the card differs from the client's own; every local world
 # after a server shows exactly the first local world's card (cut-out count, 0 px differing); the server's card is
 # the same on both joins.
@@ -365,7 +365,7 @@ same "after the server, a new local world shows the client's own cost again (px 
 same "joining again shows the server's cost again (px differing from the first join)" "$d3" 0
 same "after the second join, a local world shows the client's own cost again" "$d4" 0
 for n in local-a-iron server-1-iron local-b-iron server-2-iron local-a2-iron; do small "$n"; done
-echo "  (read by eye: local-a-iron / local-b-iron / local-a2-iron show 7300, server-1-iron / server-2-iron 14592)"
+echo "  (read by eye: local-a-iron / local-b-iron / local-a2-iron show 404, server-1-iron / server-2-iron 800)"
 c options-set chatVisibility 0 >/dev/null
 stop_multiplayer
 jei false

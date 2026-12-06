@@ -14,7 +14,7 @@
 # a big explosion beside the blast-proof ones, the compressed tables as 3x3 crafting tables, every vanilla-grid
 # recipe in a crafting table, Star Fuel in a furnace, the Infinity tools' durability and every gear attribute, the
 # 12 singularities on screen, item names and tooltips in de_de / ru_ru / zh_cn, and the advancements on their
-# triggers. Phase 2 (craftingOnly = true): only the tables' recipes load. Phase 3 (costMultiplier = -1, boringFood =
+# triggers. Phase 2 (craftingOnly = true): only the lattice, ingot and tables' recipes load. Phase 3 (costMultiplier = -1, boringFood =
 # true, a test data pack giving the tin, lead, silver, nickel, enderium and steel tags a vanilla member): every
 # compressor recipe makes its singularity, the plain foods, the catalyst with every material. Phase 4 (the six
 # material switches off): their recipes and catalyst entries are gone.
@@ -99,10 +99,19 @@ grid_recipe(){
 import json, sys
 r = json.load(open(f"data/avaritia/recipe/{sys.argv[1]}.json"))
 print(r["result"]["id"], r["result"].get("count", 1))
-for row, line in enumerate(r["pattern"]):
-    for col, ch in enumerate(line):
-        if ch != " ":
-            print(row * 3 + col, r["key"][ch])
+def member(ing):  # a tag ingredient: its first shipped member
+    if not ing.startswith("#"):
+        return ing
+    ns, path = ing[1:].split(":")
+    return json.load(open(f"data/{ns}/tags/item/{path}.json"))["values"][0]
+if "pattern" in r:
+    for row, line in enumerate(r["pattern"]):
+        for col, ch in enumerate(line):
+            if ch != " ":
+                print(row * 3 + col, member(r["key"][ch]))
+else:  # shapeless: the ingredients in the first cells
+    for cell, ing in enumerate(r["ingredients"]):
+        print(cell, member(ing))
 PY
 }
 # An extreme recipe as tests/ingame.sh's `layout` prints it (`<result> <enchantments>`, then `<grid slot> <item>`),
@@ -310,6 +319,7 @@ cmd "clear @s"
 open_at 6 100 2
 check "the Double Compressed Crafting Table opens a container menu" "$(c screen)" '"screen":"container"'
 grid_craft "in the Double Compressed Crafting Table: 9 Compressed Crafting Tables" 100000 100009 triple_craft
+grid_craft "in the Double Compressed Crafting Table: a music disc makes 8 Record Fragments" 100000 100009 record_fragment
 grid_craft "in the Double Compressed Crafting Table: a Compressed back to 9 crafting tables" 100000 100009 crafting_table_from_double_craft
 c close >/dev/null; w 3; cmd "clear @s"
 
@@ -343,7 +353,8 @@ cmd "item replace block 14 100 2 container.1 with avaritia:starfuel 1"; w 60
 fz=$(txt "data get block 14 100 2")
 check "Star Fuel does not burn in a furnace (lit_time_remaining 0)" "$fz" "lit_time_remaining: 0"
 check "  and stays in the fuel slot" "$fz" 'count: 1, Slot: 1b, id: "avaritia:starfuel"'
-same "no recipe file makes a Record Fragment or Star Fuel (none in Java)" "$(grep -rl '"avaritia:record_fragment"\|"avaritia:starfuel"' data/avaritia/recipe data/avaritia/loot_table | wc -l | tr -d ' ')" 0
+same "no recipe file makes Star Fuel (none in Java)" "$(grep -rl '"avaritia:starfuel"' data/avaritia/recipe data/avaritia/loot_table | wc -l | tr -d ' ')" 0
+same "the Record Fragment: one grid recipe makes it, the catalyst uses it (standalone Avaritia)" "$(grep -rl '"avaritia:record_fragment"' data/avaritia/recipe | sort | xargs)" "data/avaritia/recipe/extreme/infinity_catalyst.json data/avaritia/recipe/record_fragment.json"
 
 echo "== the Dire Crafting Table: collector, catalyst, infinity advancements on their first craft"
 DT="4 100 6"; cmd "setblock $DT avaritia:dire_crafting"; w 3
@@ -450,16 +461,18 @@ c options-set lang en_us >/dev/null; w 40; cmd "clear @s"
 c save >/dev/null; w 10
 shutdown
 
-echo "== phase 2: craftingOnly = true (Grinder returns after the tables' recipes; no Mincer, no compressor)"
+echo "== phase 2: craftingOnly = true (Grinder returns after the lattice, ingot and tables' recipes; no Mincer, no compressor)"
 set_config craftingOnly true
 launch
 tpp 10.5 101 10.5; w 40
 cmd "clear @s"; cmd "gamemode survival"
 open_at 10 100 2
-for r in double_craft triple_craft crafting_table_from_double_craft double_craft_from_triple_craft dire_crafting; do
+# The lattice and the Crystal Matrix Ingot come before Grinder's early return too: the Dire table stays reachable.
+for r in diamond_lattice crystal_matrix_ingot double_craft triple_craft crafting_table_from_double_craft \
+         double_craft_from_triple_craft dire_crafting; do
   grid_craft "craftingOnly: $r still crafts" 100 200 "$r"; cmd "clear @s"
 done
-for r in diamond_lattice crystal_matrix_ingot neutron_nugget neutronium_gear infinity_block; do
+for r in crystal_matrix neutron_nugget neutronium_gear infinity_block record_fragment; do
   grid_recipe "$r" | tail -n +2 | click_fill 100
   same "craftingOnly: $r is gone" "$(slot_of 200)" "- 0"
   c close >/dev/null; w 3; cmd "clear @s"; open_at 10 100 2
