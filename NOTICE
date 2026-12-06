@@ -16,3 +16,18 @@ assets/gtnhlib/shaders/avaritia/universium.{vert,frag}), which is licensed under
 License, version 3 (see LICENSE-LGPL-3.0). Those shader files keep the LGPL-3.0; the rest of the mod stays MIT.
 
 Copyright (c) 2015-2018 Spiteful Fox. Port copyright (c) 2026 nugwa.
+
+Licences by file (SPDX: the package is `MIT AND LGPL-3.0-only`, as `sunrise-mod.toml` states):
+
+| Files | Licence | Source |
+| --- | --- | --- |
+| `src/`, `Cargo.toml`, `config/`, `data/`, `tools/`, `tests/`, docs | MIT (`LICENSE`) | the port (nugwa), written against the original's Java |
+| `assets/avaritia/` textures, sounds, language files, animation metadata | MIT (`LICENSE`) | the original mod (SpitefulFox and contributors, GT: New Horizons' fork); the `cosmic_*` overlay sprites and the star atlas are generated from the original's mask textures by `tools/make_cosmic.py` |
+| `shaders/universium.{vsh,fsh}`, `assets/avaritia/shaders/core/universium.{vsh,fsh}` | LGPL-3.0-only (`LICENSE-LGPL-3.0`) | GTNHLib, as above |
+| `shaders/void_core.*`, `shaders/void_halo.*` | MIT (`LICENSE`) | the port |
+| `icon.png` | MIT (`LICENSE`) | the original's Infinity Catalyst texture, scaled up by `tools/make_icon.py` |
+| `Cargo.lock` | each locked crate's own | the SDK's transitive crates; Avaritia's `Cargo.toml` declares no crates.io dependency of its own |
+
+No Minecraft game file, texture, model or sound is in this mod, and no table or value is generated from them. Block and
+item models name the game's built-in models and textures by resource id only. The vanilla item IDs in recipes and tags
+are names, and the game supplies what they mean.
