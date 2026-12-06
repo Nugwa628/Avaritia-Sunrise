@@ -1,0 +1,53 @@
+== Avaritia round 5 in game: commit 1fbc3fc, 2026-12-06T11:02Z, world AvaritiaRound5 in /home/sirus/code/avaritia-port/run/game-r5, phases 1 2
+== phase 1: defaults, JEI off
+== Nature's Ruin with the attack held: one felling (4097 blocks at most, 35 from the origin)
+PASS one break: 4097 felled, the farthest 33 from the origin
+PASS attack held 10 ticks: 4097 felled, the farthest 33 from the origin
+PASS attack held 30 ticks: 4097 felled, the farthest 33 from the origin
+== Break drops: the Neutron Collector, the Neutronium Compressor and the Dire Crafting Table scatter as Java
+PASS the compressor holds both stacks before the break
+PASS collector: the block is gone
+  collector: totals ok {'avaritia:neutron_pile': 64} spots ok 1 spots for 1 slots, 3 entities sizes ok [[16, 24, 24]] inside ok motion ok [('0.043423157185316086', '0.32653236389160156', '-0.03612469509243965'), ('0.07729154825210571', '0.22384066879749298', '-0.04974069818854332'), ('0.056292783468961716', '0.23276537656784058', '-0.056525129824876785')] delay ok ['10'] 
+PASS collector: the totals come out whole
+PASS collector: one spot per slot (1 slots)
+PASS collector: pieces of 10-30, only the last of a slot smaller
+PASS collector: the spots inside the block (0.1-0.9), the throw small across and up
+PASS collector: a 10-tick pickup delay
+  screenshot tests/results/screens/round5/scatter-collector.png
+PASS compressor: the block is gone
+  compressor: totals ok {'minecraft:iron_block': 64, 'avaritia:iron_singularity': 40} spots ok 2 spots for 2 slots, 8 entities sizes ok [[1, 11, 13, 19, 20], [1, 10, 29]] inside ok motion ok [('0.042711660265922546', '0.1745048612356186', '-0.03344101831316948'), ('0.09567338973283768', '0.23328307271003723', '-0.0007036693277768791'), ('-0.018486589193344116', '0.23816940188407898', '0.023319588974118233'), ('0.005166125483810902', '0.15428122878074646', '-0.06812441349029541')] delay ok ['10'] 
+PASS compressor: the totals come out whole
+PASS compressor: one spot per slot (2 slots)
+PASS compressor: pieces of 10-30, only the last of a slot smaller
+PASS compressor: the spots inside the block (0.1-0.9), the throw small across and up
+PASS compressor: a 10-tick pickup delay
+  screenshot tests/results/screens/round5/scatter-compressor.png
+PASS dire_table: the block is gone
+  dire_table: totals ok {'minecraft:stone': 64, 'minecraft:diamond': 64, 'minecraft:dirt': 17, 'minecraft:cobblestone': 9} spots ok 4 spots for 4 slots, 11 entities sizes ok [[11, 13, 13, 27], [12, 16, 17, 19], [7, 10], [9]] inside ok motion ok [('-0.02468509040772915', '0.24238736927509308', '0.06870414316654205'), ('-0.037698354572057724', '0.25881147384643555', '-0.09577510505914688'), ('0.06854736059904099', '0.16170206665992737', '-0.0468100868165493'), ('-0.05478934571146965', '0.12042128294706345', '-0.042831238359212875')] delay ok ['10'] 
+PASS dire_table: the totals come out whole
+PASS dire_table: one spot per slot (4 slots)
+PASS dire_table: pieces of 10-30, only the last of a slot smaller
+PASS dire_table: the spots inside the block (0.1-0.9), the throw small across and up
+PASS dire_table: a 10-tick pickup delay
+  screenshot tests/results/screens/round5/scatter-dire_table.png
+== Immortal Item: the stack's item changes (both ways), and /reload with a data pack that changes the tag
+PASS   (the first is now a diamond)
+PASS an ingot whose stack became a diamond burns in lava
+PASS a diamond whose stack became an Infinity Ingot stays in lava
+PASS the /reload picked up the data pack
+PASS after the /reload an emerald already on the ground is protected in lava (emerald ingot diamond)
+PASS the pack disabled (a reload): the emerald burns, the ingot stays (emerald ingot)
+== phase 2: a dedicated server (costMultiplier 1, JEI on) and a JEI client whose own config is costModifier 4
+== The compressor card (iron): own config (7296 + 4) x 1 = 7300; the server's (7296 + 0) x 2 = 14592
+  screenshot tests/results/screens/round5/local-a-iron.png
+  screenshot tests/results/screens/round5/server-1-iron.png
+PASS the client joined the server
+  screenshot tests/results/screens/round5/local-b-iron.png
+  screenshot tests/results/screens/round5/server-2-iron.png
+  screenshot tests/results/screens/round5/local-a2-iron.png
+PASS on the server the card shows the server's cost, not the client's own (px differing from the local card: 903)
+PASS after the server, a new local world shows the client's own cost again (px differing from the first local card)
+PASS joining again shows the server's cost again (px differing from the first join)
+PASS after the second join, a local world shows the client's own cost again
+  (read by eye: local-a-iron / local-b-iron / local-a2-iron show 7300, server-1-iron / server-2-iron 14592)
+RESULT pass=33 fail=0 skip=0
