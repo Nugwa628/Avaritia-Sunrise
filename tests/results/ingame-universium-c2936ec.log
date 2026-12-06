@@ -1,0 +1,44 @@
+== Avaritia universium on dropped items in game: commit c2936ec, 2026-12-06T11:24Z, world AvaritiaUniversium in /home/sirus/code/avaritia-port/run/game-uc
+   items (id@x, z 12.5, y 100): avaritia:infinity_sword@9.4 avaritia:infinity_bow@10.5 avaritia:matter_cluster@11.6; camera (x y z yaw pitch): 10.5 100.0 10.3 0 32
+== launch: SUNRISE_STILL=1 AVARITIA_DISABLE_UNIVERSIUM=1
+  screenshot empty
+  screenshot off
+== launch: SUNRISE_STILL=1
+  screenshot empty2
+  screenshot on
+  screenshot wall-items
+  screenshot wall-empty
+== launch: (no extra environment)
+  screenshot empty3
+  screenshot anim-a
+  screenshot anim-b
+== launch: AVARITIA_DISABLE_UNIVERSIUM=1
+  screenshot anim-off-a
+  screenshot anim-off-b
+== the maths
+size 1600 900 sky_rows_left_out 225
+empty_drift 0
+pieces 3 4266@538,385,604,513 5379@761,370,836,513 5100@996,363,1072,516
+ov_total 1501 ov_in_sil_total 1498 ov5_total 1970 ov5_in_sil_total 1967
+wall_total 8292 wall3_total 8562
+anim_total 970 anim_in_sil_total 970 anim_off_total 0 pieces3 3
+cluster sil 4266 ov 805 ov_in_sil 805 ov5 920 ov5_in_sil 920 wall 3823 wall3 3856 anim 590 anim_in_sil 590 anim_off 0 box 514,361,628,537 box3 477,320,609,475
+bow sil 5379 ov 3 ov_in_sil 3 ov5 207 ov5_in_sil 207 wall 4469 wall3 4706 anim 13 anim_in_sil 13 anim_off 0 box 737,346,860,537 box3 723,339,865,469
+sword sil 5100 ov 693 ov_in_sil 690 ov5 843 ov5_in_sil 840 wall 0 wall3 0 anim 367 anim_in_sil 367 anim_off 0 box 972,339,1096,540 box3 970,338,1123,510
+  (halved shots, and zoom-<item>.png strips: empty | off | on | overlay mask (yellow: over 12, red: over 5 only, dim: the
+   silhouette) | behind the wall | unfrozen a | unfrozen b)
+PASS control: L1 and L2 draw the same empty scene below the sky (0 px differ)
+PASS the three items found in the silhouette
+PASS sword: a visible draw (693 px of ov over 12)
+PASS cluster: a visible draw (805 px of ov over 12)
+PASS bow: a visible draw on the string (207 px of ov over 5; 3 over 12)
+PASS sword: ov inside the silhouette (690 / 693 = 99.57%)
+PASS cluster: ov inside the silhouette (805 / 805 = 100.00%)
+PASS bow: ov (over 5) inside the silhouette (207 / 207 = 100.00%)
+PASS whole screen below the sky: ov inside the silhouette (1498 / 1501 = 99.80%; over 5: 1967 / 1970 = 99.85%)
+PASS behind a stone column: no pixel of the sword's box differs with and without the items (0 px over 12, 0 over 3)
+PASS beside the column the cluster and the bow still draw in that frame (3823 / 4469 px)
+PASS frozen world, SUNRISE_STILL unset: the sword changes in 0.5 s (367 px; 0 px without universium)
+  (cluster 590 px / 0 without; bow 13 / 0)
+PASS frozen world: the changes inside the silhouette (970 / 970 = 100.00%; 0 px change in all without universium)
+RESULT pass=13 fail=0 skip=0
