@@ -1,0 +1,69 @@
+== Avaritia native JEI in game: commit 88b8ef0, 2026-12-06T13:08Z, world AvaritiaJei in /home/sirus/code/avaritia-port/run/game-jei, phases 1 2
+== phase 1: a fresh game dir, no sunrise-mods.txt
+PASS the game dir has no mod.jei line
+PASS JEI loads with Avaritia (sunrise-enabled-mods.json)
+PASS   and Avaritia
+PASS   with still no mod.jei line written
+-- R and U open the categories
+  screenshot tests/results/screens/jei-native/sword-r.png
+PASS R on the Sword of the Cosmos (Xtreme Crafting)
+  screenshot tests/results/screens/jei-native/catalyst-r.png
+PASS R on the Infinity Catalyst (Xtreme Shapeless)
+  screenshot tests/results/screens/jei-native/iron-singularity-r.png
+PASS R on the Iron Singularity (Neutronium Compressor, the cost under the arrow)
+  screenshot tests/results/screens/jei-native/iron-block-u.png
+PASS U on a Block of Iron (its tabs include the compressor's)
+  screenshot tests/results/screens/jei-native/dire-u.png
+PASS U on the Dire Crafting Table (its categories)
+  screenshot tests/results/screens/jei-native/compressor-u.png
+PASS U on the Neutronium Compressor (its category)
+-- the cards' look (Neutron Collector, Xtreme Crafting, 162 x 184)
+  screenshot tests/results/screens/jei-native/look-collector-r.png
+PASS R on the Neutron Collector
+  GUI 534 x 300, card at (186, 55)
+  screenshot tests/results/screens/jei-native/look-hover.png
+PASS (a) no NEI texture grey on the card (old NEI card: 3051 px of it) (0 px)
+PASS (b) JEI's slot background: an empty cell is lighter than the card margin (cell 44, margin 31)
+PASS (c) JEI's hover: the slot frame brightens under the mouse (52 -> 154)
+-- the screens' recipe areas
+PASS the Dire Crafting Table's menu opens
+  screenshot tests/results/screens/jei-native/dire-click.png
+PASS the Dire table's arrow (GUI 171-194 x 85-102) opens the recipe screen
+  screenshot tests/results/screens/jei-native/compressor-click.png
+PASS the compressor's arrow (GUI 79-102 x 34-51) opens the recipe screen
+-- "+": from the inventory into the Dire table's grid
+  inventory before: crystal_matrix_ingot=64 neutron_collector=1 iron_block=64 quartz_block=64 redstone_block=64
+  screenshot tests/results/screens/jei-native/plus-card.png
+  screenshot tests/results/screens/jei-native/plus-after.png
+PASS the table's screen is back after "+"
+PASS   the grid holds the collector's 58 inputs and the result is a Neutron Collector
+PASS   one set left the inventory (iron 21, quartz 10, redstone 20, crystal matrix 7)
+  screenshot tests/results/screens/jei-native/plus-shift-card.png
+  screenshot tests/results/screens/jei-native/plus-shift-after.png
+PASS Shift-"+": whole sets while every ingredient lasts (iron 64 = 3 sets of 21)
+PASS   three sets in the grid: one iron block and four redstone blocks left
+  grid cell 1 (iron): {'count': 3, 'item': 'minecraft:iron_block'}
+  screenshot tests/results/screens/jei-native/plus-missing-card.png
+  screenshot tests/results/screens/jei-native/plus-missing-after.png
+PASS "+" with too few items: the table's screen is back
+PASS   and nothing moved (empty grid, the five iron blocks kept)
+-- Fractured Ore: one ingredient-list entry per ore (survival inventory, 176 wide)
+  screenshot tests/results/screens/jei-native/search-fractured.png
+PASS the search "fractured" lists one entry per ore, the bare item one of them (one before subtypes) (20 cells hold an icon; control "neutron collector": 1)
+PASS   the control search finds the one Neutron Collector (1)
+-- information pages
+  screenshot tests/results/screens/jei-native/info-neutron_collector.png
+PASS U on avaritia:neutron_collector opens its information page
+  screenshot tests/results/screens/jei-native/info-matter_cluster.png
+PASS U on avaritia:matter_cluster opens its information page
+  screenshot tests/results/screens/jei-native/info-endest_pearl.png
+PASS U on avaritia:endest_pearl opens its information page
+  screenshot tests/results/screens/jei-native/info-cluster_opener.png
+PASS U on avaritia:cluster_opener opens its information page
+== phase 2: the same game dir with JEI switched off by the player (sunrise-mods.txt mod.jei:false)
+  enabled mods: {"avaritia":"both","geckolib":"both","jei":"both","sunrise_controllers":"client","sunrise_video_plus":"client"}
+PASS an explicit mod.jei:false is overridden while Avaritia requires JEI (loading.rs: a required built-in loads)
+  screenshot tests/results/screens/jei-native/jei-off-sword-r.png
+PASS   R on the Sword of the Cosmos still opens the recipe screen
+PASS   sunrise-mods.txt keeps the player's mod.jei:false
+RESULT pass=33 fail=0 skip=0
