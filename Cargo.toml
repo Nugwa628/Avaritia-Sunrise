@@ -9,4 +9,12 @@ license = "MIT"
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 # The built-in JEI this SDK ships (Sunrise Dev 814d486): the Extreme Crafting and Compressor categories
 # (src/panel.rs). A required dependency in sunrise-mod.toml, so the game loads JEI whenever Avaritia is enabled.
+# Later SDKs ship no built-in JEI: at the pin bump this line goes, and `cargo sunrise-mod` links JEI-Sunrise as `jei`
+# itself (docs/jei-sunrise.md).
 jei = { path = ".sunrise/sdk/api/builtin/jei" }
+
+# `feature = "jei"` is the Cargo feature `cargo sunrise-mod` passes (`--cfg`) when the build links JEI-Sunrise as the
+# optional dependency `jei` (src/jei_sunrise.rs). A prebuilt build refuses a `[features]` table, so plain cargo
+# (`cargo test`) learns the name here.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("jei"))'] }

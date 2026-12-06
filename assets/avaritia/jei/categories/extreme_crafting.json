@@ -1,0 +1,8 @@
+{
+  "id": "avaritia:extreme_crafting",
+  "title": "crafting.extreme",
+  "icon": "avaritia:dire_crafting",
+  "catalysts": [
+    "avaritia:dire_crafting"
+  ]
+}

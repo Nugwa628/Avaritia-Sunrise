@@ -1196,6 +1196,67 @@ def mapping_md():
 
 # ---------------------------------------------------------------------------------------------------------------
 # Self-checks.
+# ---- JEI-Sunrise (Joeypc6/JEI-Sunrise, mod id `jei` 0.5.x): its data-driven API, files under assets/<ns>/jei/.
+# The built-in JEI of Sunrise Dev 814d486 never reads them (src/panel.rs is that one's plugin). The categories here
+# carry the tab's title, icon and catalysts only: their cards are worked out at run time (src/jei_cards.rs, with the
+# server's costs and material switches), so no `slots`, and JEI-Sunrise reads no recipes from these files.
+JEI_CATEGORIES = [
+    # (file name, category id, title key, catalysts; the first is the tab's icon)
+    ("extreme_crafting", f"{ID}:extreme_crafting", "crafting.extreme", [a("dire_crafting")]),
+    ("compressor", f"{ID}:compressor", "crafting.extreme_compression", [a("neutronium_compressor")]),
+]
+# JEI's Information pages (src/panel.rs `INFO`): one per item, its text a translation key.
+JEI_INFO = ["neutron_collector", "matter_cluster", "endest_pearl", "cluster_opener"]
+# The keys JEI-Sunrise's file reader (`provider.rs`) reads; anything else would be ignored without a word.
+JEI_CATEGORY_KEYS = {"id", "title", "icon", "catalysts", "recipe_type", "recipes", "size", "arrow", "shapeless",
+                     "background", "slots", "fluids", "texts", "animations"}
+JEI_INFO_KEYS = {"items", "text"}
+
+
+def write_jei(w):
+    for name, cid, title, catalysts in JEI_CATEGORIES:
+        w.json(f"assets/{ID}/jei/categories/{name}.json",
+               {"id": cid, "title": title, "icon": catalysts[0], "catalysts": catalysts})
+    for path in JEI_INFO:
+        w.json(f"assets/{ID}/jei/info/{path}.json", {"items": [a(path)], "text": [f"jei.{ID}.info.{path}"]})
+
+
+def jei_file_errors(root, known_items, en):
+    """The jei/ files against JEI-Sunrise 0.5.8's reader (`src/provider.rs`): a category's id, title and icon are
+    strings, its catalysts a list of item ids; with no `slots`, `fluids` or `texts` it makes no cards of its own (the
+    Rust API fills it). An information file names items and lines. Every item is ours, every key in en_us."""
+    errors = []
+    base = os.path.join(root, "assets", ID, "jei")
+    ids = []
+    for kind in ("categories", "info"):
+        folder = os.path.join(base, kind)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            where = f"jei/{kind}/{name}"
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                v = json.load(f)
+            if not isinstance(v, dict):
+                errors.append(f"{where}: not a JSON object")
+                continue
+            keys = JEI_CATEGORY_KEYS if kind == "categories" else JEI_INFO_KEYS
+            if set(v) - keys:
+                errors.append(f"{where}: keys JEI-Sunrise does not read: {sorted(set(v) - keys)}")
+            items = v.get("catalysts", []) + [v["icon"]] if kind == "categories" else v.get("items", [])
+            texts = [v.get("title")] if kind == "categories" else v.get("text", [])
+            if not items or not all(isinstance(i, str) and i in known_items for i in items):
+                errors.append(f"{where}: items {items} are not all Avaritia items")
+            if not texts or not all(isinstance(t, str) and t in en for t in texts):
+                errors.append(f"{where}: texts {texts} are not all en_us keys")
+            if kind == "categories":
+                if not isinstance(v.get("id"), str) or not re.fullmatch(r"[a-z0-9_]+:[a-z0-9_/]+", v["id"]):
+                    errors.append(f"{where}: id {v.get('id')!r} is not a namespaced id")
+                ids.append(v.get("id"))
+                if any(k in v for k in ("slots", "fluids", "texts")):
+                    errors.append(f"{where}: cards come from the Rust API (src/jei_cards.rs), not the file")
+    if sorted(ids) != sorted(c[1] for c in JEI_CATEGORIES):
+        errors.append(f"jei/categories: ids {ids} are not {[c[1] for c in JEI_CATEGORIES]}")
+    return errors
+
+
 def self_check(root):
     errors = []
     known_items = set()
@@ -1270,6 +1331,7 @@ def self_check(root):
             errors.append(f"{iid}: no en_us name ({key})")
         if not os.path.exists(os.path.join(root, "assets", ID, "items", f"{path}.json")):
             errors.append(f"{iid}: no items/{path}.json")
+    errors += jei_file_errors(root, known_items, en)
     for r in RESOURCES:
         if r[2] and r[2] not in en:
             errors.append(f"{r[0]}: tooltip {r[2]} missing from en_us")
@@ -1335,6 +1397,7 @@ def main():
         w = Writer(tmp)
         write_all(w)
         write_gear(w)
+        write_jei(w)
         mapping = mapping_md()
         errors = self_check(tmp)
         if errors:
