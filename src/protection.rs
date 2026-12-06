@@ -17,7 +17,7 @@ use mod_api::*;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Mutex;
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 /// `DedicatedServerProperties.spawnProtection`'s default.
 const DEFAULT_RADIUS: i32 = 16;
@@ -103,8 +103,11 @@ fn parse_uuid(text: &str) -> Option<u128> {
 /// `spawn-protection`, read on first use (a dedicated server reads its properties once, at start).
 static RADIUS: Mutex<Option<i32>> = Mutex::new(None);
 
-/// `ops.json` as last read, with the modification time it had.
-static OPS: Mutex<Option<(Option<SystemTime>, HashSet<u128>)>> = Mutex::new(None);
+/// `ops.json` as last read: when it was last looked at, the modification time it had (`None`: no file), its ops.
+static OPS: Mutex<Option<(Instant, Option<SystemTime>, HashSet<u128>)>> = Mutex::new(None);
+
+/// How long a look at `ops.json` stands: an area break asks for every block, and must not stat the file each time.
+const OPS_RECHECK: Duration = Duration::from_secs(1);
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -120,13 +123,20 @@ fn radius() -> i32 {
 /// Whether `ops.json` names no one, and whether it names `uuid`. Read again when its modification time changes.
 fn ops(uuid: u128) -> (bool, bool) {
     let path = Path::new("ops.json");
-    let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     let mut ops = lock(&OPS);
-    if ops.as_ref().is_none_or(|(at, _)| *at != modified || modified.is_none()) {
-        let list = std::fs::read_to_string(path).map(|t| ops_of(&t)).unwrap_or_default();
-        *ops = Some((modified, list));
+    let now = Instant::now();
+    let stale = ops.as_ref().is_none_or(|(looked, _, _)| now.duration_since(*looked) >= OPS_RECHECK);
+    if stale {
+        let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+        match ops.as_mut() {
+            Some((looked, at, _)) if *at == modified => *looked = now,
+            _ => {
+                let list = std::fs::read_to_string(path).map(|t| ops_of(&t)).unwrap_or_default();
+                *ops = Some((now, modified, list));
+            }
+        }
     }
-    let list = &ops.as_ref().expect("just read").1;
+    let Some((_, _, list)) = ops.as_ref() else { return (true, false) };
     (list.is_empty(), list.contains(&uuid))
 }
 
@@ -147,8 +157,12 @@ pub(crate) fn protects(host: &dyn Host, player: PlayerRef, pos: [i32; 3]) -> boo
     if level_id != spawn_level {
         return false;
     }
-    let (no_ops, is_op) = ops(player.uuid());
     let p = respawn.position.pos();
+    // Outside the square nothing is protected: answer before touching ops.json.
+    if pos[0].abs_diff(p.x).max(pos[2].abs_diff(p.z)) > radius as u32 {
+        return false;
+    }
+    let (no_ops, is_op) = ops(player.uuid());
     under_spawn_protection(
         Facts { radius, no_ops, is_op, level: level_id, spawn: Some((&spawn_level, [p.x, p.y, p.z])) },
         pos,
