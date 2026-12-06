@@ -173,6 +173,40 @@ cond "(b) JEI's slot background: an empty cell is lighter than the card margin" 
 cond "(c) JEI's hover: the slot frame brightens under the mouse" "$h1 >= $h0 + 60" "$h0 -> $h1"
 close2
 
+echo "-- every cell framed, empty ones too (Sword of the Cosmos: a sparse diagonal, so most of the 81 cells are empty)"
+same "R on the Sword of the Cosmos" "$(lookup avaritia:infinity_sword r frames-sword-r)" mod
+read -r gw gh <<< "$(gui)"; read -r cx cy <<< "$(card_at 162 184 "$gw" "$gh")"
+echo "  GUI $gw x $gh, card at ($cx, $cy)"
+c drag-at "$((cx + 4))" "$((cy + 180))" "$((cx + 4))" "$((cy + 176))" >/dev/null; w 10; raw frames-off
+c drag-at "$((cx + 4))" "$((cy + 176))" "$((cx + 9))" "$((cy + 9))" >/dev/null; w 10; raw frames-empty-hover
+c drag-at "$((cx + 9))" "$((cy + 9))" "$((cx + 4))" "$((cy + 176))" >/dev/null; w 10
+read -r framed items extra <<< "$("$PY" - "$RAW/frames-off.png" "$RAW/frames-empty-hover.png" "$gw" "$cx" "$cy" <<'PY'
+import sys
+from PIL import Image
+off, hov = (Image.open(p).convert("RGB") for p in sys.argv[1:3])
+gw, cx, cy = map(int, sys.argv[3:6]); s = off.width / gw
+lum = lambda im, x, y: sum(im.getpixel((int((cx + x) * s), int((cy + y) * s)))) / 3
+# A frame has a dark top edge (row 0 of the cell) and a lighter bottom edge (row 17): checked where no item sits, at
+# the cell's middle column, on all 81 cells; the interior (row 9 of an empty cell) lies between them.
+framed = sum(1 for n in range(81) if lum(off, n % 9 * 18 + 9.4, n // 9 * 18 + 17.4) >= lum(off, n % 9 * 18 + 9.4, n // 9 * 18 + 0.4) + 20)
+# Cells holding an item: any pixel in the item area unlike the card margin (the sword's diagonal), as a count.
+margin = off.getpixel((int((cx + 4) * s), int((cy + 174) * s)))
+holds = lambda n: any(sum(abs(i - j) for i, j in zip(off.getpixel((int((cx + n % 9 * 18 + 1 + dx) * s), int((cy + n // 9 * 18 + 1 + dy) * s))), margin)) > 60 for dx in range(2, 14, 2) for dy in range(2, 14, 2))
+items = sum(1 for n in range(81) if holds(n))
+# The mouse on the empty cell (0, 0): the other empty cells' insides must not change (a tooltip would cover the cells beside
+# the pointer; the items' own animation is left out by looking only at empty cells).
+extra = sum(1 for n in range(1, 81) if not holds(n)
+            for x in range(int((cx + n % 9 * 18 + 1) * s), int((cx + n % 9 * 18 + 17) * s))
+            for y in range(int((cy + n // 9 * 18 + 1) * s), int((cy + n // 9 * 18 + 17) * s))
+            if sum(abs(i - j) for i, j in zip(off.getpixel((x, y)), hov.getpixel((x, y)))) > 12)
+print(framed, items, extra)
+PY
+)"
+cond "  all 81 cells show the slot frame (dark top edge, light bottom edge)" "$framed == 81" "$framed of 81"
+cond "  the sword's recipe fills only a few of them, the rest are the empty frames just checked" "$items == 23" "$items cells hold an item"
+cond "  the mouse on an empty cell shows no tooltip and changes no other empty cell" "$extra == 0" "$extra pixels changed"
+close2
+
 echo "-- the screens' recipe areas"
 cmd "setblock 0 100 0 avaritia:dire_crafting"; cmd "setblock 4 100 0 avaritia:neutronium_compressor"; w 5
 open_at 0 100 0; same "the Dire Crafting Table's menu opens" "$(screen_title)" "Dire Crafting Table"
