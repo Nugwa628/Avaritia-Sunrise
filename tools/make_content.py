@@ -759,6 +759,10 @@ def write_all(w):
 
     # The menu of the Dire (Extreme) Crafting Table: slot 0 the result, 1..81 the grid (TileEntityDireCrafting).
     w.json(f"data/{ID}/sunrise/menu/dire_crafting.json", {"slots": 82, "data_slots": 0, "results": [0]})
+    # The compressed crafting tables' menu (ContainerCustomWorkbench, a ContainerWorkbench): 0..8 the 3x3 grid,
+    # crafting as vanilla's table does, 9 the result.
+    w.json(f"data/{ID}/sunrise/menu/compressed_crafting.json",
+           {"slots": 10, "data_slots": 0, "crafting": {"grid": 0, "size": 3, "result": 9}})
     # The machines' menus: ContainerNeutron (slot 0 the neutrons), ContainerCompressor (0 the input, 1 the output;
     # progress and target as two 15-bit halves each) and the cluster opener's panel (0 the cluster, 1 the output).
     w.json(f"data/{ID}/sunrise/menu/neutron_collector.json", {"slots": 1, "data_slots": 0, "results": [0]})
