@@ -133,6 +133,20 @@ def armor(points, slot):
 TOOL = {"!minecraft:max_damage": {}, "!minecraft:damage": {}}
 
 
+def weapon(damage, speed, comps=None):
+    """1.7's tool attack damage (ItemSword 4 + material damage; ItemTool pickaxe 2, spade 1, axe 3 + material
+    damage) as the `base_attack_damage` modifier over the player's 1. 1.7 has no attack speed; the modifier keeps
+    the template's (`speed`)."""
+    c = dict(comps or {})
+    c["minecraft:attribute_modifiers"] = [
+        {"type": "minecraft:attack_damage", "id": "minecraft:base_attack_damage", "amount": float(damage),
+         "operation": "add_value", "slot": "mainhand"},
+        {"type": "minecraft:attack_speed", "id": "minecraft:base_attack_speed", "amount": speed,
+         "operation": "add_value", "slot": "mainhand"},
+    ]
+    return c
+
+
 def boots():
     """The boots: their armour, and InfinityArmorRuntimeHandler.jumpBoost's `motionY += 0.4 + 0.4` on each jump as
     a jump strength modifier (26.3's jump velocity is the jump strength)."""
@@ -155,15 +169,15 @@ ITEMS = [
     ("matter_cluster", "Matter_Cluster", "item.avaritia_mattercluster.name", "minecraft:diamond", "cosmic", 1,
      "mattercluster", {}),
     ("skull_sword", "Skull_Sword", "item.skullfire_sword.name", "minecraft:diamond_sword", "epic", 1, "skull_sword",
-     {}),
+     weapon(4 + 3, -2.4)),  # ToolMaterial.EMERALD
     ("infinity_pickaxe", "Infinity_Pickaxe", "item.infinity_pickaxe.name", "minecraft:netherite_pickaxe", "cosmic", 1,
-     "infinity_pickaxe", TOOL),
+     "infinity_pickaxe", weapon(2 + 6, -2.8, TOOL)),
     ("infinity_sword", "Infinity_Sword", "item.infinity_sword.name", "minecraft:netherite_sword", "cosmic", 1,
-     "infinity_sword", TOOL),
+     "infinity_sword", weapon(4 - 3, -2.4, TOOL)),
     ("infinity_shovel", "Infinity_Shovel", "item.infinity_shovel.name", "minecraft:netherite_shovel", "cosmic", 1,
-     "infinity_shovel", TOOL),
+     "infinity_shovel", weapon(1 + 7, -3.0, TOOL)),
     ("infinity_axe", "Infinity_Axe", "item.infinity_axe.name", "minecraft:netherite_axe", "cosmic", 1, "infinity_axe",
-     TOOL),
+     weapon(3 + 20, -3.0, TOOL)),
     ("infinity_bow", "Infinity_Bow", "item.infinity_bow.name", "minecraft:bow", "cosmic", 1, "infinity_bow_standby",
      TOOL),
     # ItemArmorInfinity: ArmorMaterial "infinity" (9999, {6, 16, 12, 6}, 1000).
