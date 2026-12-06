@@ -398,6 +398,11 @@ impl Hooks for Mod {
         self.immortal_drops.clear();
     }
 
+    /// A `/reload` can change which items the tag holds: the cached verdicts are asked again.
+    fn tags_updated(&self, _context: &dyn ReloadContext, _event: &mut TagsUpdatedEvent) {
+        self.immortal_drops.tags_changed();
+    }
+
     fn entity_tick_post(&self, side: HostSide<'_>, event: &mut EntityTickPostEvent<'_>) {
         if let HostSide::Server(host) = side {
             heaven::tick(host, event);

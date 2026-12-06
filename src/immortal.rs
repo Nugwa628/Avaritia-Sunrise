@@ -1,18 +1,52 @@
 //! Unlimited lifetime and the damage policy of Java's EntityImmortalItem.
 
 use mod_api::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 pub(crate) const ITEM: &str = "minecraft:item";
 const IMMORTAL_TAG: &str = "avaritia:immortal_items";
 
+/// Which dropped items are protected, deciding the tag lookup only when an entity's item is new to it.
+struct Verdicts<K> {
+    // The last item each entity was decided for: a tick whose item is the same skips the tag lookup.
+    decided: HashMap<u32, K>,
+    // The damage hook only receives the entity ID. Sunrise allocates IDs from one
+    // counter across the server's levels and does not reuse them within a session.
+    protected: HashSet<u32>,
+}
+
+impl<K> Default for Verdicts<K> {
+    fn default() -> Self {
+        Self { decided: HashMap::new(), protected: HashSet::new() }
+    }
+}
+
+impl<K: Copy + PartialEq> Verdicts<K> {
+    /// The entity now holds `item`: `in_tag` is asked only on the join or when the item is not the one last decided.
+    fn refresh(&mut self, entity: u32, item: K, in_tag: impl FnOnce() -> Option<bool>) {
+        if self.decided.get(&entity) == Some(&item) {
+            return;
+        }
+        let Some(protect) = in_tag() else { return };
+        self.decided.insert(entity, item);
+        if protect {
+            self.protected.insert(entity);
+        } else {
+            self.protected.remove(&entity);
+        }
+    }
+
+    fn leave(&mut self, entity: u32) {
+        self.decided.remove(&entity);
+        self.protected.remove(&entity);
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct ImmortalDrops {
     tag: OnceLock<TagKey<ItemKey>>,
-    // The damage hook only receives the entity ID. Sunrise allocates IDs from one
-    // counter across the server's levels and does not reuse them within a session.
-    protected: Mutex<HashSet<u32>>,
+    verdicts: Mutex<Verdicts<ItemKey>>,
 }
 
 impl ImmortalDrops {
@@ -23,24 +57,27 @@ impl ImmortalDrops {
 
     pub(crate) fn refresh(&self, host: &dyn ServerHost, entity: EntityRef) {
         let (Some(tag), Some(item)) = (self.tag.get(), host.item_entity(entity)) else { return };
-        let Some(Some(protect)) = item.with_stack(host, |stack| stack.item().is_in_tag(host.tags(), *tag)) else { return };
-        if protect {
-            self.protected.lock().unwrap().insert(entity.id());
-        } else {
-            self.leave(entity.id());
-        }
+        let Some(key) = item.with_stack(host, |stack| stack.item()) else { return };
+        self.verdicts.lock().unwrap().refresh(entity.id(), key, || {
+            item.with_stack(host, |stack| stack.item().is_in_tag(host.tags(), *tag)).flatten()
+        });
     }
 
     pub(crate) fn leave(&self, entity: u32) {
-        self.protected.lock().unwrap().remove(&entity);
+        self.verdicts.lock().unwrap().leave(entity);
     }
 
     pub(crate) fn clear(&self) {
-        self.protected.lock().unwrap().clear();
+        *self.verdicts.lock().unwrap() = Verdicts::default();
+    }
+
+    /// Tags changed (`/reload`): every drop is decided again on its next tick, the damage verdicts standing till then.
+    pub(crate) fn tags_changed(&self) {
+        self.verdicts.lock().unwrap().decided.clear();
     }
 
     pub(crate) fn blocks_damage(&self, entity: u32, damage_type: &str) -> bool {
-        damage_type != "minecraft:out_of_world" && self.protected.lock().unwrap().contains(&entity)
+        damage_type != "minecraft:out_of_world" && self.verdicts.lock().unwrap().protected.contains(&entity)
     }
 }
 
@@ -69,7 +106,7 @@ mod tests {
     #[test]
     fn only_tracked_drops_block_non_void_damage() {
         let drops = ImmortalDrops::default();
-        drops.protected.lock().unwrap().insert(12);
+        drops.verdicts.lock().unwrap().protected.insert(12);
         for source in ["minecraft:explosion", "minecraft:cactus", "minecraft:generic_kill", "example:custom"] {
             assert!(drops.blocks_damage(12, source));
             assert!(!drops.blocks_damage(13, source));
@@ -77,5 +114,48 @@ mod tests {
         assert!(!drops.blocks_damage(12, "minecraft:out_of_world"));
         drops.leave(12);
         assert!(!drops.blocks_damage(12, "minecraft:explosion"));
+    }
+
+    #[test]
+    fn the_tag_is_looked_up_on_the_join_and_when_the_item_changes_not_every_tick() {
+        let mut v = Verdicts::<u32>::default();
+        let lookups = std::cell::Cell::new(0);
+        let ask = |v: &mut Verdicts<u32>, item: u32, answer: bool| v.refresh(7, item, || { lookups.set(lookups.get() + 1); Some(answer) });
+        ask(&mut v, 1, true);
+        assert!(v.protected.contains(&7));
+        for _ in 0..100 {
+            ask(&mut v, 1, true);
+        }
+        assert_eq!(lookups.get(), 1, "the same item is not looked up again");
+        // A command swaps the stack for a plain one: decided again, no longer protected.
+        ask(&mut v, 2, false);
+        assert_eq!(lookups.get(), 2);
+        assert!(!v.protected.contains(&7));
+        ask(&mut v, 1, true);
+        assert_eq!(lookups.get(), 3);
+        assert!(v.protected.contains(&7));
+    }
+
+    #[test]
+    fn an_unanswered_lookup_changes_nothing_and_is_asked_again() {
+        let mut v = Verdicts::<u32>::default();
+        v.refresh(3, 1, || None);
+        assert!(v.decided.is_empty() && v.protected.is_empty());
+        let mut asked = false;
+        v.refresh(3, 1, || { asked = true; Some(true) });
+        assert!(asked && v.protected.contains(&3));
+    }
+
+    #[test]
+    fn leaving_forgets_the_entity_and_a_tag_reload_decides_again() {
+        let mut v = Verdicts::<u32>::default();
+        v.refresh(5, 1, || Some(true));
+        v.decided.clear(); // `tags_changed`
+        assert!(v.protected.contains(&5), "the verdict stands until the next tick");
+        v.refresh(5, 1, || Some(false));
+        assert!(!v.protected.contains(&5));
+        v.refresh(5, 1, || Some(true));
+        v.leave(5);
+        assert!(v.decided.is_empty() && v.protected.is_empty());
     }
 }
