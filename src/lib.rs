@@ -228,6 +228,10 @@ impl Hooks for Mod {
         fractured::register_tint_source(event);
     }
 
+    fn register_select_item_model_property(&self, _: &RegistrationContext, event: &mut RegisterSelectItemModelPropertyEvent<'_>) {
+        fractured::register_select_property(event);
+    }
+
     fn register_render_pipelines(&self, _cx: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
         self.universium.register_pipeline(event);
         self.void_render.register_pipelines(event);

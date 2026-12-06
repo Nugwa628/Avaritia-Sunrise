@@ -1,0 +1,7 @@
+{
+  "parent": "avaritia:item/fractured_ore_mask",
+  "textures": {
+    "ore": "minecraft:block/coal_ore",
+    "particle": "minecraft:block/coal_ore"
+  }
+}

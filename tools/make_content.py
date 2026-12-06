@@ -28,6 +28,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from itertools import groupby
+
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_cosmic
@@ -197,7 +200,7 @@ ITEMS = [
 # ItemFracturedOre.getSubItems is empty in Java so fractured ores don't clutter the creative tab.
 CREATIVE_TAB_EXCLUDE = {"fractured_ore"}
 
-# Vanilla 26.3 ores for c:ores/* tags and ItemFracturedOre smelting/blasting recipes:
+# Vanilla 26.3 ores for fractured item models, c:ores/* tags and ItemFracturedOre smelting/blasting recipes:
 # (material_tag, ore_id, smelting_result, experience)
 VANILLA_ORES = [
     ("coal", "minecraft:coal_ore", "minecraft:coal", 0.1),
@@ -577,6 +580,89 @@ def conditioned(recipe, *conds):
     return {"neoforge:conditions": conds, **recipe} if conds else recipe
 
 
+def write_fractured_ore_models(w):
+    def model(name, tints=None):
+        result = {"type": "minecraft:model", "model": f"{ID}:item/{name}"}
+        if tints is not None:
+            result["tints"] = tints
+        return result
+
+    def write_model(name, **fields):
+        w.json(f"assets/{ID}/models/item/{name}.json", fields)
+
+    generated = "minecraft:item/generated"
+    fracture = f"{ID}:item/fracturedore"
+    write_model("fractured_ore", parent=generated, textures={"layer0": fracture})
+    write_model("fractured_ore_unknown", parent=generated,
+                textures={"layer0": fracture, "layer1": f"{ID}:item/unknown"})
+
+    # The alpha defines the silhouette. Quantize the greyscale into four tints
+    # so the fracture's cracks remain visible over the live block texture.
+    shades = (128, 170, 213, 255)
+    with Image.open(os.path.join(ORIG, "textures/items/fracturedore.png")) as sprite:
+        mask = sprite.convert("RGBA")
+
+    # Build runs that share a tint and the same exposed top and bottom edges.
+    # The 7.5..8.5 depth matches an extruded item/generated sprite.
+    width, height = mask.size
+    rows = [[None] * width]
+    for y in range(height):
+        pixels = [mask.getpixel((x, y)) for x in range(width)]
+        rows.append([r * len(shades) // 256 if alpha else None for r, _, _, alpha in pixels])
+    rows.append([None] * width)
+    elements = []
+    for y, row in enumerate(rows[1:-1]):
+        runs = zip(row, (p is None for p in rows[y]), (p is None for p in rows[y + 2]))
+        x = 0
+        for (shade, above, below), run in groupby(runs):
+            end = x + sum(1 for _ in run)
+            if shade is not None:
+                u0, u1 = 16 * x / width, 16 * end / width
+                v0, v1 = 16 * y / height, 16 * (y + 1) / height
+                faces = {"south": [u0, v0, u1, v1], "north": [u1, v0, u0, v1]}
+                if above:
+                    faces["up"] = faces["south"]
+                if below:
+                    faces["down"] = faces["south"]
+                if x == 0 or row[x - 1] is None:
+                    faces["west"] = [u0, v0, u0 + 16 / width, v1]
+                if end == width or row[end] is None:
+                    faces["east"] = [u1 - 16 / width, v0, u1, v1]
+                elements.append({
+                    "from": [u0, 16 - v1, 7.5],
+                    "to": [u1, 16 - v0, 8.5],
+                    "faces": {side: {"texture": "#ore", "uv": uv, "tintindex": shade}
+                              for side, uv in faces.items()},
+                })
+            x = end
+    write_model("fractured_ore_mask", parent=generated, elements=elements)
+
+    tints = [{"type": "minecraft:constant", "value": shade * 0x010101} for shade in shades]
+    cases = []
+    for _, ore_id, _, _ in VANILLA_ORES:
+        namespace, ore = ore_id.split(":")
+        texture = "ancient_debris_side" if ore == "ancient_debris" else ore
+        name = f"fractured_ore/{ore}"
+        sprite = f"{namespace}:block/{texture}"
+        write_model(name, parent=f"{ID}:item/fractured_ore_mask",
+                    textures={"ore": sprite, "particle": sprite})
+        cases.append({"when": ore_id, "model": model(name, tints)})
+
+    w.json(f"assets/{ID}/items/fractured_ore.json", {
+        "model": {
+            "type": "minecraft:select",
+            "property": f"{ID}:fractured_ore_type",
+            "cases": cases,
+            "fallback": {
+                "type": "minecraft:condition",
+                "property": f"{ID}:fractured_ore_known",
+                "on_true": model("fractured_ore", [{"type": f"{ID}:fractured_ore"}]),
+                "on_false": model("fractured_ore_unknown"),
+            },
+        }
+    })
+
+
 def write_all(w):
     # Textures, generated cosmic overlays, shaders, sound, language.
     for src, rel in texture_files():
@@ -804,30 +890,7 @@ def write_all(w):
                 }
             })
         elif iid == "fractured_ore":
-            # FracturedOreRenderer: tinted fracturedore sprite when `ore` component is set, else fracturedore + unknown.
-            w.json(f"assets/{ID}/models/item/fractured_ore.json", {
-                "parent": "minecraft:item/generated",
-                "textures": {"layer0": f"{ID}:item/fracturedore"},
-            })
-            w.json(f"assets/{ID}/models/item/fractured_ore_unknown.json", {
-                "parent": "minecraft:item/generated",
-                "textures": {"layer0": f"{ID}:item/fracturedore", "layer1": f"{ID}:item/unknown"},
-            })
-            w.json(f"assets/{ID}/items/fractured_ore.json", {
-                "model": {
-                    "type": "minecraft:condition",
-                    "property": f"{ID}:fractured_ore_known",
-                    "on_true": {
-                        "type": "minecraft:model",
-                        "model": f"{ID}:item/fractured_ore",
-                        "tints": [{"type": f"{ID}:fractured_ore"}],
-                    },
-                    "on_false": {
-                        "type": "minecraft:model",
-                        "model": f"{ID}:item/fractured_ore_unknown",
-                    },
-                }
-            })
+            write_fractured_ore_models(w)
         else:
             item_files(iid, texture, handheld=iid in HANDHELD)
 

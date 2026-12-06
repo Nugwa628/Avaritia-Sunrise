@@ -1,19 +1,500 @@
 {
   "model": {
-    "type": "minecraft:condition",
-    "property": "avaritia:fractured_ore_known",
-    "on_true": {
-      "type": "minecraft:model",
-      "model": "avaritia:item/fractured_ore",
-      "tints": [
-        {
-          "type": "avaritia:fractured_ore"
+    "type": "minecraft:select",
+    "property": "avaritia:fractured_ore_type",
+    "cases": [
+      {
+        "when": "minecraft:coal_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/coal_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
         }
-      ]
-    },
-    "on_false": {
-      "type": "minecraft:model",
-      "model": "avaritia:item/fractured_ore_unknown"
+      },
+      {
+        "when": "minecraft:deepslate_coal_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_coal_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:iron_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/iron_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_iron_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_iron_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:copper_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/copper_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_copper_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_copper_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:gold_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/gold_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_gold_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_gold_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:nether_gold_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/nether_gold_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:redstone_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/redstone_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_redstone_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_redstone_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:emerald_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/emerald_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_emerald_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_emerald_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:lapis_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/lapis_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_lapis_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_lapis_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:diamond_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/diamond_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:deepslate_diamond_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/deepslate_diamond_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:nether_quartz_ore",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/nether_quartz_ore",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      },
+      {
+        "when": "minecraft:ancient_debris",
+        "model": {
+          "type": "minecraft:model",
+          "model": "avaritia:item/fractured_ore/ancient_debris",
+          "tints": [
+            {
+              "type": "minecraft:constant",
+              "value": 8421504
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 11184810
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 14013909
+            },
+            {
+              "type": "minecraft:constant",
+              "value": 16777215
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:condition",
+      "property": "avaritia:fractured_ore_known",
+      "on_true": {
+        "type": "minecraft:model",
+        "model": "avaritia:item/fractured_ore",
+        "tints": [
+          {
+            "type": "avaritia:fractured_ore"
+          }
+        ]
+      },
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "avaritia:item/fractured_ore_unknown"
+      }
     }
   }
 }
