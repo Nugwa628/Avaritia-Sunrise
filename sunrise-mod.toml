@@ -7,6 +7,10 @@ side = "both"
 license = "MIT"
 credits = "Sunrise port of Avaritia by SpitefulFox and TTFTCUTS (credits: Vazkii, Greg, brandon3055, vswe, Algorithm), maintained for 1.7.10 by GT: New Horizons (github.com/GTNewHorizons/Avaritia). MIT licensed. The cosmic shader (from alpha.4) derives from GTNHLib, LGPL-3.0."
 
+[dependencies]
+# NEI's handlers as JEI categories (src/panel.rs): the built-in JEI of this Sunrise build, when switched on.
+jei = { version = "^26.3", optional = true }
+
 [native]
 game = "26.3"
 # Pinned to Sunrise Dev 2026-12-02 (814d486).
