@@ -2,7 +2,21 @@
 name = "mod-avaritia"
 version = "1.100.0-alpha.3"
 edition = "2024"
-license = "MIT"
+license = "MIT AND LGPL-3.0-only"
+# What the .smod carries (`cargo sunrise-mod build` reads `exclude` like Cargo does): the native build needs only
+# src/, Cargo.toml/.lock, config/, assets/, data/ and the manifest. Everything below is repo-only: the Java originals
+# the generators read (orig/), the generators, in-game suites and their logs/screenshots (tools/, tests/), notes
+# and the parity tracker, the optional extras datapack, and the reference-clone placeholder (ref/).
+exclude = [
+    "/orig/",
+    "/tests/",
+    "/tools/",
+    "/docs/",
+    "/extras/",
+    "/ref/",
+    "/PARITY.md",
+    "/MAPPING.md",
+]
 
 [dependencies]
 # The pinned SDK's API crate (`cargo sunrise-mod` fetches it into .sunrise/sdk/).

@@ -235,21 +235,11 @@ pub(crate) fn ore_translation_key(ore_id: &str) -> Option<String> {
     Some(format!("block.{ns}.{path}"))
 }
 
-/// Representative RGB tint for vanilla ores, with a deterministic hash colour for any modded `#c:ores` block.
+/// Fallback RGB tint for the tinted fallback model: a deterministic hash colour of the ore ID. Vanilla ores are
+/// drawn with their own live block textures (`models/item/fractured_ore/*.json`), so no colour table taken from
+/// the game is kept here (the registry's mod policy forbids values generated from Minecraft's assets).
 pub(crate) fn ore_tint_rgb(ore_id: &str) -> u32 {
-    match ore_id {
-        "minecraft:coal_ore" | "minecraft:deepslate_coal_ore" => 0x363636,
-        "minecraft:iron_ore" | "minecraft:deepslate_iron_ore" => 0xD8AF93,
-        "minecraft:copper_ore" | "minecraft:deepslate_copper_ore" => 0xE0734D,
-        "minecraft:gold_ore" | "minecraft:deepslate_gold_ore" | "minecraft:nether_gold_ore" => 0xFCEE4B,
-        "minecraft:redstone_ore" | "minecraft:deepslate_redstone_ore" => 0xE61C1C,
-        "minecraft:emerald_ore" | "minecraft:deepslate_emerald_ore" => 0x17DD62,
-        "minecraft:lapis_ore" | "minecraft:deepslate_lapis_ore" => 0x2654C9,
-        "minecraft:diamond_ore" | "minecraft:deepslate_diamond_ore" => 0x4AEDD9,
-        "minecraft:nether_quartz_ore" => 0xEAE2D6,
-        "minecraft:ancient_debris" => 0x7A5C52,
-        other => hash_ore_rgb(other),
-    }
+    hash_ore_rgb(ore_id)
 }
 
 /// Full-alpha ARGB tint for an optional source ore (`0xFFFF_FFFF` when unknown).

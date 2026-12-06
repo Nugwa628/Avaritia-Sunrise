@@ -1,11 +1,63 @@
-# Before releasing, write a summary of at least 25 characters and a description
-# of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+# The mod's page in the Sunrise mod registry (https://github.com/sunrise-org/sunrise-mods). `cargo sunrise-mod build`
+# writes it, with page/, to target/sunrise-mod/avaritia.page.tar. name, authors, homepage and issues default to
+# sunrise-mod.toml; the icon is icon.png beside it.
 
-# Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+summary = "Avaritia on Sunrise: the 9x9 Extreme Crafting Table, neutronium, singularities, and gear made from infinity."
 
+description = """
+A standalone port of **Avaritia** to Sunrise (Minecraft 26.3), the end-game crafting mod from GT: New Horizons'
+1.100 fork. It needs no other mod, and no original Java jar.
+
+- **Extreme Crafting.** The Dire Crafting Table's 9x9 grid and its screen, plus the Compressed and Double Compressed
+  Crafting Tables, with the original's shaped and shapeless matching.
+- **Neutronium and singularities.** The Neutron Collector, the Neutronium Compressor and twelve singularities, the
+  Matter Cluster and its Decompressor, the Endest Pearl and the Fractured Ore.
+- **Infinity gear.** The Infinity Catalyst and ingot, the Infinity Sword, Bow, Pickaxe, Axe, Shovel and Hammer, the
+  Skullfire Sword and the four-piece Infinity armour, with the original's effects, the Gaping Void and its halo, and
+  the animated cosmic shader.
+- **Seven advancements and a config file** (`config/avaritia.toml`) with the original's options, including the
+  recipe switches (`craftingOnly`, `endStone`, the material switches).
+- **Recipes in JEI.** The Extreme Crafting and Neutronium Compressor recipes show in JEI, with the + button to
+  fill the grid, and the information pages for the machines. JEI is built into Sunrise at this build and loads
+  with Avaritia.
+- **A guide.** With the GuideME library installed, Avaritia's guide pages open in game.
+
+This is an early alpha. The repository's parity audit (`PARITY.md`) lists, row by row, what matches the original, what
+differs and what is not yet checked.
+
+**Credits and licences.** Avaritia is by SpitefulFox and TTFTCUTS, maintained for 1.7.10 by GT: New Horizons (MIT):
+the textures, sounds and language files are theirs, unchanged apart from format. The Rust code is a rewrite for
+Sunrise. The cosmic ("universium") shader derives from GTNHLib's (LGPL-3.0-only); those two shader files keep that
+licence and the rest of the mod is MIT.
+"""
+
+# Up to eight ids from registry/categories.toml in sunrise-mods (checked against that file).
+categories = ["equipment", "game-mechanics", "technology"]
+
+# TODO(screenshots): a game lane takes these offscreen (`--offscreen`), as PNG at most 5 MiB each, into page/. The
+# registry needs at least one real entry before a release: `cargo sunrise-mod check --release` refuses a page without
+# one. Uncomment each entry once its file exists. Proposed shots and captions:
+#
 # [[screenshots]]
-# path = "page/screenshot.png"
-# caption = "What the screenshot shows"
+# path = "page/extreme-crafting-table.png"
+# caption = "The Dire Crafting Table's 9x9 grid, filled with the Infinity Catalyst recipe"
+#
+# [[screenshots]]
+# path = "page/jei-extreme-recipe.png"
+# caption = "An Extreme Crafting recipe in JEI, with the + button"
+#
+# [[screenshots]]
+# path = "page/neutronium-compressor.png"
+# caption = "The Neutronium Compressor turning a stack into a singularity"
+#
+# [[screenshots]]
+# path = "page/infinity-gear.png"
+# caption = "The Infinity armour and sword with their cosmic shader"
+#
+# [[screenshots]]
+# path = "page/gaping-void.png"
+# caption = "The Gaping Void and its halo"
+#
+# [[screenshots]]
+# path = "page/guide.png"
+# caption = "Avaritia's guide in GuideME"

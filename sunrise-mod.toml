@@ -4,8 +4,11 @@ version = "1.100.0-alpha.3"
 description = "End-game crafting: the 9x9 Extreme Crafting Table, neutronium, singularities, the Infinity Catalyst and Infinity gear. A port of GT: New Horizons' Avaritia 1.100 (SpitefulFox, MIT) to Sunrise."
 authors = ["Sunrise port: nugwa", "SpitefulFox", "TTFTCUTS", "GTNewHorizons"]
 side = "both"
-license = "MIT"
-credits = "Sunrise port of Avaritia by SpitefulFox and TTFTCUTS (credits: Vazkii, Greg, brandon3055, vswe, Algorithm), maintained for 1.7.10 by GT: New Horizons (github.com/GTNewHorizons/Avaritia). MIT licensed. The cosmic shader (from alpha.4) derives from GTNHLib, LGPL-3.0."
+license = "MIT AND LGPL-3.0-only"
+license_url = "https://github.com/Nugwa628/Avaritia-Sunrise/blob/main/NOTICE"
+homepage = "https://github.com/Nugwa628/Avaritia-Sunrise"
+issues = "https://github.com/Nugwa628/Avaritia-Sunrise/issues"
+credits = "Sunrise port of Avaritia by SpitefulFox and TTFTCUTS (also Vazkii, Greg, brandon3055, vswe, Algorithm), as maintained for 1.7.10 by GT: New Horizons (github.com/GTNewHorizons/Avaritia, MIT): the mod, its textures, sounds and language files are MIT. The cosmic shader (shaders/universium.*) derives from GTNHLib's universium shader (github.com/GTNewHorizons/GTNHLib, LGPL-3.0-only); those two files stay LGPL-3.0, and NOTICE says which is which."
 
 [dependencies]
 # JEI. At this pin it is the built-in JEI 26.3.0 (src/panel.rs): required, so the game loads it (default_enabled =
