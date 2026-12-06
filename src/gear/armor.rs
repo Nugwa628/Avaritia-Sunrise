@@ -154,34 +154,19 @@ fn helmet_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     let _ = player.feed(host, 20, 20.0);
 }
 
-/// The 26.3 effects in the harmful category (`isBadEffect`). The API has no public read of an effect's category,
-/// so other mods' harmful effects are not seen (PARITY names this).
-const HARMFUL: [&str; 16] = [
-    "minecraft:slowness",
-    "minecraft:mining_fatigue",
-    "minecraft:instant_damage",
-    "minecraft:nausea",
-    "minecraft:blindness",
-    "minecraft:hunger",
-    "minecraft:weakness",
-    "minecraft:poison",
-    "minecraft:wither",
-    "minecraft:levitation",
-    "minecraft:unluck",
-    "minecraft:darkness",
-    "minecraft:wind_charged",
-    "minecraft:weaving",
-    "minecraft:oozing",
-    "minecraft:infested",
-];
-
-/// `handleChestTick`: every harmful effect removed.
+/// `handleChestTick`: every active effect whose type is harmful (`Potion.isBadEffect`, now
+/// `MobEffect.getCategory() == HARMFUL`) removed, other mods' effects included.
 fn chest_tick(host: &mut dyn ServerHost, living: LivingRef) {
-    let bad: Vec<EffectKey> = HARMFUL.iter().filter_map(|id| host.effect_key(id)).collect();
-    for id in bad {
-        if living.effect(&*host, id).is_some() {
-            let _ = living.remove_effect(host, id);
+    let reads: &dyn Host = &*host;
+    let mut bad = Vec::new();
+    let _ = living.visit_effects(reads, &mut |effect| {
+        if effect.id.category(reads) == Some(EffectCategory::Harmful) {
+            bad.push(effect.id);
         }
+        core::ops::ControlFlow::Continue(())
+    });
+    for id in bad {
+        let _ = living.remove_effect(host, id);
     }
 }
 
