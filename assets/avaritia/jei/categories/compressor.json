@@ -1,0 +1,8 @@
+{
+  "id": "avaritia:compressor",
+  "title": "crafting.extreme_compression",
+  "icon": "avaritia:neutronium_compressor",
+  "catalysts": [
+    "avaritia:neutronium_compressor"
+  ]
+}
