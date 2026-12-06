@@ -283,28 +283,17 @@ d = json.load(sys.stdin); W, H = d["gui_size"]
 s = next(x for x in d["widgets"] if x.get("id") == "slot-0")
 print(int(W / 2), int(H - 4), int(s["bounds"][0] + 8), int(s["bounds"][1] + 8))')"
   c drag-at "$gx" "$gy" "$sx" "$sy" >/dev/null; w 20; c key r tap >/dev/null; w 30
+  c ui | python3 -c 'import json, sys; print(*(int(v) for v in json.load(sys.stdin)["gui_size"]))' > "$GAME_DIR/$2.gui"
   c screenshot "$SHOTS/$2.png" >/dev/null && echo "  screenshot tests/results/screens/round5/$2.png"
   c close >/dev/null; w 5; c close >/dev/null; w 3
 }
-# The compressor card's input count cut out of a screenshot (tests/ingame-round4.sh's cost_crop).
-cost_crop(){ # NAME
-  "$PY" - "$SHOTS/$1.png" "$SHOTS/$1-cost.png" <<'PY'
-import sys
-from PIL import Image
-a = Image.open(sys.argv[1]).convert("RGB"); W, H = a.size
-pts = [(x, y) for y in range(0, H, 2) for x in range(0, W, 2) if all(abs(c - 198) <= 2 for c in a.getpixel((x, y)))]
-xs = sorted(p[0] for p in pts); ys = sorted(p[1] for p in pts)
-x0, x1 = xs[len(xs) // 100], xs[-len(xs) // 100 - 1]; y0 = ys[len(ys) // 100]
-s = (x1 - x0) / 166.0
-a.crop((int(x0 + 40 * s), int(y0 + 12 * s), int(x0 + 72 * s), int(y0 + 38 * s))).resize((96, 78), Image.NEAREST).save(sys.argv[2])
-print(round(s, 2))
-PY
+# The compressor card's cost text as read from screenshot NAME (`x400`; `?` when unreadable), by
+# tests/ingame-card-cost.py at the GUI size card() saved beside the game dir (read before `small` halves the shot).
+# Before alpha-4's native JEI cards this cut the count out by the NEI texture's grey, which the native card lacks.
+cost(){ # NAME
+  # shellcheck disable=SC2046
+  "$PY" tests/ingame-card-cost.py "$SHOTS/$1.png" $(cat "$GAME_DIR/$1.gui" 2>/dev/null || echo 0 0) 2>&1 | tail -1
 }
-crop_diff(){ "$PY" -c '
-import sys
-from PIL import Image, ImageChops
-a, b = (Image.open(p).convert("L") for p in sys.argv[1:3])
-print(sum(1 for v in ImageChops.difference(a, b).getdata() if v > 40))' "$SHOTS/$1-cost.png" "$SHOTS/$2-cost.png"; }
 local_world(){ # WORLD: leave whatever the client is in and open (or make) a local creative world
   c disconnect >/dev/null 2>&1; sleep 3
   c open "$1" 1 creative >/dev/null; c --timeout 240 wait-ready >/dev/null; w 20
@@ -356,17 +345,17 @@ echo "== The compressor card (iron): own config (400 + 4) x 1 = 404; the server'
 # Pass criteria (lane/small3, lane/differs): on the server the card differs from the client's own; every local world
 # after a server shows exactly the first local world's card (cut-out count, 0 px differing); the server's card is
 # the same on both joins.
-card avaritia:iron_singularity local-a-iron local; cost_crop local-a-iron >/dev/null
-join; card avaritia:iron_singularity server-1-iron server; cost_crop server-1-iron >/dev/null
+card avaritia:iron_singularity local-a-iron local; la=$(cost local-a-iron)
+join; card avaritia:iron_singularity server-1-iron server; s1=$(cost server-1-iron)
 check "the client joined the server" "$(grep -c "$NAME joined the game" "$SERVER_DIR/server.out")" '[1-9]'
-local_world R5LocalB; card avaritia:iron_singularity local-b-iron local; cost_crop local-b-iron >/dev/null
-join; card avaritia:iron_singularity server-2-iron server; cost_crop server-2-iron >/dev/null
-local_world R5LocalA; card avaritia:iron_singularity local-a2-iron local; cost_crop local-a2-iron >/dev/null
-d1=$(crop_diff local-a-iron server-1-iron); d2=$(crop_diff local-a-iron local-b-iron); d3=$(crop_diff server-1-iron server-2-iron); d4=$(crop_diff local-a-iron local-a2-iron)
-cond "on the server the card shows the server's cost, not the client's own (px differing from the local card: $d1)" "$d1 > 20"
-same "after the server, a new local world shows the client's own cost again (px differing from the first local card)" "$d2" 0
-same "joining again shows the server's cost again (px differing from the first join)" "$d3" 0
-same "after the second join, a local world shows the client's own cost again" "$d4" 0
+local_world R5LocalB; card avaritia:iron_singularity local-b-iron local; lb=$(cost local-b-iron)
+join; card avaritia:iron_singularity server-2-iron server; s2=$(cost server-2-iron)
+local_world R5LocalA; card avaritia:iron_singularity local-a2-iron local; la2=$(cost local-a2-iron)
+same "the client's own card in a local world shows its own cost, (400 + 4) x 1" "$la" x404
+same "on the server the card shows the server's cost, (400 + 0) x 2, not the client's own" "$s1" x800
+same "after the server, a new local world shows the client's own cost again" "$lb" x404
+same "joining again shows the server's cost again" "$s2" x800
+same "after the second join, a local world shows the client's own cost again" "$la2" x404
 for n in local-a-iron server-1-iron local-b-iron server-2-iron local-a2-iron; do small "$n"; done
 echo "  (read by eye: local-a-iron / local-b-iron / local-a2-iron show 404, server-1-iron / server-2-iron 800)"
 c options-set chatVisibility 0 >/dev/null
