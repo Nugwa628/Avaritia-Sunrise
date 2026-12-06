@@ -261,22 +261,28 @@ impl ItemPart for MatterCluster {
         if contents.entries.iter().map(|(_, count)| i64::from((*count).max(0))).sum::<i64>() > i64::from(MAX_NORMAL_CAPACITY) {
             return Some(InteractionResult::Fail);
         }
-        let result = host.transaction(|host, _| -> Result<(), ()> {
-            player.set_inventory_slot(host, slot, None).map_err(|_| ())?;
-            for (kind, count) in &contents.entries {
-                let Some(mut drop) = ItemStack::from_nbt(host, kind) else { continue };
-                for size in stack_counts(*count, stack_limit(host, &drop)) {
-                    drop.set_count(size).map_err(|_| ())?;
-                    let f = 0.7_f32;
-                    let [x, y, z] = level.with_random(host, |rng| {
-                        origin.map(|p| p + f64::from(rng.next_float() * f) + f64::from(1.0 - f) * 0.5)
-                    }).ok_or(())?;
-                    level.spawn_item(host, x, y, z, drop.clone(), 10).map_err(|_| ())?.ok_or(())?;
+        // Java empties the cluster, then spawns each stack and does not take it back if a spawn fails
+        // (ItemMatterCluster.java:279-288). Spawns are not undone with a transaction, so the slot is emptied first,
+        // on its own: rolling the slot back after some drops had spawned would duplicate them.
+        if player.set_inventory_slot(host, slot, None).is_err() {
+            return Some(InteractionResult::Fail);
+        }
+        for (kind, count) in &contents.entries {
+            let Some(mut drop) = ItemStack::from_nbt(host, kind) else { continue };
+            for size in stack_counts(*count, stack_limit(host, &drop)) {
+                if drop.set_count(size).is_err() {
+                    continue;
                 }
+                let f = 0.7_f32;
+                let Some([x, y, z]) = level.with_random(host, |rng| {
+                    origin.map(|p| p + f64::from(rng.next_float() * f) + f64::from(1.0 - f) * 0.5)
+                }) else {
+                    continue;
+                };
+                let _ = level.spawn_item(host, x, y, z, drop.clone(), 10);
             }
-            Ok(())
-        });
-        Some(if result.is_ok() { InteractionResult::Consume } else { InteractionResult::Fail })
+        }
+        Some(InteractionResult::Consume)
     }
 }
 
