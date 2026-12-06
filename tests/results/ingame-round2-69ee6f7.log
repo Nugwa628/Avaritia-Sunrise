@@ -1,0 +1,192 @@
+== Avaritia round 2 in game: commit 69ee6f7, 2026-12-06T07:07Z, world AvaritiaRound2 in /home/sirus/code/avaritia-port/run/game-r4, phases 1 2 3 4
+== phase 1: default config (endestGriefing = false so the void leaves the test site alone)
+PASS the launch's enabled mods list Avaritia (sunrise-enabled-mods.json)
+PASS JEI is off by default (default_enabled = false; sunrise-enabled-mods.json)
+PASS no missing textures for avaritia: at load
+== Matter Cluster: names by total
+PASS total 100 is named Matter Cluster
+PASS total 16384 is named Critical Matter Cluster
+PASS total 20000 is named Super-Critical Matter Cluster
+PASS an untagged cluster is named Matter Cluster
+== Matter Cluster: right-click spills the contents in normal stacks (every item counted before and after)
+PASS before: the cluster's contents (inventory + ground)
+PASS the used cluster is gone from the hand
+PASS the ground holds stacks within each item's limit
+PASS after the spill: the same totals, nothing duplicated
+PASS picked up again: the same totals
+PASS   (the 1000 stone are in the inventory)
+== Matter Cluster: offhand, creative, empty, super-critical
+PASS offhand spill: 64 + 64 + 2 dirt on the ground
+PASS offhand is empty
+PASS creative: the cluster spills too
+PASS creative: the hand is emptied (no free copy)
+PASS an untagged cluster spills nothing
+PASS super-critical: nothing spilled
+PASS super-critical: still in the hand
+== Matter Cluster: tooltip (plain and with shift) and the fill icon (screenshots)
+  screenshot tests/results/screens/round2/cluster-tooltip.png
+  screenshot tests/results/screens/round2/cluster-tooltip-shift.png
+  screenshot tests/results/screens/round2/cluster-tooltip-supercritical.png
+  screenshot tests/results/screens/round2/cluster-in-hand.png
+  screenshot tests/results/screens/round2/cluster-dropped.png
+== Neutronium Compressor shift-click routes (iron in progress, so other materials wait in the input)
+PASS hotbar iron blocks (a recipe input) go into the compressor (Progress 64)
+PASS   processing the Iron Singularity
+PASS main-inventory gold (another recipe) goes to the input and waits there
+PASS hotbar gold tops the input up to 64
+PASS   the other 40 stay in the hotbar
+PASS iron with gold in the input: blocked, stays put
+PASS hotbar dirt (no recipe) goes to the main inventory
+PASS main-inventory cobblestone goes to the hotbar
+PASS output shift-clicked: to the hotbar's right end first (backwards)
+PASS input shift-clicked: tops up the hotbar's gold, the rest to the main inventory's first empty slot (mergeItemStack)
+PASS the menu's input and output are empty
+== Cluster Opener broken with a cluster in it and its output full: both drop as clusters, totals kept
+PASS the opener moved one stack (64 stone) to its output
+PASS the cluster in it holds 43
+PASS the opener breaks
+PASS the drops (ground + picked up): the opener, two clusters, no loose stone or diamond
+PASS the clusters hold 100 stone and 7 diamonds
+PASS reopened: 100 stone and 7 diamonds on the ground (two stacks of stone + one)
+== Sword of the Cosmos: death messages (a named tamed wolf's death is told to its owner)
+  chat: Summoned new Rex1
+  chat: Rex1 was sliced to ribbons by Player36284
+  chat: Summoned new Rex2
+  chat: Rex2 was overkilled by Player36284
+  chat: Summoned new Rex3
+  chat: Rex3 was sliced to ribbons by Player36284
+  chat: Summoned new Rex4
+  chat: Rex4 was annihilated by Player36284
+  chat: Summoned new Rex5
+  chat: Rex5 was obliterated by Player36284
+  chat: Summoned new Rex6
+  chat: Rex6 was annihilated by Player36284
+  chat: Summoned new Rex7
+  chat: Rex7 was sliced to ribbons by Player36284
+  chat: Summoned new Rex8
+  chat: Rex8 was excised from existence by Player36284
+  chat: Summoned new Rex9
+  chat: Rex9 was sliced to ribbons by Player36284
+  chat: Summoned new Rex10
+  chat: Rex10 was sliced to ribbons by Player36284
+  chat: Summoned new Rex11
+  chat: Rex11 was annihilated by Player36284
+  chat: Summoned new Rex12
+  chat: Rex12 was excised from existence by Player36284
+  chat: Summoned new Rex13
+  chat: Rex13 was excised from existence by Player36284
+  chat: Summoned new Rex14
+  chat: Rex14 was overkilled by Player36284
+  chat: Summoned new Rex15
+  chat: Rex15 was sliced to ribbons by Player36284
+PASS a wolf's death reads "was obliterated by"
+PASS a wolf's death reads "was sliced to ribbons by"
+PASS a wolf's death reads "was excised from existence by"
+PASS a wolf's death reads "was overkilled by"
+PASS a wolf's death reads "was annihilated by"
+PASS no plain melee death message
+  screenshot tests/results/screens/round2/sword-tooltip.png
+  screenshot tests/results/screens/round2/sword-tooltip-later.png
+== Breastplate: clears harmful effects, keeps beneficial ones
+PASS poison removed
+PASS wither removed
+PASS slowness removed
+PASS speed kept
+PASS regeneration kept
+PASS without it, poison stays
+== Gaping Void: the fullscreen fade (screenshots at birth, growing, peak, turned away, collapse; a thrown Endest Pearl on a wall)
+  screenshot tests/results/screens/round2/void-before.png
+  screenshot tests/results/screens/round2/void-birth-1.png
+  screenshot tests/results/screens/round2/void-birth-2.png
+  screenshot tests/results/screens/round2/void-birth-3.png
+  screenshot tests/results/screens/round2/void-birth-4.png
+  screenshot tests/results/screens/round2/void-birth-5.png
+  screenshot tests/results/screens/round2/void-birth-6.png
+PASS a Gaping Void formed
+  screenshot tests/results/screens/round2/void-growing.png
+  screenshot tests/results/screens/round2/void-peak.png
+  screenshot tests/results/screens/round2/void-peak-turned-away.png
+  screenshot tests/results/screens/round2/void-collapse-1.png
+  screenshot tests/results/screens/round2/void-collapse-2.png
+  screenshot tests/results/screens/round2/void-collapse-3.png
+  screenshot tests/results/screens/round2/void-collapse-4.png
+  screenshot tests/results/screens/round2/void-collapse-5.png
+  screenshot tests/results/screens/round2/void-collapse-6.png
+  screenshot tests/results/screens/round2/void-collapse-7.png
+  screenshot tests/results/screens/round2/void-collapse-8.png
+  screenshot tests/results/screens/round2/void-after.png
+PASS the void is gone
+== Singularity tint (tests/results/PARITY-evidence-tint.md's check), flashyAnimations = true
+  screenshot tests/results/screens/round2/singularities-slots.png
+  screenshot tests/results/screens/round2/singularity-in-hand.png
+  screenshot tests/results/screens/round2/singularity-dropped.png
+== Fractured Ores off (default): the World Breaker on Ancient Debris drops Ancient Debris
+PASS drops one Ancient Debris
+PASS fractured = false: a fractured iron ore does not smelt (its recipes are off)
+== phase 2: relaunched with skeletonTypes = ["minecraft:stray"], fractured = true, flashyAnimations = false
+== Skullfire Sword with skeletonTypes = ["minecraft:stray"]
+PASS a stray killed with it drops a wither skull
+PASS a skeleton (no longer listed) drops none
+== Fractured Ores on
+PASS the World Breaker on Ancient Debris drops 5 Fractured Ores
+PASS   carrying custom_data {ore: "minecraft:ancient_debris"}
+PASS give: Fractured Ancient Debris
+PASS give: Fractured Iron Ore
+PASS give without an ore: Unknown Fractured Ore
+PASS Fractured Ancient Debris smelts to netherite scrap
+PASS Fractured Iron Ore smelts to an iron ingot
+PASS an unknown Fractured Ore does not smelt
+  screenshot tests/results/screens/round2/fractured-ores.png
+== Singularity tint, flashyAnimations = false
+  screenshot tests/results/screens/round2/singularities-slots-noflashy.png
+  screenshot tests/results/screens/round2/singularity-in-hand-noflashy.png
+  screenshot tests/results/screens/round2/singularity-dropped-noflashy.png
+== phase 3: relaunched with JEI switched on (sunrise-mods.txt mod.jei:true), default config
+PASS the launch turned JEI on (sunrise-enabled-mods.json of the prepared content)
+  screenshot tests/results/screens/round2/jei-catalyst-r.png
+PASS r on avaritia:infinity_catalyst opens JEI's recipe screen
+  screenshot tests/results/screens/round2/jei-sword-r.png
+PASS r on avaritia:infinity_sword opens JEI's recipe screen
+  screenshot tests/results/screens/round2/jei-iron-singularity-r.png
+PASS r on avaritia:iron_singularity opens JEI's recipe screen
+  screenshot tests/results/screens/round2/jei-dire-table-u.png
+PASS u on avaritia:dire_crafting opens JEI's recipe screen
+  screenshot tests/results/screens/round2/jei-compressor-u.png
+PASS u on avaritia:neutronium_compressor opens JEI's recipe screen
+  screenshot tests/results/screens/round2/jei-iron-block-u.png
+PASS u on minecraft:iron_block opens JEI's recipe screen
+  screenshot tests/results/screens/round2/jei-neutronium-ingot-u.png
+PASS u on avaritia:neutronium_ingot opens JEI's recipe screen
+== JEI click areas: the Dire Crafting Table's arrow (171-194 x 85-102) and the compressor's (79-102 x 34-51)
+  screenshot tests/results/screens/round2/jei-dire-click.png
+  screen after the Dire table's arrow: {"buttons":[],"screen":"mod"}
+  screenshot tests/results/screens/round2/jei-compressor-click.png
+  screen after the compressor's arrow: {"buttons":[],"screen":"mod"}
+== phase 4: a dedicated server (the dev app's sunrise-client --dedicated) with an op (R2Op) and a non-op (R2Guest) client
+PASS the dedicated server loaded Avaritia
+PASS both players are on the server
+== spawn protection (radius 16, ops.json names R2Op): the hammer near spawn
+PASS non-op inside the radius: the hammer breaks nothing (130 stone)
+PASS non-op outside the radius: the hammer breaks the box (125 -> 25)
+PASS op inside the radius: the hammer breaks the box (130 -> 30)
+== the Sword of the Cosmos on another player
+PASS a creative player dies at the first blow
+PASS the attacker gets avaritia:creative_kill
+PASS a player in full Infinity takes 4 from the sword (20.0 -> 16.0)
+== the other player's wings (screenshots from the op's client)
+PASS the guest flies (the chestplate's flight)
+  screenshot tests/results/screens/round2/other-player-wings.png
+  screenshot tests/results/screens/round2/other-player-landed.png
+PASS another player's wings show while it flies (26858 wing pixels) and not after it lands (2414)
+== death messages over repeated kills of a player
+  chat:       3 R2Guest was annihilated by R2Op
+  chat:       7 R2Guest was excised from existence by R2Op
+  chat:       2 R2Guest was obliterated by R2Op
+  chat:       5 R2Guest was overkilled by R2Op
+  chat:       3 R2Guest was sliced to ribbons by R2Op
+PASS a player's death reads "was obliterated by R2Op"
+PASS a player's death reads "was sliced to ribbons by R2Op"
+PASS a player's death reads "was excised from existence by R2Op"
+PASS a player's death reads "was overkilled by R2Op"
+PASS a player's death reads "was annihilated by R2Op"
+RESULT pass=86 fail=0 skip=0
