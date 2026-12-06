@@ -1,7 +1,9 @@
 //! `BlockMatterClusterOpener` and `TileMatterClusterOpener`: the Matter Cluster Decompressor.
 //!
-//! - Every hopper face inserts or extracts from the Matter Cluster input only, as in Java's ISidedInventory.
-//!   The menu exposes the processed output.
+//! - Every face takes Matter Clusters into slot 0 and gives up slot 1's output. Java split this in two: vanilla
+//!   hoppers saw only the input (ISidedInventory), and GTNHLib's `ItemSource` offered the output to pipes. 26.3 has
+//!   one `ITEMS` capability for both, so the port takes the half that keeps the machine automatable: input in,
+//!   output out. (Input-only would let a hopper below pull clusters back out unopened and leave the output stuck.)
 //! - Each tick with slot 1 empty, the cluster's first kind that still exists comes out (`cluster::take_first`), at
 //!   most a stack (by that stack's own limit) at a time; a used-up cluster goes. Kinds whose item no longer exists
 //!   are dropped, as Java's `getClusterData` skips them.
@@ -25,9 +27,9 @@ pub(crate) static CLUSTER: OnceLock<ItemKey> = OnceLock::new();
 pub(crate) fn container() -> ModContainer {
     ModContainer {
         slots: 2,
-        faces: std::array::from_fn(|_| vec![INPUT]),
+        faces: std::array::from_fn(|_| vec![INPUT, OUTPUT]),
         inputs: vec![INPUT],
-        outputs: vec![INPUT],
+        outputs: vec![OUTPUT],
         // `getInventoryStackLimit` 1: one cluster at a time.
         insert_rules: vec![ModContainerInsertRule::OnlyWhenEmpty],
         menu: Some(MENU.to_owned()),
@@ -143,11 +145,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_hopper_face_exposes_only_the_cluster_input() {
+    fn every_side_feeds_clusters_and_takes_the_output() {
         let c = container();
-        assert!(c.faces.iter().all(|f| f == &[INPUT]));
+        assert!(c.faces.iter().all(|f| f == &vec![INPUT, OUTPUT]));
         assert_eq!(c.inputs, vec![INPUT]);
-        assert_eq!(c.outputs, vec![INPUT]);
+        assert_eq!(c.outputs, vec![OUTPUT]);
         assert_eq!(c.insert_rules[INPUT], ModContainerInsertRule::OnlyWhenEmpty);
     }
 }

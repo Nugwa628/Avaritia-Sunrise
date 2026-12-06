@@ -39,3 +39,13 @@ Base `66373c7`. Sunrise Dev `814d486`. All 20 rows below use their line numbers 
 4. Toss a protected stack and spawn another as loot. Compare with ordinary items under fire, lava, cactus, and TNT. Drop the protected stack through the actual world floor and check ordinary void removal. Separately check administrative `/kill`. Save and reload a world with a protected drop before rechecking its damage handling.
 5. Inspect a Gaping Void against a wall, from the side, from above, and close to the center during growth and collapse. Check the depth of the core, halo orientation, wall occlusion and the fullscreen fade.
 6. Revoke the catalyst advancement before testing `/give`, pickup, regular craft and shift-click craft. Check that a shift-click with no room awards nothing and that the advancement survives save/reload once earned.
+
+## Coordinator follow-up after review of 3a39362
+
+- Cluster Opener hopper access: 2ff061f (input-only on every face) is reverted. On 26.3 one `ITEMS` capability serves
+  hoppers and pipes alike; input-only let a hopper below pull clusters back out unopened and left the output stuck
+  full. The opener again takes clusters into slot 0 and gives up slot 1 on every face (Java's GTNHLib `ItemSource`
+  half). Stays Differs: vanilla 1.7 hoppers saw only the input.
+- Known, minor: the Immortal Item refresh looks up the tag for every dropped item each server tick
+  (`entity_tick_pre`); the panel's synced server config is cleared on logout but not on a proxy's
+  reconfiguration switch to a server without the channel.
