@@ -447,7 +447,9 @@ pub(crate) fn register_fade_layer(event: &mut RegisterGuiLayersEvent<'_>) {
         GuiLayerPlacement::BelowAll,
         Box::new(|host, draw| {
             if host.local_player().is_none() {
+                // Out of a world: forget the last world's voids so none flashes on the next join.
                 VOID_FADE_ARGB.store(0, Ordering::Relaxed);
+                NEARBY_VOIDS.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 return;
             }
             let argb = VOID_FADE_ARGB.load(Ordering::Relaxed);
