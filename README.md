@@ -1,12 +1,15 @@
 # Avaritia for Sunrise
 
-**1.100.0-alpha.1** targets Sunrise Dev `dev-2026-12-02-814d486` on Minecraft 26.3.
+The tree holds **1.100.0-alpha.2** (unreleased; the manifest is still stamped `1.100.0-alpha.1`). It targets Sunrise Dev
+`dev-2026-12-02-814d486` on Minecraft 26.3.
 
-> **This is an early alpha.** Parity with the original is **23%**: 27 of the 116 rows of the [parity audit](PARITY.md)
-> are Same (checked in game or by unit test), 1 Differs, 42 are Untested, 43 are Missing and 3 are Engine-blocked.
-> What an in-game run has checked works: the textures load, the blocks place, the items can be given, and the Dire
-> Crafting Table crafts all 19 extreme recipes with the original's grid rules. The machines, the Infinity gear's
-> behaviour, the entities and the cosmic rendering are not written yet. Nothing is released.
+> **This is an early alpha.** Parity with the original is **34%**: 60 of the 174 rows of the [parity audit](PARITY.md)
+> are Same (checked in game or by unit test), 16 Differs on purpose, 82 are Untested, 12 are Missing and 4 are
+> Engine-blocked. In game, at commit `235bdac`, the Dire Crafting Table, the three machines, the Infinity tools'
+> area breaking, sword, bow and Skullfire Sword, the armour's immunity and flight, the Endest Pearl and Gaping Void,
+> Heaven arrows and immortal items were run and passed. Not yet checked or not written: most of the rendering (cosmic
+> overlays, halo, two-tint, bow frames), the armour's other effects, the machines' screens, the Matter Cluster's
+> tooltip and right-click, and the recipe-panel categories. Nothing is released.
 
 End-game crafting for [Sunrise](https://playsunrise.net) (Minecraft Java 26.3): the 9×9 Extreme Crafting Table,
 neutronium, singularities, the Infinity Catalyst and Infinity gear.
@@ -25,55 +28,90 @@ Horizons maintains (1.7.10, version 1.100), licensed MIT like the original. See 
   (anywhere in the grid, mirrored, optional catalyst entries). Its recipes are `avaritia:extreme_shaped` and
   `avaritia:extreme_shapeless` files.
 - The Compressed and Double Compressed Crafting Tables, the Neutron Collector, the Neutronium Compressor and the
-  Matter Cluster Decompressor as blocks (the three machines face the player who placed them, and do nothing else yet).
+  Matter Cluster Decompressor as blocks (the three machines face the player who placed them).
 - The `avaritia:compressor` recipe type and the eleven compressor recipes, as data.
 - Seven advancements.
 - Options in `config/avaritia.toml`: `craftingOnly`, `endStone`, `bedrockBreaker`, `boringFood`, `endestGriefing`,
   `endestTileGriefing`, `fast`, `stepUp`, `flashyAnimations` and the material switches `copper`, `tin`, `silver`,
-  `lead`, `steel`, `nickel`, `enderium`. Only `craftingOnly`, `endStone` and the material switches change anything so
-  far (they choose which recipes load).
+  `lead`, `steel`, `nickel`, `enderium`. `craftingOnly`, `endStone` and the material switches choose which recipes
+  load.
 
-## What the in-game suite covers
+## Added in alpha.2
 
-`tests/ingame.sh` (201 checks, all passing at commit `3c3d96c` on Sunrise Dev `814d486`; log in
-`tests/results/ingame-3c3d96c.log`) launches the game, in creative mode on a test-terrain world, and drives it through
-`sunrise-ctl`. It checks:
+- **Machines.** The Neutron Collector makes a pile every 7111 ticks. The Neutronium Compressor accumulates blocks into
+  a singularity (the eleven `avaritia:compressor` recipes, hoppers feeding the top, progress saved). The Matter
+  Cluster Decompressor opens a cluster a stack at a time. Matter Clusters merge on pickup up to 16384. Their three
+  menus and screens are written (not yet opened in game).
+- **Infinity tools.** The World Breaker's hammer mode (sneak-use toggles it; a 16x15x16 area from a side face; drops
+  packed into Matter Clusters; bedrock breaking), the Planet Eater's destroyer mode, Nature's Ruin's tree felling and
+  area clearing, the Sword of the Cosmos (kills through totems, blocks while held), the Longbow of the Heavens (rapid
+  fire, heaven arrows, a 35-arrow barrage) and the Skullfire Sword's wither skull drops.
+- **Infinity armour.** Full-set damage and death immunity, night vision, water breathing and feeding, extinguishing,
+  the breastplate's flight and effect removal, the boots' speed, jump and step.
+- **Entities.** The Endest Pearl and the Gaping Void (pull, damage, block breaking, collapse), heaven-arrow rain, and
+  immortal item drops.
+- **Rendering.** The `universium` cosmic shader on dropped items, animated cosmic overlays on items and armour (the
+  shader itself cannot run on inventory and hand items at this pin), halo and pulse, two-tint singularities,
+  rainbow and SANIC text, the Infinity armour model with wings and the bow's pull frames.
+- Options now read and used: `bedrockBreaker`, `endestGriefing`, `endestTileGriefing`, `fast`, `stepUp`,
+  `flashyAnimations`, and the compressor's `costModifier` and `costMultiplier` (under `[balance]`).
+
+The three Differs that matter most: the compressor's cost base is 1, not GTNH's 0 (which made every singularity free);
+the Longbow and the sword treat a use as let go 8 ticks after the last use click, because the engine sends no release;
+and heaven arrows are vanilla arrows carrying a tag, because Sunrise has no arrow template. See [PARITY.md](PARITY.md).
+
+## What the in-game suites cover
+
+Both suites launch the real game client (so they need the GPU the game does), drive it through the pinned build's
+`sunrise-ctl`, and write a log under `tests/results/`. At commit `235bdac` on Sunrise Dev `814d486` both passed.
+
+**`tests/ingame.sh`** (alpha.1 content): 201 checks, 0 failed (`tests/results/ingame-235bdac.log`). It runs in creative
+mode on a test-terrain world and checks:
 
 - that every `avaritia:` texture loads, the nine blocks place from the player's hand and the three machines face the
   placer, all 36 items can be given;
-- the Dire Crafting Table: it opens its 9×9 menu; all 19 extreme recipes craft their result (the Endest Pearl without
+- the Dire Crafting Table: it opens its 9x9 menu; all 19 extreme recipes craft their result (the Endest Pearl without
   end stone after a relaunch with `endStone = false`); a recipe one cell short gives nothing; a grid filled by clicks
   crafts; the Infinity Catalyst's optional entries follow the `copper` switch and tag members;
-- the grid rules of the original's table: two of one damageable item repair into one; a container left by a recipe
-  goes to the inventory, not into its cell as in 26.3 (tested with a test data pack the script adds to its world);
-  shift-click on the result crafts again while it fits and gives no free craft; shift-click on a grid cell and in the
-  inventory moves stacks as the original did; breaking the table drops its grid, not its result;
+- the grid rules of the original's table: repair, remainders, shift-click and no free craft (see PARITY.md);
 - that the blocks, their facing and a table's grid survive a save, quit and relaunch.
 
-It does not cover survival mining and drops, the Compressed and Double Compressed Crafting Tables as 3x3 stations,
-the language files, advancements, `craftingOnly`, `boringFood` or the six other material switches, or using any item.
-One behaviour differs from the original on purpose: a shift-click on the result that does not wholly fit crafts
-nothing, where 1.7 lost the overflow.
+**`tests/ingame-next.sh`** (machines, gear, entities, rendering): 95 checks pass, 0 failed, 2 skipped
+(`tests/results/ingame-next-235bdac.log`). It runs mostly in survival and checks the collector, the compressor
+(including progress across a relaunch and a relaunch with `costMultiplier = -1`), Matter Cluster merging, the opener,
+the hammer, the destroyer, tree felling, the Skullfire Sword, the Sword of the Cosmos, the armour's immunity and
+flight, the Longbow's barrage, the Endest Pearl and Gaping Void (and `endestGriefing = false`), and immortal items. It
+also takes screenshots (`tests/results/screens/`), which are described by eye in
+`tests/results/PARITY-evidence-next.md` and count as observations, not checks. The two skipped checks need a second
+player: the sword on a creative player, and on a player in the full Infinity set.
 
-To run it, with nothing else using the game directory or the control socket:
+Neither suite covers survival mining and drops of the blocks, the Compressed and Double Compressed Crafting Tables as
+3x3 stations, the language files, advancements, `craftingOnly`, `boringFood` or the six other material switches, the
+machines' screens, or the helmet's, pants' and boots' effects.
+
+To run them, with nothing else using the game directory or the control socket:
 
 ```sh
-tests/ingame.sh    # writes tests/results/ingame-<short commit>.log; exit status 1 on any FAIL
+tests/ingame.sh        # writes tests/results/ingame-<short commit>.log; exit status 1 on any FAIL
+tests/ingame-next.sh   # writes tests/results/ingame-next-<short commit>.log and tests/results/screens/*.png
 ```
 
-It launches the game itself (twice: the second launch checks what the first saved), using the `sunrise-ctl` of the
-pinned Sunrise Dev build. The environment variables `CTL`, `SOCK`, `GAME_DIR`, `RESOURCES` and `WORLD` override its
-defaults; the world is deleted and made afresh each run. It runs the real game client, so it needs the same GPU the game does.
+Each launches the game itself (`ingame.sh` twice, `ingame-next.sh` three times: the later launches check what the
+earlier one saved, with a changed config). Both use the `sunrise-ctl` of the pinned Sunrise Dev build. The environment
+variables `CTL`, `SOCK`, `GAME_DIR`, `RESOURCES` and `WORLD` override their defaults (each suite has its own default
+socket, game directory and world, and the world is deleted and made afresh each run). Run one at a time.
 
 ## What does not exist yet
 
-- The Neutron Collector, the Neutronium Compressor and the Matter Cluster Decompressor do not work: they have no
-  inventory, no ticking and no screens. The singularities cannot be made yet, so the compressor recipes are only data.
-- The Infinity tools and armour have no modes, no area breaking, no flight, no immunities and no effects: they are
-  items.
-- No Endest Pearl impact, Gaping Void, Heaven Arrows or Immortal Item.
-- No cosmic shader, halo, pulse, rainbow text, armour model or wings.
-- No recipe-panel categories and no W guide.
+- The recipe-panel categories (Extreme Crafting, Compressor) and the W guide.
+- The Matter Cluster's right-click spill, tooltip, `.full` and `.veryfull` names and full icon; the Sword of the
+  Cosmos's rainbow attack-damage tooltip; the `Skeleton Types` option; fractured ores.
+- The cosmic shader on inventory and hand items and on worn armour (Engine-blocked at this pin: the workaround is
+  animated overlay sprites, whose look has not been confirmed), and distinct Heaven Arrow entities (Engine-blocked:
+  vanilla arrows carry a tag instead).
+- Checks still to run: the machines' screens, the armour's night vision, water breathing, extinguishing, death
+  immunity and boots, the sword on other players, the halo, two-tint and bow-frame rendering, and any run with two
+  clients (other players' wings).
 
 ## Singularities with no source item on a plain Sunrise install
 
@@ -107,13 +145,18 @@ Construct, Draconic Evolution, MineTweaker) and the fractured ores are left out 
 - `orig/`: the original's resources (not shipped); `tools/make_content.py` writes `assets/` and `data/` from them.
 - `ref/`: local reference clones (not committed; see `ref/README.md`).
 - `src/`: the Rust, mirroring the Java class by class: `crafting.rs` (9×9 matching), `dire.rs` (the table's block
-  entity and menu), `screen.rs`, `machines.rs`, `items.rs`, `config.rs`.
-- `tests/`: `ingame.sh`, the in-game suite driven through `sunrise-ctl`, and its logs in `tests/results/`.
+  entity and menu), `screen.rs`, `machines.rs`, `collector.rs`, `compressor.rs`, `cluster.rs`, `opener.rs`,
+  `machine_screens.rs`, `gear/` (tools, sword, bow, armour, area shapes), `heaven.rs`, `gaping_void.rs`,
+  `immortal.rs`, `render/` (universium, halo, armour layer), `text.rs`, `items.rs`, `config.rs`.
+- `tests/`: `ingame.sh` and `ingame-next.sh`, the in-game suites driven through `sunrise-ctl`, and their logs,
+  screenshots and evidence notes in `tests/results/`.
+- `docs/`: `engine-checks.md` (what the pinned engine can and cannot do) and `issues/` (a draft engine issue).
 
 ## Build
 
 ```sh
 cargo sunrise-mod build
-cargo test    # 23 unit tests
+cargo test    # 93 unit tests
 python3 tools/make_content.py --check
+python3 tools/make_cosmic.py --check
 ```
