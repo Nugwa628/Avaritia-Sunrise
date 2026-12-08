@@ -1,4 +1,4 @@
-# 1.100.0-alpha.5 (unreleased)
+# 1.100.0-alpha.5 (2026-12-08)
 
 The manifests are still stamped `1.100.0-alpha.4`; `cargo sunrise-mod release 1.100.0-alpha.5` bumps them when the
 release is approved. Targets Sunrise Dev `dev-2026-12-02-814d486`.
@@ -26,7 +26,7 @@ JEI:
 
 Unit tests: 171 (9 built-in-JEI-only tests compile out with the code; 180 with the cfg on).
 
-# 1.100.0-alpha.4
+# 1.100.0-alpha.4 (tagged 2026-12-08; not listed: failed the registry scan, see alpha.5)
 
 Unreleased. The manifests are still stamped `1.100.0-alpha.3`; `cargo sunrise-mod release 1.100.0-alpha.4` bumps them
 when the release is approved. Targets Sunrise Dev `dev-2026-12-02-814d486`. Parity is 89% (181 of 204 rows Same,
