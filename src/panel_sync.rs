@@ -1,4 +1,8 @@
 //! The recipe viewer uses the joining server's startup configuration.
+//!
+//! The payload and the server's configuration task are always registered, so every Avaritia client and server agree
+//! on the channel whichever JEI a build links. Only reading it back ([`client_config`]) is the recipe cards' (either
+//! JEI route; built for tests too).
 
 use crate::config::{self, Config};
 use mod_api::wire::{Reader, Writer};
@@ -30,6 +34,7 @@ impl PanelConfig {
         Self { cost_modifier: config.cost_modifier, cost_multiplier: config.cost_multiplier, switches }
     }
 
+    #[cfg(any(test, feature = "jei", avaritia_builtin_jei))]
     fn apply(self, config: &mut Config) {
         config.cost_modifier = self.cost_modifier;
         config.cost_multiplier = self.cost_multiplier;
@@ -39,6 +44,7 @@ impl PanelConfig {
     }
 }
 
+#[cfg(any(test, feature = "jei", avaritia_builtin_jei))]
 pub(crate) fn client_config() -> Config {
     let mut config = config::current().clone();
     if let Some(server) = *SERVER_CONFIG.lock().unwrap() {

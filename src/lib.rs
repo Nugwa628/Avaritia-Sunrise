@@ -41,9 +41,16 @@ mod items;
 mod jei_cards;
 #[cfg(feature = "jei")]
 mod jei_sunrise;
+// Both routes name their crate `jei`: the built-in (Sunrise Dev 814d486) or JEI-Sunrise. One build links one.
+#[cfg(all(avaritia_builtin_jei, feature = "jei"))]
+compile_error!("cfg(avaritia_builtin_jei) links the built-in JEI as `jei`; it cannot be combined with feature \"jei\" (JEI-Sunrise)");
 mod machine_screens;
 mod machines;
 mod opener;
+// The recipe-card layout both JEIs share, and the built-in JEI's plugin (`panel::jei_plugin`, only with
+// `cfg(avaritia_builtin_jei)` and the `jei` path dependency it needs; see Cargo.toml). Without either JEI link it is
+// built for tests only.
+#[cfg(any(test, feature = "jei", avaritia_builtin_jei))]
 mod panel;
 mod panel_sync;
 mod protection;
@@ -178,9 +185,10 @@ impl Hooks for Mod {
 
     /// `NEIAvaritiaConfig.loadConfig`: the Xtreme Crafting, Xtreme Shapeless and Neutronium Compressor categories,
     /// asked each time JEI rebuilds (joining, recipes arriving, a resource reload) while JEI is switched on.
-    /// Only with the built-in JEI (Sunrise Dev 814d486 and older): a build that links JEI-Sunrise as `jei` has no
-    /// such event, and registers through `jei_sunrise` instead (`client_player_logging_in`).
-    #[cfg(not(feature = "jei"))]
+    /// Only with the built-in JEI linked (`cfg(avaritia_builtin_jei)`, Sunrise Dev 814d486 and older; off in release
+    /// builds, see Cargo.toml): a build that links JEI-Sunrise as `jei` has no such event, and registers through
+    /// `jei_sunrise` instead (`client_player_logging_in`).
+    #[cfg(avaritia_builtin_jei)]
     #[subscribe]
     fn on_jei_plugins(&self, host: &mut dyn ClientHost, event: &mut jei::RegisterJeiPluginsEvent) {
         event.register(Arc::new(panel::plugin(host)));

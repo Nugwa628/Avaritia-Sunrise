@@ -436,7 +436,7 @@ pub(crate) fn register_transfer(registrar: &mut dyn Registrar) {
 
 /// The client half: ask the server for a transfer into the table last opened. False when the payload isn't
 /// registered or the send was refused.
-#[cfg_attr(feature = "jei", allow(dead_code))] // the built-in JEI's "+" only (`panel.rs`)
+#[cfg(avaritia_builtin_jei)] // the built-in JEI's "+" only (`panel.rs`); the server half above stays registered
 pub(crate) fn send_transfer(host: &mut dyn ClientHost, recipe: &str, max: bool) -> bool {
     TRANSFER_TOKEN.get().is_some_and(|t| t.send(host, &TransferRequest { recipe: recipe.to_owned(), max }).is_ok())
 }

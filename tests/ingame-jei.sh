@@ -16,6 +16,12 @@
 # with nothing to move it moves nothing; Fractured Ore is one entry per ore in the ingredient list; the information
 # pages. Phase 2: a game dir whose sunrise-mods.txt switches JEI off (mod.jei:false): what loads is recorded.
 #
+# Release builds from 1.100.0-alpha.5 do not link the built-in JEI (the registry scanner refuses the path dependency;
+# docs/jei-sunrise.md). Then phases 1 and 2 have nothing to test and are SKIPped with that reason, and one launch checks
+# only that JEI still loads with Avaritia and its ingredient list finds an Avaritia item. The link counts as on when
+# Cargo.toml's `jei = { path = ".sunrise/sdk/api/builtin/jei" }` is uncommented and src/lib.rs no longer carries
+# `#[cfg(avaritia_builtin_jei)]` (the source switch of docs/jei-sunrise.md); JEI_LINK=1 or 0 overrides.
+#
 # Look checks, on R of the Neutron Collector (an Xtreme Crafting card, its place worked out from the built-in JEI's
 # RecipeGuiLayout for a 162 x 184 card): (a) no pixel of the card is the NEI texture's grey (198, 198, 198), where the
 # old card (tests/results/screens/round2/jei-sword-r.png) has thousands; (b) JEI's slot background: an empty grid cell
@@ -100,6 +106,37 @@ import json, sys
 s = json.load(sys.stdin)["slots"]
 print(sum(1 for x in s[1:82] if x), (s[0] or {}).get("item", "-"))'; }
 
+search(){ # TEXT NAME: type TEXT into JEI's search box on the open inventory screen, screenshot
+  # Click the field's right end (the caret goes to the end of the text), then backspace it empty; ui does not
+  # report this field's text, the screenshots show it.
+  local f; f=$(c ui | python3 -c 'import json, sys; d = json.load(sys.stdin); b = next(x for x in d["widgets"] if x["kind"] == "field")["bounds"]; r = b[2] if b[2] > b[0] else b[0] + b[2]; print(int(r - 3), int(b[1] + 6))')
+  # shellcheck disable=SC2086
+  c click-at $f >/dev/null; w 3
+  for _ in $(seq 1 40); do c key backspace tap >/dev/null; done; w 3
+  c type "$1" >/dev/null; w 20; raw "$2"
+}
+# Occupied cells of the ingredient list against the empty search, the cells placed as the built-in JEI's
+# OverlayLayout::compute_ingredient_list places them beside the 176-wide survival inventory (layout.rs).
+cells(){ "$PY" - "$RAW/search-empty.png" "$RAW/$1.png" "$gw" "$gh" <<'PY'
+import sys
+from PIL import Image
+base, img = (Image.open(p).convert("RGB") for p in sys.argv[1:3])
+gw, gh = int(sys.argv[3]), int(sys.argv[4]); s = img.width / gw
+left = (gw - 176) // 2 + 176 + 2; width = gw - left - 2; list_h = gh - 4 - 22
+grid_top = 2 + 20 + 2; grid_h = 2 + list_h - grid_top
+cols = min(width // 18, 9); rows = grid_h // 18; block_w = max(cols * 18, 80)
+x0 = left + width - block_w + max((block_w - cols * 18) // 2, 0); y0 = grid_top + (grid_h - rows * 18) // 2
+n = 0
+for r in range(rows):
+    for c in range(cols):
+        gx, gy = x0 + c * 18, y0 + r * 18
+        if any(sum(abs(i - j) for i, j in zip(img.getpixel((int((gx + 1 + dx) * s), int((gy + 1 + dy) * s))), base.getpixel((int((gx + 1 + dx) * s), int((gy + 1 + dy) * s))))) > 40
+               for dx in range(1, 15) for dy in range(1, 15)):
+            n += 1
+print(n)
+PY
+}
+
 GAME_PID=
 launch(){
   cargo sunrise-mod run --resources "$RESOURCES" -- --control "${WINDOW_ARGS[@]}" --control-socket "$SOCK" --game-dir "$GAME_DIR" \
@@ -118,6 +155,10 @@ shutdown(){
   wait "$GAME_PID" 2>/dev/null; GAME_PID=
 }
 trap shutdown EXIT
+linked(){
+  case "${JEI_LINK:-}" in 1) return 0;; 0) return 1;; esac
+  grep -Eq '^jei *= *\{ *path *= *"\.sunrise/sdk/api/builtin/jei"' Cargo.toml && ! grep -q '#\[cfg(avaritia_builtin_jei)\]' src/lib.rs
+}
 on(){ case " $PHASES " in *" $1 "*) return 0;; esac; return 1; }
 
 c --timeout 5 hello >/dev/null 2>&1 && { echo "FAIL something already answers on $SOCK"; exit 1; }
@@ -256,42 +297,12 @@ c close >/dev/null; w 5; cmd "clear @s"
 
 echo "-- Fractured Ore: one ingredient-list entry per ore (survival inventory, 176 wide)"
 cmd "gamemode survival"; cmd "clear @s"
-search(){ # TEXT NAME: type TEXT into JEI's search box on the open inventory screen, screenshot
-  # Click the field's right end (the caret goes to the end of the text), then backspace it empty; ui does not
-  # report this field's text, the screenshots show it.
-  local f; f=$(c ui | python3 -c 'import json, sys; d = json.load(sys.stdin); b = next(x for x in d["widgets"] if x["kind"] == "field")["bounds"]; r = b[2] if b[2] > b[0] else b[0] + b[2]; print(int(r - 3), int(b[1] + 6))')
-  # shellcheck disable=SC2086
-  c click-at $f >/dev/null; w 3
-  for _ in $(seq 1 40); do c key backspace tap >/dev/null; done; w 3
-  c type "$1" >/dev/null; w 20; raw "$2"
-}
 c open-inventory >/dev/null; w 10
 search "zzqqxxnothing" search-empty
 search "fractured" search-fractured; small search-fractured
 search "neutron collector" search-one
 read -r gw gh <<< "$(gui)"
 search "" search-cleared
-# Occupied cells of the ingredient list against the empty search, the cells placed as the built-in JEI's
-# OverlayLayout::compute_ingredient_list places them beside the 176-wide survival inventory (layout.rs).
-cells(){ "$PY" - "$RAW/search-empty.png" "$RAW/$1.png" "$gw" "$gh" <<'PY'
-import sys
-from PIL import Image
-base, img = (Image.open(p).convert("RGB") for p in sys.argv[1:3])
-gw, gh = int(sys.argv[3]), int(sys.argv[4]); s = img.width / gw
-left = (gw - 176) // 2 + 176 + 2; width = gw - left - 2; list_h = gh - 4 - 22
-grid_top = 2 + 20 + 2; grid_h = 2 + list_h - grid_top
-cols = min(width // 18, 9); rows = grid_h // 18; block_w = max(cols * 18, 80)
-x0 = left + width - block_w + max((block_w - cols * 18) // 2, 0); y0 = grid_top + (grid_h - rows * 18) // 2
-n = 0
-for r in range(rows):
-    for c in range(cols):
-        gx, gy = x0 + c * 18, y0 + r * 18
-        if any(sum(abs(i - j) for i, j in zip(img.getpixel((int((gx + 1 + dx) * s), int((gy + 1 + dy) * s))), base.getpixel((int((gx + 1 + dx) * s), int((gy + 1 + dy) * s))))) > 40
-               for dx in range(1, 15) for dy in range(1, 15)):
-            n += 1
-print(n)
-PY
-}
 nf=$(cells search-fractured); n1=$(cells search-one)
 cond "the search \"fractured\" lists one entry per ore, the bare item one of them (one before subtypes)" "$nf >= 10" "$nf cells hold an icon; control \"neutron collector\": $n1"
 cond "  the control search finds the one Neutron Collector" "$n1 == 1" "$n1"
@@ -323,8 +334,36 @@ c options-set chatVisibility 0 >/dev/null
 shutdown
 }
 
-on 1 && phase1
-on 2 && phase2
+# ======================================================================================================== no link
+nolink(){
+echo "== no built-in JEI link in this build: JEI loads, Avaritia adds no categories (docs/jei-sunrise.md)"
+rm -rf "${GAME_DIR:?}"; mkdir -p "$GAME_DIR"; touch "$GAME_DIR/.avaritia-jei-test"
+launch
+check "JEI loads with Avaritia (sunrise-enabled-mods.json)" "$(enabled_mods)" '"jei":"both"'
+check "  and Avaritia" "$(enabled_mods)" '"avaritia":"both"'
+cmd "forceload add -16 -16 16 16"; tpp 0.5 101 4.5; w 40
+cmd "gamemode survival"; cmd "clear @s"
+c open-inventory >/dev/null; w 10
+search "zzqqxxnothing" search-empty
+search "neutron collector" nolink-search-one; small nolink-search-one
+read -r gw gh <<< "$(gui)"
+search "" search-cleared
+n1=$(cells nolink-search-one)
+cond "JEI's ingredient list finds the Neutron Collector (search \"neutron collector\")" "$n1 == 1" "$n1 cells hold an icon"
+close2
+c options-set chatVisibility 0 >/dev/null
+shutdown
+}
+
+if linked; then
+  on 1 && phase1
+  on 2 && phase2
+else
+  why="no built-in JEI link in this build (Cargo.toml's builtin/jei line is commented out, cfg(avaritia_builtin_jei) off: the release default since 1.100.0-alpha.5; docs/jei-sunrise.md)"
+  on 1 && skip "phase 1 (categories, click areas, card look, \"+\", Fractured Ore subtypes, information pages): $why"
+  on 2 && skip "phase 2 (JEI switched off by the player): $why"
+  nolink
+fi
 
 echo "RESULT pass=$pass fail=$fail skip=$skips"
 [ "$fail" = 0 ]

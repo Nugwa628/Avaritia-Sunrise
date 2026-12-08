@@ -1,6 +1,11 @@
 //! Avaritia's integration with the JEI built into this Sunrise build (`.sunrise/sdk/api/builtin/jei`, mod id `jei`,
 //! 26.3.0), as a native JEI addon has it. A required dependency in `sunrise-mod.toml`, so JEI loads with Avaritia.
 //!
+//! Release builds do not link it: the sunrise-mods registry scanner refuses a path dependency on `builtin/jei`. The
+//! plugin below, and the helpers only it uses, compile only with `cfg(avaritia_builtin_jei)` (Cargo.toml says how to
+//! turn it on). The card layout above the plugin is shared with JEI-Sunrise's cards (`jei_cards.rs`) and is built
+//! for tests and for that route.
+//!
 //! - Categories. Xtreme Crafting (`avaritia:extreme_crafting`) and Xtreme Shapeless (`avaritia:extreme_shapeless`),
 //!   from `compat/nei`'s two handlers: a 9x9 grid, an arrow and the result, from JEI's vanilla crafting card
 //!   (`vanilla.rs`: a slot for every cell, on an 18-pixel pitch from the card's corner, then the arrow and the
@@ -30,9 +35,8 @@
 //!
 //! The positions and the card building are worked out without the game below, for `cargo test`.
 
-// The arrows, click areas, transfer cell mapping and subtype context below serve only the built-in JEI's plugin: a
-// build that links JEI-Sunrise instead (feature `jei`) leaves them unused until the pin bump removes them.
-#![cfg_attr(feature = "jei", allow(dead_code))]
+// The arrows, click areas, transfer cell mapping, frames and subtype context below serve only the built-in JEI's
+// plugin, and compile only with it (`cfg(avaritia_builtin_jei)`), their tests too.
 
 use crate::crafting::{RecipeData, SIDE};
 use crate::transfer::{Target, targets};
@@ -40,12 +44,14 @@ use mod_api::serde_json::Value;
 
 /// JEI category ids. NEI's handlers had none; these are the recipe types' own where there is one.
 pub(crate) const EXTREME: &str = "avaritia:extreme_crafting";
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const EXTREME_SHAPELESS: &str = "avaritia:extreme_shapeless";
 pub(crate) const COMPRESSION: &str = "avaritia:compressor";
 
 /// A JEI slot is the 18-pixel frame at its (x, y); the item sits one pixel inside.
 pub(crate) const SLOT: i32 = 18;
 /// The arrow `draw` paints: 24 by 16, as the furnace's and NEI's.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const ARROW_SIZE: [i32; 2] = [24, 16];
 
 // ---- Xtreme Crafting: vanilla's crafting card for a 9x9 grid.
@@ -61,6 +67,7 @@ const GRID: i32 = SIDE as i32 * SLOT;
 pub(crate) const EXTREME_SIZE: [i32; 2] = [GRID, GRID + 4 + SLOT];
 pub(crate) const EXTREME_RESULT: [i32; 2] = [(GRID - SLOT) / 2, GRID + 4];
 /// The arrow, left of the result and pointing at it, on its row.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const EXTREME_ARROW: [i32; 2] = [EXTREME_RESULT[0] - 4 - ARROW_SIZE[0], GRID + 5];
 
 /// The slot frame of grid cell (col, row).
@@ -70,14 +77,14 @@ pub(crate) const fn extreme_cell(col: usize, row: usize) -> [i32; 2] {
 
 /// The slot frame's edge colours, painted over a cell's background: the top and left edges dark, the bottom and right
 /// edges light, so a cell reads as a recessed 18-pixel square and the 81 of the grid as separate slots.
-#[cfg_attr(feature = "jei", allow(dead_code))]
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const FRAME_DARK: u32 = 0xB0101014;
-#[cfg_attr(feature = "jei", allow(dead_code))]
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const FRAME_LIGHT: u32 = 0x40FFFFFF;
 
 /// The four edges of the 18 by 18 slot frame at `at` as (x, y, width, height, colour): top and left, then bottom and
 /// right, the corners belonging to the dark edges.
-#[cfg_attr(feature = "jei", allow(dead_code))]
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const fn frame_edges(at: [i32; 2]) -> [([i32; 4], u32); 4] {
     let [x, y] = at;
     [
@@ -91,7 +98,7 @@ pub(crate) const fn frame_edges(at: [i32; 2]) -> [([i32; 4], u32); 4] {
 /// The frames the category's `draw` paints: all 81 grid cells, row-major, whether or not they hold an ingredient.
 /// The cell under the mouse (`mouse`, card pixels) is left out, for JEI's hover highlight to show whole. These are
 /// painted pixels only: the cells' JEI slots are what take hover, tooltips, R/U and "+".
-#[cfg_attr(feature = "jei", allow(dead_code))]
+#[cfg(avaritia_builtin_jei)]
 pub(crate) fn grid_frames(mouse: [f32; 2]) -> Vec<([i32; 4], u32)> {
     (0..SIDE * SIDE)
         .map(|n| extreme_cell(n % SIDE, n / SIDE))
@@ -114,13 +121,16 @@ fn target_frame(t: &Target) -> [i32; 2] {
 pub(crate) const COMPRESSOR_SIZE: [i32; 2] = [82, 36];
 pub(crate) const COMPRESSOR_INPUT: [i32; 2] = [0, 4];
 pub(crate) const COMPRESSOR_OUTPUT: [i32; 2] = [60, 4];
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const COMPRESSOR_ARROW: [i32; 2] = [(SLOT + 60 - ARROW_SIZE[0]) / 2, 5];
 /// The cost's text baseline row: under both slots.
 pub(crate) const COMPRESSOR_COST_Y: i32 = 4 + SLOT + 4;
 /// `drawProgressBar(..., 48, 0)`: the arrow fills left to right over 48 ticks.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const COMPRESSOR_ARROW_TICKS: i64 = 48;
 
 /// The arrow's width `ticks` into the cycle: `(int) (w * ((cycleticks % ticks) / (float) ticks))`.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) fn compressor_arrow_width(ticks: i64) -> i32 {
     let w = i64::from(ARROW_SIZE[0]);
     (w * ticks.rem_euclid(COMPRESSOR_ARROW_TICKS) / COMPRESSOR_ARROW_TICKS) as i32
@@ -128,6 +138,7 @@ pub(crate) fn compressor_arrow_width(ticks: i64) -> i32 {
 
 /// The arrow as runs of pixels, column by column: (x, y, height). A 4-pixel shaft over x 0 to 14, then a head
 /// narrowing from the full 16 pixels to 2, as the furnace arrow's outline.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) fn arrow_columns() -> Vec<(i32, i32, i32)> {
     let mut out: Vec<(i32, i32, i32)> = (0..15).map(|x| (x, 6, 4)).collect();
     out.extend((0..8).map(|i| (15 + i, i, ARROW_SIZE[1] - 2 * i)));
@@ -138,10 +149,13 @@ pub(crate) fn arrow_columns() -> Vec<(i32, i32, i32)> {
 
 /// NEI offsets a handler's transfer rects by the GUI's recipe offset, (5, 11) unless a mod registers another (Avaritia
 /// registers none): card (x, y) is GUI (x + 5, y + 11).
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const GUI_OFFSET: [i32; 2] = [5, 11];
 /// `new Rectangle(166, 74, 24, 18)` in both extreme handlers, on `GUIExtremeCrafting`.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const DIRE_CLICK: [i32; 4] = [166 + GUI_OFFSET[0], 74 + GUI_OFFSET[1], 24, 18];
 /// `new Rectangle(74, 23, 24, 18)` in `CompressionHandler`, on `GUICompressor`.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) const COMPRESSOR_CLICK: [i32; 4] = [74 + GUI_OFFSET[0], 23 + GUI_OFFSET[1], 24, 18];
 
 // ---- What a card holds, built without the game.
@@ -177,6 +191,7 @@ impl<S> Card<S> {
             .collect()
     }
 
+    #[cfg(avaritia_builtin_jei)]
     /// JEI's slot indices for the transfer check's missing cells (input slots come first, in [`Card::slot_list`]'s
     /// order). A cell the card has no slot for is dropped.
     pub(crate) fn slots_of_cells(&self, cells: &[u32]) -> Vec<usize> {
@@ -236,6 +251,7 @@ pub(crate) fn cost_text(cost: u32) -> String {
 }
 
 /// The Fractured Ore subtype: the ore its `custom_data` names, or none for the bare item.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) fn fractured_subtype(custom_data: Option<&mod_api::Compound>) -> Option<String> {
     crate::fractured::extract_ore_id(custom_data?)
 }
@@ -244,6 +260,7 @@ pub(crate) fn fractured_subtype(custom_data: Option<&mod_api::Compound>) -> Opti
 /// entry; in recipe lookups (`UidContext::Recipe`) every Fractured Ore is one, because the smelting recipes' input is
 /// the `avaritia:fractured_ore` ingredient kind, which JEI sees as the bare item, and R/U on Fractured Iron Ore must
 /// still find them.
+#[cfg(avaritia_builtin_jei)]
 pub(crate) fn fractured_subtype_in(ingredient_list: bool, custom_data: Option<&mod_api::Compound>) -> Option<String> {
     if ingredient_list { fractured_subtype(custom_data) } else { None }
 }
@@ -278,7 +295,7 @@ pub(crate) fn fractured_ore_ids(host: &dyn mod_api::Host) -> Vec<String> {
 // ---- The built-in JEI's plugin (Sunrise Dev 814d486 and older). A build that links JEI-Sunrise as `jei` has no
 // `jei::JeiPlugin`; `jei_cards.rs` and `jei_sunrise.rs` are that one's.
 
-#[cfg(not(feature = "jei"))]
+#[cfg(avaritia_builtin_jei)]
 mod jei_plugin {
     use super::*;
     use crate::gear::CustomData;
@@ -575,7 +592,7 @@ mod jei_plugin {
     }
 }
 
-#[cfg(not(feature = "jei"))]
+#[cfg(avaritia_builtin_jei)]
 pub(crate) use jei_plugin::plugin;
 
 #[cfg(test)]
@@ -584,19 +601,23 @@ mod tests {
     use crate::crafting::{Shape, parse};
     use mod_api::serde_json::json;
 
+    #[cfg(avaritia_builtin_jei)]
     /// JEI's "+" button: 13 by 13, two pixels in from the card's bottom-right corner (`gui.rs`, the recipe cards).
     fn transfer_button(card: [i32; 2]) -> [i32; 4] {
         [card[0] - 15, card[1] - 15, 13, 13]
     }
 
+    #[cfg(avaritia_builtin_jei)]
     fn rect(at: [i32; 2], size: [i32; 2]) -> [i32; 4] {
         [at[0], at[1], size[0], size[1]]
     }
 
+    #[cfg(avaritia_builtin_jei)]
     fn overlaps(a: [i32; 4], b: [i32; 4]) -> bool {
         a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
     }
 
+    #[cfg(avaritia_builtin_jei)]
     fn inside(a: [i32; 4], size: [i32; 2]) -> bool {
         a[0] >= 0 && a[1] >= 0 && a[0] + a[2] <= size[0] && a[1] + a[3] <= size[1]
     }
@@ -607,6 +628,7 @@ mod tests {
         assert_eq!(EXTREME_RESULT, [72, 166]);
         assert_eq!(extreme_cell(0, 0), [0, 0]);
         assert_eq!(extreme_cell(8, 8), [144, 144]);
+        #[cfg(avaritia_builtin_jei)]
         assert_eq!(EXTREME_ARROW, [44, 167]);
     }
 
@@ -625,6 +647,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn nothing_drawn_or_slotted_overlaps_on_the_extreme_card() {
         let result = rect(EXTREME_RESULT, [SLOT, SLOT]);
         let arrow = rect(EXTREME_ARROW, ARROW_SIZE);
@@ -641,6 +664,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn nothing_drawn_or_slotted_overlaps_on_the_compressor_card() {
         let input = rect(COMPRESSOR_INPUT, [SLOT, SLOT]);
         let output = rect(COMPRESSOR_OUTPUT, [SLOT, SLOT]);
@@ -657,6 +681,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn the_arrow_is_24_by_16() {
         let cols = arrow_columns();
         assert_eq!(cols.len(), 23);
@@ -711,6 +736,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn every_one_of_the_81_cells_is_framed_whether_or_not_it_holds_an_ingredient() {
         let edges = grid_frames([-1.0, -1.0]);
         assert_eq!(edges.len(), 81 * 4);
@@ -735,6 +761,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn the_frame_under_the_mouse_is_left_to_jeis_hover() {
         let edges = grid_frames([20.0, 40.0]);
         assert_eq!(edges.len(), 80 * 4);
@@ -743,6 +770,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn missing_cells_map_onto_the_cards_slots() {
         // A 2-wide pattern "A.", ".B", "C.": cells 0, 3 and 4 sit in grid cells 0, 10 and 18, JEI's slots 0, 10, 18.
         let data = parse(&json!({
@@ -830,6 +858,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn the_compressor_arrow_fills_over_48_ticks() {
         assert_eq!(compressor_arrow_width(0), 0);
         assert_eq!(compressor_arrow_width(24), 12);
@@ -839,6 +868,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn click_areas_are_nei_transfer_rects_moved_onto_the_screens() {
         assert_eq!(DIRE_CLICK, [171, 85, 24, 18]);
         assert!(DIRE_CLICK[0] < 210 && DIRE_CLICK[1] <= 80 + 16 && DIRE_CLICK[1] + DIRE_CLICK[3] >= 80);
@@ -847,6 +877,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(avaritia_builtin_jei)]
     fn fractured_ore_subtypes_are_the_stored_ore() {
         let iron = crate::fractured::make_ore_custom_data("minecraft:iron_ore");
         let gold = crate::fractured::make_ore_custom_data("minecraft:gold_ore");

@@ -80,10 +80,12 @@ Horizons maintains (1.7.10, version 1.100), licensed MIT like the original. See 
   rainbow and SANIC text, the Infinity armour model with wings and the bow's pull frames.
 - **Matter Cluster.** Right-click spills the contents in normal stacks; the tooltip shows the counter and, with shift,
   the contents; the names and the icon change at 16384.
-- **Recipe panel.** Xtreme Crafting, Xtreme Shapeless and Neutronium Compressor as native categories of Sunrise's
-  built-in JEI, which Avaritia requires and so turns on, with the Dire Crafting Table and the compressor as workstations
-  and click areas on their screens, "+" into the Dire table's grid, one Fractured Ore entry per ore and short
-  information pages.
+- **Recipe panel: not in this release.** Sunrise's built-in JEI still loads with Avaritia (a required dependency) and
+  lists Avaritia's items, but from 1.100.0-alpha.5 Avaritia's build does not link it: the Sunrise mod registry's scanner
+  refuses a dependency on the SDK's `builtin/jei` crate. So there are no Xtreme Crafting, Xtreme Shapeless or
+  Neutronium Compressor categories, no "+" into the Dire table's grid, no per-ore Fractured Ore entries and no
+  information pages. The code stays in `src/panel.rs` behind `cfg(avaritia_builtin_jei)` (how to turn it back on:
+  `docs/jei-sunrise.md`), and JEI support returns with JEI-Sunrise at the pin bump.
 - **Fractured Ores** (`fractured = false` by default), **spawn protection and break vetoes** for the tools' secondary
   breaks and the Gaping Void (on a dedicated server), the **Compressed and Double Compressed Crafting Tables as 3x3
   stations**, the Sword of the Cosmos on other players, and other players' wings.
@@ -276,7 +278,7 @@ by default (`fractured = false`).
 - `src/`: the Rust, mirroring the Java class by class: `crafting.rs` (9×9 matching), `dire.rs` (the table's block
   entity and menu), `screen.rs`, `machines.rs`, `collector.rs`, `compressor.rs`, `cluster.rs`, `opener.rs`,
   `machine_screens.rs`, `gear/` (tools, sword, bow, armour, area shapes), `heaven.rs`, `gaping_void.rs`,
-  `immortal.rs`, `scatter.rs`, `fractured.rs`, `protection.rs`, `panel.rs` (the JEI integration), `transfer.rs` (JEI's "+" into the Dire table), `compressed.rs`, `render/`
+  `immortal.rs`, `scatter.rs`, `fractured.rs`, `protection.rs`, `panel.rs` (the JEI integration; the built-in JEI's plugin is off in release builds), `transfer.rs` (a recipe viewer's "+" into the Dire table), `compressed.rs`, `render/`
   (universium, halo, armour layer), `text.rs`, `items.rs`, `config.rs`.
 - `tests/`: `ingame.sh`, `ingame-next.sh`, `ingame-coverage.sh`, `ingame-round2.sh`, `ingame-round3.sh` and
   `ingame-round4.sh`, the in-game suites driven through
