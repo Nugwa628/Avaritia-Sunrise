@@ -1,0 +1,9 @@
+== Avaritia native JEI in game: commit 6b6d703, 2026-12-08T06:19Z, world AvaritiaJei in /home/sirus/code/avaritia-port/run/game-nj-jei, phases 1 2
+SKIP phase 1 (categories, click areas, card look, "+", Fractured Ore subtypes, information pages): no built-in JEI link in this build (Cargo.toml's builtin/jei line is commented out, cfg(avaritia_builtin_jei) off: the release default since 1.100.0-alpha.5; docs/jei-sunrise.md)
+SKIP phase 2 (JEI switched off by the player): no built-in JEI link in this build (Cargo.toml's builtin/jei line is commented out, cfg(avaritia_builtin_jei) off: the release default since 1.100.0-alpha.5; docs/jei-sunrise.md)
+== no built-in JEI link in this build: JEI loads, Avaritia adds no categories (docs/jei-sunrise.md)
+PASS JEI loads with Avaritia (sunrise-enabled-mods.json)
+PASS   and Avaritia
+  screenshot tests/results/screens/jei-native/nolink-search-one.png
+PASS JEI's ingredient list finds the Neutron Collector (search "neutron collector") (1 cells hold an icon)
+RESULT pass=3 fail=0 skip=2

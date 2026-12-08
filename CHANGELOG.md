@@ -1,3 +1,31 @@
+# 1.100.0-alpha.5 (unreleased)
+
+The manifests are still stamped `1.100.0-alpha.4`; `cargo sunrise-mod release 1.100.0-alpha.5` bumps them when the
+release is approved. Targets Sunrise Dev `dev-2026-12-02-814d486`.
+
+Why: release 1.100.0-alpha.4 failed the Sunrise mod registry's scan (sunrise-org/sunrise-mods PR #845) with one hard
+failure, `non-crates-io: Cargo.toml: jei references the generated SDK outside its mod API crate`. The registry's
+scanner accepts only the SDK's `sunrise-mod-api` crate as a path dependency under `.sunrise/sdk`, so the link to the
+built-in JEI (`.sunrise/sdk/api/builtin/jei`) is refused.
+
+JEI:
+
+- Avaritia no longer links Sunrise's built-in JEI. JEI is still a required dependency (`jei = ">=0.5"`), so it loads
+  with Avaritia and its ingredient list shows Avaritia's items, but Avaritia adds nothing to it: no Xtreme Crafting,
+  Xtreme Shapeless or Neutronium Compressor categories, no "+" into the Dire Crafting Table, no per-ore Fractured Ore
+  entries, no information pages, no click areas on the table's and compressor's screens.
+- The code stays, behind `cfg(avaritia_builtin_jei)` (off by default): the dependency line in `Cargo.toml` plus that
+  cfg turn it back on (`docs/jei-sunrise.md`, "Re-linking the built-in JEI"). JEI support returns with JEI-Sunrise at
+  the pin bump; that route (feature `jei`, `src/jei_sunrise.rs`, `src/jei_cards.rs`, the `assets/avaritia/jei` files)
+  is unchanged.
+- The Xtreme Crafting card's frames on all 81 grid cells, the empty ones too (from the alpha-5 branch, `8ad614c`), are
+  part of the built-in plugin and so dormant without the link.
+- Not affected: the Dire Crafting Table, its `menu_transfer` part and the server half of `avaritia:dire_transfer`, the
+  compressor, the `avaritia:panel_config` sync, the guide and the menus.
+- The registry page drops its two JEI screenshots (six remain) and no longer claims recipe cards in JEI.
+
+Unit tests: 171 (9 built-in-JEI-only tests compile out with the code; 180 with the cfg on).
+
 # 1.100.0-alpha.4
 
 Unreleased. The manifests are still stamped `1.100.0-alpha.3`; `cargo sunrise-mod release 1.100.0-alpha.4` bumps them

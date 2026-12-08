@@ -63,6 +63,12 @@ pull request. Each step below that does is marked **[Fitz]**.
   build only; moving the pin is `cargo sunrise-mod pin <build>`, which also needs the JEI dependency change noted in
   `sunrise-mod.toml`.
 - Native mods ship source and `Cargo.lock`; the launcher builds them on the player's computer.
+- The registry scanner (sunrise-org/sunrise-mods `scanner/scan.py`) fails a release whose manifests have a path
+  dependency under `.sunrise/sdk` other than `.sunrise/sdk/api/crates/sunrise-mod-api`. That is why the built-in JEI
+  is not linked from alpha.5 (`docs/jei-sunrise.md`, "The built-in JEI is not linked"): never release with
+  `jei = { path = ".sunrise/sdk/api/builtin/jei" }` uncommented. Run the scanner locally on the unpacked `.smod`
+  first (`python3 -I scanner/scan.py <unpacked> --output summary.md`, with `semgrep`, `cargo-deny` 0.22.0, cargo
+  1.99.1 on PATH and the repo's `bot/ci/build_release.py` beside `scanner/`); "Hard failures: None." is the bar.
 - Mod policy: no Minecraft files or assets, and no tables or values generated from them. Audited below.
 
 ## Mod policy audit (what was checked)

@@ -17,9 +17,9 @@ A standalone port of **Avaritia** to Sunrise (Minecraft 26.3), the end-game craf
   the animated cosmic shader.
 - **Seven advancements and a config file** (`config/avaritia.toml`) with the original's options, including the
   recipe switches (`craftingOnly`, `endStone`, the material switches).
-- **Recipes in JEI.** The Extreme Crafting and Neutronium Compressor recipes show in JEI, with the + button to
-  fill the grid, and the information pages for the machines. JEI is built into Sunrise at this build and loads
-  with Avaritia.
+- **JEI.** JEI loads with Avaritia and lists its items. This release has no Avaritia recipe categories in JEI (no
+  Xtreme Crafting or Neutronium Compressor cards, no + into the grid): they return with JEI-Sunrise, the separate
+  JEI mod of later Sunrise builds. Until then the guide (with the optional GuideME library) covers the recipes.
 - **A guide.** With the GuideME library installed, Avaritia's guide pages open in game.
 
 This is an early alpha. The repository's parity audit (`PARITY.md`) lists, row by row, what matches the original, what
@@ -46,10 +46,6 @@ path = "page/extreme-crafting-table.png"
 caption = "The Dire Crafting Table's 9x9 grid, filled with the Infinity Catalyst recipe"
 
 [[screenshots]]
-path = "page/jei-extreme-recipe.png"
-caption = "The Sword of the Cosmos' Xtreme Crafting recipe in JEI, with the + button that fills the grid"
-
-[[screenshots]]
 path = "page/cosmic-items.png"
 caption = "The cosmic shader on dropped items: a full Matter Cluster, the Sword of the Cosmos and the Infinity Breastplate"
 
@@ -60,10 +56,6 @@ caption = "A Gaping Void opened by a thrown Endest Pearl, with its soft halo and
 [[screenshots]]
 path = "page/neutronium-compressor.png"
 caption = "The Neutronium Compressor at 300 of the 400 Blocks of Iron that make an Iron Singularity"
-
-[[screenshots]]
-path = "page/jei-compressor-recipes.png"
-caption = "The Neutronium Compressor's recipes in JEI: a block in, a singularity out, and how many it takes"
 
 [[screenshots]]
 path = "page/guide.png"
