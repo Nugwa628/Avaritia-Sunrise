@@ -1,6 +1,6 @@
 id = "avaritia"
 name = "Avaritia"
-version = "1.100.0-alpha.4"
+version = "1.100.0-alpha.5"
 description = "End-game crafting: the 9x9 Extreme Crafting Table, neutronium, singularities, the Infinity Catalyst and Infinity gear. A port of GT: New Horizons' Avaritia 1.100 (SpitefulFox, MIT) to Sunrise."
 authors = ["Sunrise port: nugwa", "SpitefulFox", "TTFTCUTS", "GTNewHorizons"]
 side = "both"

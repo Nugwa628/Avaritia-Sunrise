@@ -1,6 +1,6 @@
 [package]
 name = "mod-avaritia"
-version = "1.100.0-alpha.4"
+version = "1.100.0-alpha.5"
 edition = "2024"
 license = "MIT AND LGPL-3.0-only"
 # What the .smod carries (`cargo sunrise-mod build` reads `exclude` like Cargo does): the native build needs only
