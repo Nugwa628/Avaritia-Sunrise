@@ -343,6 +343,8 @@ check "JEI loads with Avaritia (sunrise-enabled-mods.json)" "$(enabled_mods)" '"
 check "  and Avaritia" "$(enabled_mods)" '"avaritia":"both"'
 cmd "forceload add -16 -16 16 16"; tpp 0.5 101 4.5; w 40
 cmd "gamemode survival"; cmd "clear @s"
+# Phase 1 searches long after the join; here JEI's search index and the tutorial toast need time to settle first.
+w 600
 c open-inventory >/dev/null; w 10
 search "zzqqxxnothing" search-empty
 search "neutron collector" nolink-search-one; small nolink-search-one
