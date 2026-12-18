@@ -362,9 +362,9 @@ impl EntityRenderStateModifier for InfinityArmorModifier {
             // The local player is matched by entity: `LivingRef::player` gives no player for its own entity on the
             // client, so its abilities were never read and the wings never showed. Another player's flight comes
             // from the server's synced list of the level's flying players.
-            let flying = match host.local_player().filter(|me| me.entity() == e) {
+            let flying = match host.local_player().filter(|me| me.body(host).is_some_and(|b| b.entity() == e)) {
                 Some(me) => me.abilities(host).is_some_and(|a| a.flying),
-                None => crate::gear::armor::remote_flying(e.id()),
+                None => crate::gear::armor::remote_flying(e.id().get()),
             };
             flying && airborne
         });

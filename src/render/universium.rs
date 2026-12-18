@@ -591,7 +591,7 @@ impl UniversiumState {
         let Some(pipeline) = self.pipeline.lock().ok().and_then(|g| *g) else { return };
         let Some(camera) = host.camera() else { return };
         let Some(player) = host.local_player() else { return };
-        let Some(level) = player.entity().level(host) else { return };
+        let Some(level) = player.body(host).and_then(|b| b.entity().level(host)) else { return };
         let Ok(stars_id) = Identifier::parse(COSMIC_STARS_ID) else { return };
 
         let cam_pos = event.view.camera_position();
@@ -635,7 +635,7 @@ impl UniversiumState {
                 return ControlFlow::Continue(());
             }
 
-            let entity_id = entity.id();
+            let entity_id = entity.id().get();
             let (pos, age, bob_offset) = {
                 let mut tracker = match self.tracker.lock() {
                     Ok(g) => g,

@@ -33,7 +33,7 @@ impl ItemPart for InfinitySword {
     fn hurt_enemy(&self, host: &mut dyn ServerHost, event: &mut HurtEnemyEvent<'_>) {
         let Some(attacker) = host.players().acting_player() else { return };
         let Some(victim) = host.entity(event.entity) else { return };
-        let by = Some(attacker.entity());
+        let by = attacker.body(&*host).map(|b| b.entity());
         if let Some((l, _)) = living_player(&*host, victim) {
             if is_infinite(&*host, l) {
                 let damage = damage_source(host, true);
@@ -57,7 +57,7 @@ impl ItemPart for InfinitySword {
         let Some(victim) = host.entity(event.entity as u32) else { return Flow::Continue };
         let Some((l, p)) = living_player(&*host, victim) else { return Flow::Continue };
         let Some(attacker) = host.player(event.player) else { return Flow::Continue };
-        let by = Some(attacker.entity());
+        let by = attacker.body(&*host).map(|b| b.entity());
         let alive = l.alive(&*host).unwrap_or(false) && l.health(&*host).is_some_and(|h| h > 0.0);
         if !alive {
             return Flow::Continue;

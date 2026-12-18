@@ -248,12 +248,12 @@ pub(crate) fn with_enchantment_at_least(stack: &ItemStack, id: &str, level: i32)
 
 /// The main-hand stack of a player.
 pub(crate) fn held(host: &dyn Host, player: PlayerRef) -> Option<ItemStack> {
-    LivingRef::new(player.entity()).with_hand_item(host, Hand::Main, |s| s.project()).flatten()
+    LivingRef::new(player.body(host)?.entity()).with_hand_item(host, Hand::Main, |s| s.project()).flatten()
 }
 
 /// The item in a player's main hand, without copying the stack.
 pub(crate) fn held_item(host: &dyn Host, player: PlayerRef) -> Option<ItemKey> {
-    LivingRef::new(player.entity()).with_hand_item(host, Hand::Main, |s| s.item())
+    LivingRef::new(player.body(host)?.entity()).with_hand_item(host, Hand::Main, |s| s.item())
 }
 
 pub(crate) fn worn_item(host: &dyn Host, living: LivingRef, slot: EquipmentSlot) -> Option<ItemKey> {

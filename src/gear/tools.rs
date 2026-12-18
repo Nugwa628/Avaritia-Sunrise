@@ -127,7 +127,7 @@ impl ItemPart for Pickaxe {
         {
             return;
         }
-        let yaw = attacker.entity().rotation(&*host).map_or(0.0, |r| r[0]);
+        let yaw = attacker.body(&*host).and_then(|b| b.entity().rotation(&*host)).map_or(0.0, |r| r[0]);
         let _ = victim.push(host, area::hammer_knockback(yaw));
     }
 }
@@ -251,7 +251,7 @@ fn block_air(host: &dyn Host, state: BlockState) -> bool {
 
 /// The face the player is looking at (`ToolHelper.raytraceFromEntity(world, player, true, 10)`'s `sideHit`).
 fn face_looked_at(host: &dyn Host, player: PlayerRef) -> Option<[i32; 3]> {
-    let hit = player.entity().pick(host, 10.0, true)?;
+    let hit = player.body(host)?.entity().pick(host, 10.0, true)?;
     if hit.miss {
         return None;
     }
@@ -290,7 +290,7 @@ pub(crate) fn break_block(host: &mut dyn ServerHost, event: &mut BreakBlockEvent
             if gone { Flow::Cancel } else { Flow::Continue }
         }
         Tool::Axe => {
-            let sneak = sneaking(&*host, player.entity());
+            let sneak = player.body(&*host).is_some_and(|b| sneaking(&*host, b.entity()));
             if !sneak && let Some(level) = player.level(&*host) {
                 let steps = area::felling_steps(area::AXE_RANGE);
                 let uuid = player.uuid();

@@ -374,7 +374,7 @@ pub(crate) fn transfer(host: &mut dyn ServerHost, event: &mut MenuTransferEvent<
         return None;
     }
     let (Some(player), Some(pos)) = (host.player(event.player), event.pos) else { return Some(RecipeTransferResult::NotIntoMenu) };
-    let Some(entity) = player.entity().level(&*host).and_then(|level| host.block_entity(level, pos)) else {
+    let Some(entity) = player.body(&*host).and_then(|b| b.entity().level(&*host)).and_then(|level| host.block_entity(level, pos)) else {
         return Some(RecipeTransferResult::NotIntoMenu);
     };
     let (answer, missing) = transfer_into(host, player, entity, event.recipe, event.max, event.dry_run);
@@ -401,8 +401,9 @@ pub(crate) fn in_reach(eye: [f64; 3], pos: [i32; 3]) -> bool {
 /// at the table with the recipe laid out. A transfer that cannot be made still reopens the menu and moves nothing.
 pub(crate) fn transfer_request(host: &mut dyn ServerHost, player: PlayerRef, recipe: &str, max: bool) {
     let Some((pos, entity)) = LAST_OPENED.with(|o| o.borrow().get(&player.uuid()).copied()) else { return };
-    let Some(eye) = player.entity().eye_position(&*host) else { return };
-    let Some(level) = player.entity().level(&*host) else { return };
+    let Some(body) = player.body(&*host) else { return };
+    let Some(eye) = body.entity().eye_position(&*host) else { return };
+    let Some(level) = body.entity().level(&*host) else { return };
     if !in_reach(eye, pos) || host.block_entity(level, pos) != Some(entity) || entity.item_slot(&*host, 0).is_err() {
         return;
     }

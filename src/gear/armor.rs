@@ -82,8 +82,10 @@ fn sync_flying(host: &mut dyn ServerHost, player: PlayerRef) {
     let Some(level) = player.level(reads) else { return };
     let mut flying = Vec::new();
     let _ = level.visit_online_players(reads, &mut |p| {
-        if p.abilities(reads).is_some_and(|a| a.flying) {
-            flying.push(p.entity().id());
+        if p.abilities(reads).is_some_and(|a| a.flying)
+            && let Some(body) = p.body(reads)
+        {
+            flying.push(body.entity().id().get());
         }
         ControlFlow::Continue(())
     });
@@ -110,7 +112,9 @@ pub(crate) fn remote_flying(entity: u32) -> bool {
 /// The server half of the player tick: each piece's effects, flight, step height, the damage hooks' copy.
 pub(crate) fn server_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     let Some(k) = keys() else { return };
-    let living = LivingRef::new(player.entity());
+    let Some(body) = player.body(&*host) else { return };
+    let e = body.entity();
+    let living = LivingRef::new(e);
     let head = worn_item(&*host, living, EquipmentSlot::Head) == Some(k.helm);
     let chest = worn_item(&*host, living, EquipmentSlot::Chest) == Some(k.chest);
     let legs = worn_item(&*host, living, EquipmentSlot::Legs) == Some(k.pants);
@@ -121,33 +125,33 @@ pub(crate) fn server_tick(host: &mut dyn ServerHost, player: PlayerRef) {
         let mut map = lock(&WORN);
         let map = map.get_or_insert_with(HashMap::new);
         if worn == Worn::default() {
-            map.remove(&living.id());
+            map.remove(&living.id().get());
         } else {
-            map.insert(living.id(), worn);
+            map.insert(living.id().get(), worn);
         }
     }
 
     if head {
-        helmet_tick(host, player);
+        helmet_tick(host, player, e);
     }
     if chest {
         chest_tick(host, living);
     }
-    if legs && player.entity().is_on_fire(&*host).unwrap_or(false) {
-        let _ = player.entity().extinguish_fire(host);
+    if legs && e.is_on_fire(&*host).unwrap_or(false) {
+        let _ = e.extinguish_fire(host);
     }
     update_flight(host, player, chest);
-    update_step(host, player, feet);
+    update_step(host, player, e, feet);
     sync_flying(host, player);
 }
 
 /// `handleHelmetTick`: night vision 419 ticks (ambient), air 300, `addStats(20, 20F)`.
-fn helmet_tick(host: &mut dyn ServerHost, player: PlayerRef) {
+fn helmet_tick(host: &mut dyn ServerHost, player: PlayerRef, e: EntityRef) {
     if let Some(nv) = host.effect_key("minecraft:night_vision") {
         let effect = ActiveEffect::new(nv, 419, 0, true, true, true);
-        let _ = LivingRef::new(player.entity()).add_effect(host, &effect);
+        let _ = LivingRef::new(e).add_effect(host, &effect);
     }
-    let _ = player.entity().set_air_supply(host, 300);
+    let _ = e.set_air_supply(host, 300);
     let _ = player.feed(host, 20, 20.0);
 }
 
@@ -201,9 +205,9 @@ fn update_flight(host: &mut dyn ServerHost, player: PlayerRef, chest: bool) {
 
 /// `updateFootAbilities` / `updateStepHeight`: with `fast` and the boots, on the ground, flying or swimming, the
 /// step height is 1.001 (0.501 sneaking). Taking the boots off sets it back only with `stepUp` on (as in Java).
-fn update_step(host: &mut dyn ServerHost, player: PlayerRef, feet: bool) {
+fn update_step(host: &mut dyn ServerHost, player: PlayerRef, e: EntityRef, feet: bool) {
     let cfg = config::current();
-    let living = LivingRef::new(player.entity());
+    let living = LivingRef::new(e);
     let Ok(id) = Identifier::parse(STEP_MODIFIER) else { return };
     if !(cfg.fast && feet) {
         if cfg.step_up {
@@ -211,7 +215,6 @@ fn update_step(host: &mut dyn ServerHost, player: PlayerRef, feet: bool) {
         }
         return;
     }
-    let e = player.entity();
     let flying = player.abilities(&*host).is_some_and(|a| a.flying);
     let swimming = e.is_in_water(&*host).unwrap_or(false);
     if !(e.on_ground(&*host).unwrap_or(false) || flying || swimming) {
@@ -337,11 +340,12 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
         return;
     }
     let h: &dyn Host = &*host;
-    let living = LivingRef::new(player.entity());
+    let Some(body) = player.body(h) else { return };
+    let e = body.entity();
+    let living = LivingRef::new(e);
     if worn_item(h, living, EquipmentSlot::Feet) != Some(k.shoes) {
         return;
     }
-    let e = player.entity();
     let flying = player.abilities(h).is_some_and(|a| a.flying);
     let on_ground = e.on_ground(h).unwrap_or(false);
     let swimming = e.is_in_water(h).unwrap_or(false);

@@ -256,7 +256,7 @@ impl ItemPart for MatterCluster {
         let HostSide::Server(host) = side else { return Some(InteractionResult::Consume) };
         let player = host.player(event.player)?;
         let level = host.level(host.dimension())?;
-        let origin = player.entity().position(host)?.map(f64::floor);
+        let origin = player.body(host)?.entity().position(host)?.map(f64::floor);
         let slot = match event.hand {
             Hand::Main => player.selected_slot(host)? as u32,
             Hand::Off => 40,

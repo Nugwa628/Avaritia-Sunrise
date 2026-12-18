@@ -150,7 +150,7 @@ impl EntityPart for GapingVoid {
         let Some(level) = entity.level(host) else {
             return;
         };
-        let holder = Holder::Entity(entity.id());
+        let holder = Holder::Entity(entity.id().get());
         let Ok(age) = self.age.get(host, holder, |age| *age) else {
             return;
         };
@@ -417,7 +417,7 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
     }
     let Some((age_key, portal)) = CLIENT.get() else { return };
     let h: &dyn Host = &*host;
-    let (Some(level), Some(at)) = (player.level(h), player.entity().position(h)) else { return };
+    let (Some(level), Some(at)) = (player.level(h), player.body(h).and_then(|b| b.entity().position(h))) else { return };
     let mut voids = Vec::new();
     {
         // A void that resolved once and no longer does has left the client; one not yet resolved may not have joined.
@@ -438,10 +438,10 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost, player: PlayerRef) {
     for void in voids {
         let Some(center) = void.position(&*host) else { continue };
         let host_any: &mut dyn Host = &mut *host;
-        let Ok(age) = age_key.get(host_any, Holder::Entity(void.id()), |age| *age) else { continue };
+        let Ok(age) = age_key.get(host_any, Holder::Entity(void.id().get()), |age| *age) else { continue };
         {
             let mut ids = CLIENT_VOIDS.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(entry) = ids.iter_mut().find(|(known, _, _)| *known == void.id()) {
+            if let Some(entry) = ids.iter_mut().find(|(known, _, _)| *known == void.id().get()) {
                 entry.2 = age;
             }
         }
@@ -469,7 +469,7 @@ pub(crate) fn submit_world_voids(
     let camera = event.view.camera_position();
     let partial = f64::from(event.view.partial_tick);
     let h: &dyn Host = host;
-    let player_level = host.local_player().and_then(|p| p.entity().level(h));
+    let player_level = host.local_player().and_then(|p| p.body(h)).and_then(|b| b.entity().level(h));
 
     let mut active: Vec<VoidSnapshot> = Vec::new();
     {

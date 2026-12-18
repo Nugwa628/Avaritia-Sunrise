@@ -58,7 +58,7 @@ impl ImmortalDrops {
     pub(crate) fn refresh(&self, host: &dyn ServerHost, entity: EntityRef) {
         let (Some(tag), Some(item)) = (self.tag.get(), host.item_entity(entity)) else { return };
         let Some(key) = item.with_stack(host, |stack| stack.item()) else { return };
-        self.verdicts.lock().unwrap().refresh(entity.id(), key, || {
+        self.verdicts.lock().unwrap().refresh(entity.id().get(), key, || {
             item.with_stack(host, |stack| stack.item().is_in_tag(host.tags(), *tag)).flatten()
         });
     }
