@@ -1,3 +1,11 @@
+# 1.100.0-alpha.6 (2026-12-18)
+
+Targets Sunrise `608da27857` (after Sunrise PR #8317, exact entity and player handles).
+
+- Migrated all `PlayerRef::entity()` calls to `PlayerRef::body(host)` and `EntityRef::id()` / `LivingRef::id()` to `.id().get()`.
+- Switched the `jei` dependency in `sunrise-mod.toml` to optional (`jei = { version = "^0.5", optional = true }`) for JEI-Sunrise.
+- Verified with `cargo sunrise-mod check`, `cargo sunrise-mod build`, `cargo test --locked` (171/171), and `tools/make_content.py --check` (592/592).
+
 # 1.100.0-alpha.5 (2026-12-08)
 
 The manifests are still stamped `1.100.0-alpha.4`; `cargo sunrise-mod release 1.100.0-alpha.5` bumps them when the
